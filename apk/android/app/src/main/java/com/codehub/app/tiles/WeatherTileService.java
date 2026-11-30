@@ -39,7 +39,7 @@ public class WeatherTileService extends TileService {
             Tile tile = getQsTile();
             if (tile != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.setSubtitle(label);
-                tile.setState(Tile.STATE_ACTIVE);
+                tile.setState(Tile.STATE_INACTIVE);
                 tile.updateTile();
             }
         } catch (Throwable ignored) {}

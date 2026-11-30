@@ -780,11 +780,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     </button>
                 </div>
 
-                <!-- Tabs login / registro -->
+                <!-- Auth forms -->
                 <div class="auth-forms">
+                    <button class="auth-btn auth-google auth-google-primary" type="button">
+                        <i class="fab fa-google"></i> <span data-i18n-auth="authGoogle">Continuar con Google</span>
+                    </button>
+                    <p class="auth-google-hint">Acceso rápido y seguro a <b>CodeHub</b>.</p>
+
+                    <div class="auth-divider"><span data-i18n-auth="authOr">o usa tu correo</span></div>
+
                     <div class="auth-tabs">
                         <button class="auth-tab active" data-mode="login" type="button"><span data-i18n-auth="authLogin">Iniciar sesión</span></button>
-                        <button class="auth-tab" data-mode="register" type="button"><span data-i18n-auth="authRegister">Registrarse</span></button>
+                        <button class="auth-tab" data-mode="register" type="button"><span data-i18n-auth="authRegister">Crear cuenta</span></button>
+                        <button class="auth-tab" data-mode="otp" type="button"><span data-i18n-auth="authOtp">Código</span></button>
                     </div>
 
                     <div class="auth-status" role="status"></div>
@@ -816,23 +824,29 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                             <input class="auth-input" type="password" id="auth-reg-pass" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
                             <button type="button" class="auth-eye" aria-label="Mostrar contraseña" data-toggle-pass="auth-reg-pass"><i class="fas fa-eye"></i></button>
                         </div>
-                        <label class="auth-label" data-i18n-auth="authPass2">Repetir contraseña</label>
-                        <div class="auth-pass-wrap">
-                            <input class="auth-input" type="password" id="auth-reg-pass2" autocomplete="new-password" placeholder="••••••••">
-                            <button type="button" class="auth-eye" aria-label="Mostrar contraseña" data-toggle-pass="auth-reg-pass2"><i class="fas fa-eye"></i></button>
-                        </div>
                         <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-reg-submit" type="button">
-                            <i class="fas fa-user-plus"></i> <span data-i18n-auth="authRegister">Registrarse</span>
+                            <i class="fas fa-user-plus"></i> <span data-i18n-auth="authRegister">Crear cuenta</span>
                         </button>
                     </form>
 
-                    <div class="auth-turnstile" id="turnstile-auth"></div>
+                    <!-- OTP / Magic code -->
+                    <form class="auth-form-otp" style="display:none" onsubmit="return false">
+                        <label class="auth-label" data-i18n-auth="authEmail">Correo electrónico</label>
+                        <input class="auth-input" type="email" id="auth-otp-email" autocomplete="email" placeholder="tucorreo@ejemplo.com">
+                        <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-otp-send" type="button">
+                            <i class="fas fa-paper-plane"></i> <span data-i18n-auth="authOtpSend">Enviar código</span>
+                        </button>
+                        <div id="auth-otp-verify-wrap" style="display:none">
+                            <label class="auth-label" data-i18n-auth="authOtpCode">Código de 6 dígitos</label>
+                            <input class="auth-input" type="text" id="auth-otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+                            <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-otp-verify" type="button">
+                                <i class="fas fa-key"></i> <span data-i18n-auth="authOtpVerify">Verificar e ingresar</span>
+                            </button>
+                        </div>
+                    </form>
 
-                    <div class="auth-divider"><span data-i18n-auth="authOr">o continúa con</span></div>
-                    <button class="auth-btn auth-google" type="button">
-                        <i class="fab fa-google"></i> <span data-i18n-auth="authGoogle">Continuar con Google</span>
-                    </button>
-                    <p class="auth-note" data-i18n-auth="authNote">Tus datos se guardan cifrados y protegidos. Al registrarte desbloqueas todas las funciones de JARVIS y guardas tus chats.</p>
+                    <div class="auth-turnstile" id="turnstile-auth"></div>
+                    <p class="auth-note" data-i18n-auth="authNote">Google es lo más rápido. Con correo puedes usar contraseña o código. Tus datos se guardan cifrados.</p>
                 </div>
             </div>
         </div>
@@ -7227,15 +7241,18 @@ const i18n = {
     auth: {
         authTitle: 'Mi cuenta',
         authLogin: 'Iniciar sesión',
-        authRegister: 'Registrarse',
+        authRegister: 'Crear cuenta',
+        authOtp: 'Código',
+        authOtpSend: 'Enviar código',
+        authOtpCode: 'Código de 6 dígitos',
+        authOtpVerify: 'Verificar e ingresar',
         authEmail: 'Correo electrónico',
         authPass: 'Contraseña',
-        authPass2: 'Repetir contraseña',
-        authOr: 'o continúa con',
+        authOr: 'o usa tu correo',
         authGoogle: 'Continuar con Google',
         authLogout: 'Cerrar sesión',
         authRemember: 'Recordar sesión',
-        authNote: 'Tus datos se guardan cifrados y protegidos. Al registrarte desbloqueas todas las funciones de JARVIS y guardas tus chats.',
+        authNote: 'Google es lo más rápido. Con correo puedes usar contraseña o código. Tus datos se guardan cifrados.',
     },
     en: {
         available: 'Available',
@@ -7332,15 +7349,18 @@ const i18n = {
     auth: {
         authTitle: 'My account',
         authLogin: 'Log in',
-        authRegister: 'Sign up',
+        authRegister: 'Create account',
+        authOtp: 'Code',
+        authOtpSend: 'Send code',
+        authOtpCode: '6-digit code',
+        authOtpVerify: 'Verify and sign in',
         authEmail: 'Email address',
         authPass: 'Password',
-        authPass2: 'Repeat password',
-        authOr: 'or continue with',
+        authOr: 'or use your email',
         authGoogle: 'Continue with Google',
         authLogout: 'Log out',
         authRemember: 'Remember me',
-        authNote: 'Your data is stored encrypted and protected. By signing up you unlock all JARVIS features and save your chats.',
+        authNote: 'Google is fastest. With email you can use password or a code. Your data is stored encrypted.',
     }
 };
 
@@ -8482,7 +8502,7 @@ if (_defMood) setAIMood(_defMood);
 <script src="/dist/assets/js/deep-search.0171f144d5.min.js" defer></script>
 <script src="/dist/assets/js/office-generator.ba0cda1e45.min.js" defer></script>
 <script src="/dist/assets/js/ux-animations.f3b47b32a4.min.js" defer></script>
-<script src="/dist/assets/js/auth.752c57f409.min.js" defer></script>
+<script src="/dist/assets/js/auth.18b6b73460.min.js" defer></script>
 <script src="/dist/assets/js/jarvis-voice.26c476c8d2.min.js" defer></script>
 <script src="/dist/assets/js/sys-metrics.441cf23ca5.min.js" defer></script>
 <script src="/dist/assets/js/security-scan.5a8b5156fe.min.js" defer></script>

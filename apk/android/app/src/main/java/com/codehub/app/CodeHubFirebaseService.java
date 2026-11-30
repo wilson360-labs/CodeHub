@@ -78,9 +78,7 @@ public class CodeHubFirebaseService extends FirebaseMessagingService {
             }
         }
 
-        // Los cambios rutinarios se reflejan en el panel persistente de clima.
-        // En el teléfono reservamos pushes para alertas meteorológicas críticas.
-        if (type.equals("weather_change")) return;
+        // Clima: el panel persistente refleja cambios rutinarios. Solo push crítico.
         if (type.equals("weather") && !"critical".equals(message.getData().get("severity"))) return;
 
         // Alerta de sismo (real o simulacro). Llega como DATA-ONLY de alta
@@ -106,7 +104,6 @@ public class CodeHubFirebaseService extends FirebaseMessagingService {
                 notifId = 3001 + (int)(System.currentTimeMillis() % 100);
                 break;
             case "weather":
-            case "weather_change":
                 channelId = CHANNEL_WEATHER;
                 notifId = 3002;
                 break;

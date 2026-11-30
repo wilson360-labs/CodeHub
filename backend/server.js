@@ -918,7 +918,14 @@ async function requireAuth(req, res, next) {
   if (!token) { req.authUser = null; return next(); }
   try {
     const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) { req.authUser = null; return next(); }
+    if (error || !data?.user) {
+      const status = error?.status || 0;
+      const msg = String(error?.message || '').toLowerCase();
+      const invalid = status === 401 || status === 403 || msg.includes('jwt') || msg.includes('token') || msg.includes('invalid') || msg.includes('expired');
+      if (invalid) { req.authUser = null; return next(); }
+      console.warn('[auth] supabase getUser unavailable:', error?.message || error);
+      return res.status(503).json({ error: 'Servicio de autenticación no disponible. Intenta de nuevo.', code: 'AUTH_UNAVAILABLE' });
+    }
     const metadata = data.user.user_metadata || {};
     req.authUser = {
       id: data.user.id,
@@ -926,7 +933,10 @@ async function requireAuth(req, res, next) {
       name: metadata.full_name || metadata.name || metadata.display_name || data.user.email?.split('@')[0] || 'Usuario',
       createdAt: data.user.created_at || null,
     };
-  } catch { req.authUser = null; }
+  } catch (e) {
+    console.warn('[auth] requireAuth error:', e?.message || e);
+    return res.status(503).json({ error: 'Servicio de autenticación no disponible. Intenta de nuevo.', code: 'AUTH_UNAVAILABLE' });
+  }
   next();
 }
 
@@ -935,8 +945,14 @@ async function requireAuth(req, res, next) {
 // usuarios normales (NO admin). Supabase Auth maneja contraseñas y
 // sesiones; aquí solo validamos y devolvemos la sesión al cliente.
 // Requiere SUPABASE_URL y SUPABASE_KEY (service role) en Render.
-const authLimiter = rateLimit({ windowMs: 15*60*1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Espera un poco.', code: 'AUTH_RATE_LIMIT' }, handler: rateLimitHandler });
-app.use('/api/auth', authLimiter);
+const authStrictLimiter = rateLimit({ windowMs: 15*60*1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Espera un poco.', code: 'AUTH_RATE_LIMIT' }, handler: rateLimitHandler });
+const authRefreshLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiadas solicitudes de sesión. Espera un momento.', code: 'AUTH_REFRESH_RATE_LIMIT' }, handler: rateLimitHandler });
+app.use('/api/auth/login', authStrictLimiter);
+app.use('/api/auth/register', authStrictLimiter);
+app.use('/api/auth/otp', authStrictLimiter);
+app.use('/api/auth/mobile-challenge', authStrictLimiter);
+app.use('/api/auth/google', authStrictLimiter);
+app.use('/api/auth/refresh', authRefreshLimiter);
 
 // Desafío Turnstile móvil: el token del captcha se canjea por un código corto
 // ligado a PKCE antes del deep link, para no exponer el token en la URL de retorno.
@@ -957,7 +973,7 @@ app.post('/api/auth/mobile-challenge/start', (req, res) => {
   if (!/^[A-Za-z0-9_-]{32,64}$/.test(state) || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
     return res.status(400).json({ ok: false, error: 'Desafío móvil inválido.' });
   }
-  if (intent !== 'login' && intent !== 'register') return res.status(400).json({ ok: false, error: 'Tipo de acceso inválido.' });
+  if (intent !== 'login' && intent !== 'register' && intent !== 'otp') return res.status(400).json({ ok: false, error: 'Tipo de acceso inválido.' });
   if (mobileAuthChallenges.size + mobileAuthCodes.size + mobileAuthGrants.size >= 10000) return res.status(503).json({ ok: false, error: 'Hay muchas verificaciones activas. Inténtalo más tarde.' });
   mobileAuthChallenges.set(state, { challenge, intent, expiresAt: Date.now() + 5 * 60 * 1000 });
   res.json({ ok: true });
@@ -1071,7 +1087,9 @@ app.post('/api/auth/login', async (req, res) => {
 // POST /api/auth/logout — revocar la sesión del token (opcional)
 app.post('/api/auth/logout', async (req, res) => {
   const token = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') || String(req.body?.token || '');
-  if (token && supabase) await supabase.auth.admin.signOut(token);
+  if (token && supabase) {
+    try { await supabase.auth.admin.signOut(token); } catch (e) { console.warn('[auth] logout signOut:', e?.message || e); }
+  }
   res.json({ ok: true });
 });
 
@@ -1085,6 +1103,49 @@ app.post('/api/auth/refresh', async (req, res) => {
     if (error || !data?.session) return res.status(401).json({ error: 'Sesión expirada. Inicia sesión de nuevo.' });
     res.json({ session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token, expires_at: data.session.expires_at } });
   } catch (e) { res.status(500).json({ error: 'Error renovando sesión' }); }
+});
+
+// POST /api/auth/otp/send — envía código/enlace OTP por email (passwordless)
+app.post('/api/auth/otp/send', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const tsToken = String(req.body?.turnstileToken || '');
+  if (!supabase) return res.status(503).json({ error: 'Servidor no configurado — Supabase no está disponible' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email inválido' });
+  if (!consumeMobileAuthGrant(String(req.body?.mobileGrant || ''), 'otp')
+      && !await validateTurnstile(tsToken)) return res.status(403).json({ error: 'Verificación anti-bots fallida' });
+
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      data: { display_name: email.split('@')[0] },
+    },
+  });
+  if (error) return res.status(400).json({ error: error.message || 'No se pudo enviar el código' });
+  res.json({ ok: true, message: 'Código enviado. Revisa tu correo.' });
+});
+
+// POST /api/auth/otp/verify — verifica OTP y crea sesión
+app.post('/api/auth/otp/verify', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const token = String(req.body?.token || '').trim();
+  if (!supabase) return res.status(503).json({ error: 'Servidor no configurado — Supabase no está disponible' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Email inválido' });
+  if (!/^\d{6,8}$/.test(token)) return res.status(400).json({ error: 'Código inválido' });
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    email,
+    token,
+    type: 'email',
+  });
+  if (error) return res.status(401).json({ error: error.message || 'Código inválido o expirado' });
+  const user = data?.user;
+  if (!user) return res.status(500).json({ error: 'No se pudo iniciar sesión' });
+  res.json({
+    ok: true,
+    user: { id: user.id, email: user.email, name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'Usuario' },
+    session: data.session || null,
+  });
 });
 
 // ── GOOGLE OAUTH — login con credenciales de Google ──────────────

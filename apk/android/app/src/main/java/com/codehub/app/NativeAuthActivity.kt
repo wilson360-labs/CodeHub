@@ -26,12 +26,11 @@ import android.util.Base64
 /** Native email authentication. Turnstile and Google OAuth use the system browser, never an embedded WebView. */
 class NativeAuthActivity : Activity() {
     companion object {
-        const val RESULT_AUTHENTICATED = Activity.RESULT_OK
         private const val API = CodeHubApiRepository.BASE_URL
         private const val TURNSTILE_URL = "https://wilson360-labs.vercel.app/native-auth-check"
     }
 
-    private enum class Action { LOGIN, REGISTER, GOOGLE }
+        private enum class Action { LOGIN, REGISTER, GOOGLE, OTP_SEND }
     private var action: Action? = null
     private var pendingState = ""
     private var pkceVerifier = ""
@@ -39,15 +38,20 @@ class NativeAuthActivity : Activity() {
     private var activeCall: Call? = null
     private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
-    private lateinit var confirmInput: EditText
-    private lateinit var confirmLabel: TextView
+    private lateinit var otpInput: EditText
+    private lateinit var passwordLabel: TextView
+    private lateinit var otpLabel: TextView
     private lateinit var loginTab: TextView
     private lateinit var registerTab: TextView
+    private lateinit var otpTab: TextView
     private lateinit var status: TextView
     private lateinit var submit: TextView
+    private lateinit var otpSendButton: TextView
     private lateinit var root: LinearLayout
     private val repository by lazy { CodeHubApiRepository("") }
-    private var registerMode = false
+    private var mode = 0 // 0 login, 1 register, 2 otp
+    private var otpSent = false
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,41 +108,45 @@ class NativeAuthActivity : Activity() {
             setLineSpacing(dp(3).toFloat(), 1f)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
 
+        form.addView(actionButton("G  Continuar con Google") { beginGoogle() }.apply {
+            background = rounded(0xFFF4F7FC.toInt(), dp(15), 0xFF7483E0.toInt())
+            setTextColor(0xFF0F172A.toInt())
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(22) })
+        form.addView(text("Acceso rápido y seguro a CodeHub.", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        form.addView(text("o usa tu correo", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = rounded(0xFF151B29.toInt(), dp(15), 0xFF303A50.toInt())
         }
-        loginTab = text("Iniciar sesión", 13f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { setMode(false) }
-        }
-        registerTab = text("Crear cuenta", 13f, 0xFFAAB3C6.toInt(), true).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { setMode(true) }
-        }
+        loginTab = text("Iniciar sesión", 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setOnClickListener { setMode(0) } }
+        registerTab = text("Crear cuenta", 12f, 0xFFAAB3C6.toInt(), true).apply { gravity = Gravity.CENTER; setOnClickListener { setMode(1) } }
+        otpTab = text("Código", 12f, 0xFFAAB3C6.toInt(), true).apply { gravity = Gravity.CENTER; setOnClickListener { setMode(2) } }
         tabs.addView(loginTab, LinearLayout.LayoutParams(0, dp(42), 1f))
         tabs.addView(registerTab, LinearLayout.LayoutParams(0, dp(42), 1f))
-        form.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
+        tabs.addView(otpTab, LinearLayout.LayoutParams(0, dp(42), 1f))
+        form.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
         form.addView(fieldLabel("Correo electrónico"), topMargin(22))
         emailInput = input("tu@correo.com", false).apply { inputType = 0x00000021; imeOptions = EditorInfo.IME_ACTION_NEXT }
         form.addView(emailInput, fieldParams())
-        form.addView(fieldLabel("Contraseña"), topMargin(15))
+        passwordLabel = fieldLabel("Contraseña")
+        form.addView(passwordLabel, topMargin(15))
         passwordInput = input("Mínimo 8 caracteres", true).apply { imeOptions = EditorInfo.IME_ACTION_DONE }
         form.addView(passwordInput, fieldParams())
-        confirmLabel = fieldLabel("Repite tu contraseña").apply { visibility = View.GONE }
-        confirmInput = input("Confirma tu contraseña", true).apply { visibility = View.GONE }
-        form.addView(confirmLabel, topMargin(15))
-        form.addView(confirmInput, fieldParams())
+        otpLabel = fieldLabel("Código de 6 dígitos").apply { visibility = View.GONE }
+        otpInput = input("123456", false).apply { visibility = View.GONE; inputType = android.text.InputType.TYPE_CLASS_NUMBER; imeOptions = EditorInfo.IME_ACTION_DONE }
+        form.addView(otpLabel, topMargin(15))
+        form.addView(otpInput, fieldParams())
 
         submit = actionButton("Iniciar sesión") { submitCredentials() }
         form.addView(submit, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(22) })
-        form.addView(text("o continúa con", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
-        form.addView(actionButton("G  Continuar con Google") { beginGoogle() },
-            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(12) })
-        status = text("La verificación anti bots se abrirá de forma segura en tu navegador.", 12f, 0xFF8995AA.toInt()).apply {
+        otpSendButton = actionButton("Enviar código") { submitOtpSend() }.apply { visibility = View.GONE }
+        form.addView(otpSendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(22) })
+        status = text("Google es lo más rápido. Con correo puedes usar contraseña o código.", 12f, 0xFF8995AA.toInt()).apply {
             gravity = Gravity.CENTER
             setLineSpacing(dp(3).toFloat(), 1f)
         }
@@ -146,32 +154,40 @@ class NativeAuthActivity : Activity() {
         scroll.addView(form)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        setMode(false)
+        setMode(0)
     }
 
-    private fun setMode(register: Boolean) {
-        registerMode = register
-        loginTab.setTextColor(if (register) 0xFFAAB3C6.toInt() else Color.WHITE)
-        registerTab.setTextColor(if (register) Color.WHITE else 0xFFAAB3C6.toInt())
-        loginTab.background = rounded(if (register) Color.TRANSPARENT else 0xFF303B55.toInt(), dp(12),
-            if (register) Color.TRANSPARENT else 0xFF465574.toInt())
-        registerTab.background = rounded(if (register) 0xFF303B55.toInt() else Color.TRANSPARENT, dp(12),
-            if (register) 0xFF465574.toInt() else Color.TRANSPARENT)
-        confirmLabel.visibility = if (register) View.VISIBLE else View.GONE
-        confirmInput.visibility = if (register) View.VISIBLE else View.GONE
-        submit.text = if (register) "Crear mi perfil CodeHub" else "Iniciar sesión"
-        status.text = if (register) "Tu perfil personal se crea al registrarte." else "La verificación anti bots se abrirá de forma segura en tu navegador."
-        (submit.parent as? View)?.invalidate()
+    private fun setMode(nextMode: Int) {
+        mode = nextMode
+        val tabs = listOf(loginTab to 0, registerTab to 1, otpTab to 2)
+        tabs.forEach { (tab, idx) ->
+            val active = idx == mode
+            tab.setTextColor(if (active) Color.WHITE else 0xFFAAB3C6.toInt())
+            tab.background = rounded(if (active) 0xFF303B55.toInt() else Color.TRANSPARENT, dp(12),
+                if (active) 0xFF465574.toInt() else Color.TRANSPARENT)
+        }
+        val isOtp = mode == 2
+        passwordLabel.visibility = if (isOtp) View.GONE else View.VISIBLE
+        passwordInput.visibility = if (isOtp) View.GONE else View.VISIBLE
+        otpLabel.visibility = if (isOtp && otpSent) View.VISIBLE else View.GONE
+        otpInput.visibility = if (isOtp && otpSent) View.VISIBLE else View.GONE
+        submit.visibility = if (isOtp) View.GONE else View.VISIBLE
+        otpSendButton.visibility = if (isOtp) View.VISIBLE else View.GONE
+        submit.text = if (mode == 1) "Crear cuenta" else "Iniciar sesión"
+        otpSendButton.text = if (otpSent) "Verificar e ingresar" else "Enviar código"
+        status.text = when (mode) {
+            1 -> "Crea tu cuenta CodeHub con correo y contraseña."
+            2 -> if (otpSent) "Ingresa el código que enviamos a tu correo." else "Te enviaremos un código para entrar sin contraseña."
+            else -> "Google es lo más rápido. Con correo puedes usar contraseña o código."
+        }
     }
 
     private fun submitCredentials() {
         val email = emailInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val password = passwordInput.text?.toString().orEmpty()
-        val confirm = confirmInput.text?.toString().orEmpty()
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) { status.text = "Escribe un correo válido."; return }
         if (password.length < 8) { status.text = "La contraseña debe tener al menos 8 caracteres."; return }
-        if (registerMode && password != confirm) { status.text = "Las contraseñas no coinciden."; return }
-        action = if (registerMode) Action.REGISTER else Action.LOGIN
+        action = if (mode == 1) Action.REGISTER else Action.LOGIN
         pendingState = randomUrlSafe(24)
         challengeVerifier = randomUrlSafe(32)
         val challenge = sha256UrlSafe(challengeVerifier)
@@ -188,6 +204,53 @@ class NativeAuthActivity : Activity() {
             val challengeUrl = Uri.parse(TURNSTILE_URL).buildUpon().appendQueryParameter("state", pendingState).build()
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, challengeUrl)) }
                 .onFailure { status.text = "No encontré un navegador para verificar la solicitud." }
+        } }
+    }
+
+    private fun submitOtpSend() {
+        if (otpSent) { submitOtpVerify(); return }
+        val email = emailInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) { status.text = "Escribe un correo válido."; return }
+        action = Action.OTP_SEND
+        pendingState = randomUrlSafe(24)
+        challengeVerifier = randomUrlSafe(32)
+        val challenge = sha256UrlSafe(challengeVerifier)
+        setBusy(true, "Preparando una verificación segura…")
+        activeCall = repository.post("$API/api/auth/mobile-challenge/start",
+            JSONObject().put("state", pendingState).put("challenge", challenge).put("intent", "otp")) { json, error -> runOnUiThread {
+            activeCall = null
+            setBusy(false, "")
+            if (json?.optBoolean("ok") != true) {
+                status.text = error ?: json?.optString("error").orEmpty().ifBlank { "No se pudo iniciar la verificación." }
+                return@runOnUiThread
+            }
+            status.text = "Completa la comprobación en el navegador para continuar…"
+            val challengeUrl = Uri.parse(TURNSTILE_URL).buildUpon().appendQueryParameter("state", pendingState).build()
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, challengeUrl)) }
+                .onFailure { status.text = "No encontré un navegador para verificar la solicitud." }
+        } }
+    }
+
+    private fun submitOtpVerify() {
+        val email = emailInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val token = otpInput.text?.toString()?.trim().orEmpty()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) { status.text = "Escribe un correo válido."; return }
+        if (!Regex("^\\d{6,8}$").matches(token)) { status.text = "Ingresa el código de 6 dígitos."; return }
+        setBusy(true, "Verificando código…")
+        activeCall = repository.post("$API/api/auth/otp/verify",
+            JSONObject().put("email", email).put("token", token)) { json, error -> runOnUiThread {
+            activeCall = null
+            setBusy(false, "")
+            if (json == null || json.optBoolean("ok") != true) {
+                status.text = error ?: json?.optString("error").orEmpty().ifBlank { "Código inválido o expirado." }
+                return@runOnUiThread
+            }
+            val session = json.optJSONObject("session")
+            if (session == null || session.optString("access_token").isBlank()) {
+                status.text = "No se pudo crear la sesión."
+                return@runOnUiThread
+            }
+            finishAuthenticated(session, json.optJSONObject("user"))
         } }
     }
 
@@ -227,12 +290,12 @@ class NativeAuthActivity : Activity() {
                 val code = uri.getQueryParameter("code").orEmpty()
                 if (code.isBlank()) { status.text = "La verificación no se completó. ${uri.getQueryParameter("error").orEmpty()}"; return }
                 val pending = action
-                if (pending != Action.LOGIN && pending != Action.REGISTER) return
-                if (emailInput.text.isNullOrBlank() || passwordInput.text.isNullOrBlank()) {
+                if (pending != Action.LOGIN && pending != Action.REGISTER && pending != Action.OTP_SEND) return
+                if (emailInput.text.isNullOrBlank() || (pending != Action.OTP_SEND && passwordInput.text.isNullOrBlank())) {
                     action = null
                     pendingState = ""
                     challengeVerifier = ""
-                    status.text = "El formulario se reinició mientras verificabas. Vuelve a escribir tus datos e inténtalo otra vez."
+                    status.text = "El formulario se reinició mientras verificabas. Vuelve a intentarlo."
                     return
                 }
                 exchangeTurnstileCode(pending, code)
@@ -251,7 +314,7 @@ class NativeAuthActivity : Activity() {
         activeCall = repository.post("$API/api/auth/mobile-challenge/exchange", body) { json, error -> runOnUiThread {
             activeCall = null
             val authGrant = json?.optString("authGrant").orEmpty()
-            val expectedIntent = if (pending == Action.REGISTER) "register" else "login"
+            val expectedIntent = when (pending) { Action.REGISTER -> "register"; Action.OTP_SEND -> "otp"; else -> "login" }
             if (json?.optBoolean("ok") != true || authGrant.isBlank()
                 || json.optString("intent") != expectedIntent) {
                 setBusy(false, "")
@@ -261,7 +324,29 @@ class NativeAuthActivity : Activity() {
                 return@runOnUiThread
             }
             challengeVerifier = ""
-            sendCredentials(pending, authGrant)
+            if (pending == Action.OTP_SEND) sendOtpCode(authGrant) else sendCredentials(pending, authGrant)
+        } }
+    }
+
+    private fun sendOtpCode(authGrant: String) {
+        val email = emailInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            setBusy(false, "Escribe un correo válido.")
+            return
+        }
+        setBusy(true, "Enviando código…")
+        activeCall = repository.post("$API/api/auth/otp/send",
+            JSONObject().put("email", email).put("mobileGrant", authGrant)) { json, error -> runOnUiThread {
+            activeCall = null
+            setBusy(false, "")
+            if (json == null || json.optBoolean("ok") != true) {
+                status.text = error ?: json?.optString("error").orEmpty().ifBlank { "No se pudo enviar el código." }
+                return@runOnUiThread
+            }
+            otpSent = true
+            setMode(2)
+            otpInput.requestFocus()
+            status.text = json.optString("message").ifBlank { "Código enviado. Revisa tu correo." }
         } }
     }
 
@@ -283,7 +368,8 @@ class NativeAuthActivity : Activity() {
                 action = null
                 pendingState = ""
                 passwordInput.setText("")
-                confirmInput.setText("")
+                otpInput.setText("")
+                otpSent = false
                 status.text = "Cuenta creada. Confirma el correo y después inicia sesión."
                 return@runOnUiThread
             }
@@ -325,8 +411,18 @@ class NativeAuthActivity : Activity() {
     }
 
     private fun setBusy(busy: Boolean, message: String) {
+        loading.visibility = if (busy) View.VISIBLE else View.GONE
+        googleButton.isEnabled = !busy
         submit.isEnabled = !busy
+        otpSendButton.isEnabled = !busy
+        emailInput.isEnabled = !busy
+        passwordInput.isEnabled = !busy
+        otpInput.isEnabled = !busy
+        loginTab.isEnabled = !busy
+        registerTab.isEnabled = !busy
+        otpTab.isEnabled = !busy
         submit.alpha = if (busy) .65f else 1f
+        otpSendButton.alpha = if (busy) .65f else 1f
         if (message.isNotBlank()) status.text = message
     }
 

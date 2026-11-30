@@ -169,26 +169,28 @@
   var _refreshTimer = null;
   function scheduleRefresh() {
     if (_refreshTimer) clearTimeout(_refreshTimer);
+    _refreshTimer = null;
     if (!session || !session.token) return;
-    // Supabase tokens expire in ~1 hour. Refresh at 50 min.
+    var remember = !!(function () { try { return localStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
     _refreshTimer = setTimeout(function() {
-      if (!session || !session.token) return;
-      // Try to refresh using the stored refresh_token
-      if (session.refresh_token) {
-        fetch(BACKEND + '/api/auth/refresh', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: session.refresh_token })
-        }).then(function(r) { return r.json(); }).then(function(data) {
-          if (data.session) {
-            session.token = data.session.access_token;
-            session.refresh_token = data.session.refresh_token;
-            saveSession(session);
-            scheduleRefresh();
-          }
-        }).catch(function() {});
-      }
-    }, 50 * 60 * 1000); // 50 minutes
+      if (!session || !session.refresh_token) return;
+      fetch(BACKEND + '/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      }).then(function(r) { return r.json().catch(function () { return {}; }); }).then(function(data) {
+        if (data && data.session && data.session.access_token) {
+          session.token = data.session.access_token;
+          session.refresh_token = data.session.refresh_token || session.refresh_token;
+          saveSession(session, remember);
+          scheduleRefresh();
+          return;
+        }
+        saveSession(null);
+      }).catch(function() {
+        saveSession(null);
+      });
+    }, 50 * 60 * 1000);
   }
 
   // ── Modal ────────────────────────────────────────────────────────
@@ -203,13 +205,16 @@
   function setMode(mode) {
     var p = ensurePanel();
     if (!p) return;
+    var active = mode || 'login';
     p.querySelectorAll('.auth-tab').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-mode') === mode);
+      b.classList.toggle('active', b.getAttribute('data-mode') === active);
     });
     var loginForm = p.querySelector('.auth-form-login');
     var regForm = p.querySelector('.auth-form-register');
-    if (loginForm) loginForm.style.display = (mode === 'login') ? '' : 'none';
-    if (regForm) regForm.style.display = (mode === 'register') ? '' : 'none';
+    var otpForm = p.querySelector('.auth-form-otp');
+    if (loginForm) loginForm.style.display = (active === 'login') ? '' : 'none';
+    if (regForm) regForm.style.display = (active === 'register') ? '' : 'none';
+    if (otpForm) otpForm.style.display = (active === 'otp') ? '' : 'none';
   }
 
   // ── Acciones ─────────────────────────────────────────────────────
@@ -354,10 +359,8 @@
   function submitRegister() {
     var email = getField('#auth-reg-email');
     var pass  = getField('#auth-reg-pass');
-    var pass2 = getField('#auth-reg-pass2');
     if (!email || !pass) { setStatus('Completa email y contraseña', true); return; }
     if (pass.length < 8) { setStatus('La contraseña debe tener al menos 8 caracteres', true); return; }
-    if (pass !== pass2) { setStatus('Las contraseñas no coinciden', true); return; }
     var ts = getTurnstileToken();
     if (!ts) {
       if (tsWidgetError) {
@@ -381,6 +384,51 @@
     }).catch(function (e) {
       setStatus(e && e.error ? e.error : 'Error al crear la cuenta', true);
       if (e && /verificac/i.test(e.error)) renderTurnstile();
+    });
+  }
+
+  function submitOtpSend() {
+    var email = getField('#auth-otp-email');
+    if (!email) { setStatus('Escribe tu correo para recibir el código', true); return; }
+    var ts = getTurnstileToken();
+    if (!ts) {
+      if (tsWidgetError) {
+        setStatus('La verificación anti-bots no está disponible en este entorno (preview/local). Entra desde el sitio principal.', true);
+        return;
+      }
+      setStatus('Completa la verificación anti-bots', true); renderTurnstile(); return;
+    }
+    setStatus('Enviando código…');
+    _api('/api/auth/otp/send', { email: email, turnstileToken: ts }).then(function (r) {
+      var wrap = ensurePanel().querySelector('#auth-otp-verify-wrap');
+      if (wrap) wrap.style.display = '';
+      setStatus((r && r.message) || 'Código enviado. Revisa tu correo.', false);
+      resetTurnstile();
+    }).catch(function (e) {
+      setStatus(e && e.error ? e.error : 'No se pudo enviar el código', true);
+      if (e && /verificac/i.test(e.error)) renderTurnstile();
+    });
+  }
+
+  function submitOtpVerify() {
+    var email = getField('#auth-otp-email');
+    var token = getField('#auth-otp-code');
+    if (!email || !token) { setStatus('Completa correo y código', true); return; }
+    setStatus('Verificando código…');
+    _api('/api/auth/otp/verify', { email: email, token: token }).then(function (r) {
+      var remember = true;
+      saveSession({
+        id: r.user.id,
+        user: { email: r.user.email, name: r.user.name || r.user.email.split('@')[0] },
+        token: r.session && r.session.access_token,
+        refresh_token: r.session && r.session.refresh_token,
+        provider: 'email_otp'
+      }, remember);
+      scheduleRefresh();
+      closeLogin();
+      setStatus('');
+    }).catch(function (e) {
+      setStatus(e && e.error ? e.error : 'Código inválido o expirado', true);
     });
   }
 
@@ -420,6 +468,7 @@
 
   function logout() {
     var t = session && session.token;
+    if (_refreshTimer) { clearTimeout(_refreshTimer); _refreshTimer = null; }
     if (t) _api('/api/auth/logout', { token: t }).catch(function () {});
     saveSession(null);
     closeLogin();
@@ -447,6 +496,12 @@
     var regBtn = p.querySelector('#auth-reg-submit');
     if (regBtn) regBtn.addEventListener('click', submitRegister);
 
+    var otpSendBtn = p.querySelector('#auth-otp-send');
+    if (otpSendBtn) otpSendBtn.addEventListener('click', submitOtpSend);
+
+    var otpVerifyBtn = p.querySelector('#auth-otp-verify');
+    if (otpVerifyBtn) otpVerifyBtn.addEventListener('click', submitOtpVerify);
+
     var googleBtn = p.querySelector('.auth-google');
     if (googleBtn) googleBtn.addEventListener('click', loginWithGoogle);
 
@@ -458,7 +513,11 @@
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           if (inp.closest('.auth-form-login')) submitLogin();
-          else submitRegister();
+          else if (inp.closest('.auth-form-register')) submitRegister();
+          else if (inp.closest('.auth-form-otp')) {
+            if (inp.id === 'auth-otp-code') submitOtpVerify();
+            else submitOtpSend();
+          }
         }
       });
     });

@@ -509,9 +509,7 @@ class NativeWeatherActivity : Activity() {
         super.onBackPressed()
     }
 
-    private fun citySearch(): View { // legacy no-op; search lives in bottom dock
-        return View(this)
-    }
+
 
     private fun searchCity(query: String) {
         if (query.length < 2) { Toast.makeText(this, "Escribe al menos dos letras.", Toast.LENGTH_SHORT).show(); return }
