@@ -1,6 +1,7 @@
 package com.codehub.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -157,6 +158,32 @@ class NativeAuthActivity : Activity() {
         form.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         loading = ProgressBar(this).apply { visibility = View.GONE }
         form.addView(loading, LinearLayout.LayoutParams(dp(28), dp(28)).apply { topMargin = dp(14); gravity = Gravity.CENTER_HORIZONTAL })
+
+        // ── Perfil directo permanente (sin correo) ──────────────────
+        form.addView(text("o sin correo", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+        form.addView(actionButton("Crear perfil directo permanente") { createDirectProfile() }.apply {
+            background = rounded(0xFF123039.toInt(), dp(15), 0xFF27606A.toInt())
+            setTextColor(0xFFEaffFF.toInt())
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(12) })
+        form.addView(text("Recibes un ID único y una clave de recuperación. Tus favoritos y ajustes quedan ligados a ese ID.",
+            11f, 0xFF8995AA.toInt()).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val savedDirectId = DirectAccountStore.savedId(this)
+        if (savedDirectId.isNotBlank()) {
+            form.addView(actionButton("Continuar como $savedDirectId") { resumeDirectProfile(savedDirectId) }.apply {
+                background = rounded(0xFF1B2A45.toInt(), dp(15), 0xFF465574.toInt())
+            }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(12) })
+            form.addView(text("Entrar con otro ID y clave", 12f, 0xFFA9B6D6.toInt(), true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showDirectRestoreDialog() }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        }
         scroll.addView(form)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -258,6 +285,91 @@ class NativeAuthActivity : Activity() {
             }
             finishAuthenticated(session, json.optJSONObject("user"))
         } }
+    }
+
+    // ── Perfil directo permanente (sin correo) ──────────────────────
+    private fun createDirectProfile() {
+        if (loading.visibility == View.VISIBLE) return
+        setBusy(true, "Creando tu perfil permanente…")
+        val secret = DirectAccountStore.newRecoveryKey()
+        val body = JSONObject().put("secret", secret).put("name", "Usuario CodeHub").put("platform", "android")
+        activeCall = repository.post("$API/api/auth/direct/register", body) { json, error -> runOnUiThread {
+            activeCall = null
+            setBusy(false, "")
+            val account = json?.optJSONObject("account")
+            val token = json?.optString("token").orEmpty()
+            if (json?.optBoolean("ok") != true || account == null || token.isBlank()) {
+                status.text = error ?: json?.optString("error").orEmpty().ifBlank { "No se pudo crear el perfil directo." }
+                return@runOnUiThread
+            }
+            DirectAccountStore.save(this, account, token, secret)
+            setResult(RESULT_OK)
+            finish()
+        } }
+    }
+
+    private fun resumeDirectProfile(id: String) {
+        val secret = DirectAccountStore.savedSecret(this)
+        if (secret.isBlank()) {
+            status.text = "No encontramos la clave de este perfil en el dispositivo."
+            return
+        }
+        restoreDirectProfile(id, secret)
+    }
+
+    private fun restoreDirectProfile(id: String, secret: String) {
+        if (loading.visibility == View.VISIBLE) return
+        setBusy(true, "Verificando tu ID…")
+        val body = JSONObject().put("id", id).put("secret", secret)
+        activeCall = repository.post("$API/api/auth/direct/session", body) { json, error -> runOnUiThread {
+            activeCall = null
+            setBusy(false, "")
+            val account = json?.optJSONObject("account")
+            val token = json?.optString("token").orEmpty()
+            if (json?.optBoolean("ok") != true || account == null || token.isBlank()) {
+                status.text = error ?: json?.optString("error").orEmpty().ifBlank { "ID o clave incorrectos." }
+                return@runOnUiThread
+            }
+            DirectAccountStore.save(this, account, token, secret)
+            setResult(RESULT_OK)
+            finish()
+        } }
+    }
+
+    private fun showDirectRestoreDialog() {
+        val idInput = input("CH-XXXX-XXXX-XXXX", false)
+        val keyInput = input("Clave de recuperación", true)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(fieldLabel("ID permanente"))
+            addView(idInput, fieldParams().apply { topMargin = dp(6) })
+            addView(fieldLabel("Clave de recuperación"), topMargin(12))
+            addView(keyInput, fieldParams().apply { topMargin = dp(6) })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Entrar con mi ID")
+            .setView(box)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Entrar", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val id = idInput.text?.toString()?.trim()?.uppercase(Locale.ROOT).orEmpty()
+                val secret = keyInput.text?.toString()?.trim().orEmpty()
+                if (!Regex("^CH-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$").matches(id)) {
+                    idInput.error = "Formato: CH-XXXX-XXXX-XXXX"
+                    return@setOnClickListener
+                }
+                if (secret.isBlank()) {
+                    keyInput.error = "Escribe tu clave"
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                restoreDirectProfile(id, secret)
+            }
+        }
+        dialog.show()
     }
 
     private fun beginGoogle() {

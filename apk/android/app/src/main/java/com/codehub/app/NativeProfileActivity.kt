@@ -22,9 +22,7 @@ import android.widget.TextView
 import android.widget.Toast
 import okhttp3.Call
 import org.json.JSONObject
-import java.security.SecureRandom
 import java.util.Locale
-import android.util.Base64
 
 /** Account-scoped profile and real usage summary for the native Android app. */
 class NativeProfileActivity : Activity() {
@@ -306,32 +304,13 @@ class NativeProfileActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
     }
 
-    private fun newRecoveryKey(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-    }
+    private fun newRecoveryKey(): String = DirectAccountStore.newRecoveryKey()
 
     private fun storeDirect(account: JSONObject, tokenValue: String, secret: String) {
         // Si veníamos de una sesión inválida (o de un logout), este nuevo
         // perfil es válido: no cerrar la sesión web al volver a MainActivity.
         setResult(Activity.RESULT_OK)
-        val id = account.optString("id")
-        val name = account.optString("name").ifBlank { "Usuario CodeHub" }
-        val session = JSONObject()
-            .put("access_token", tokenValue)
-            .put("refresh_token", "")
-            .put("expires_at", 4102444800L)
-            .put("direct", true)
-            .put("direct_secret", secret)
-        val user = JSONObject().put("id", id).put("name", name).put("email", "")
-        NativeAuthSessionStore.save(this, session, user)
-        directPrefs.edit()
-            .putString("id", id)
-            .putString("secret", secret)
-            .putString("name", name)
-            .putString("created_at", str(account, "createdAt"))
-            .apply()
+        DirectAccountStore.save(this, account, tokenValue, secret)
     }
 
     private fun createDirectAccount() {
