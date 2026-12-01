@@ -365,6 +365,13 @@
       .then(function (body) {
         if (!body || body.ok !== true || !body.profile || !session || session.token !== token) return;
         var pr = body.profile;
+        // El nombre vive en el servidor (puede cambiar desde la app Android):
+        // el dashboard web debe reflejarlo sin recargar.
+        if (pr.name) {
+          var nameEl = p.querySelector('.auth-acc-name');
+          if (nameEl) nameEl.textContent = pr.name;
+          if (session.user) session.user.name = pr.name;
+        }
         var used = Math.max(0, Number(pr.aiMessagesToday) || 0);
         var limit = Math.max(1, Number(pr.aiDailyLimit) || 1);
         setText(p, '#auth-stat-tools', String(Math.max(0, Number(pr.savedTools) || 0)));

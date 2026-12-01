@@ -168,12 +168,12 @@ class NativeProfileActivity : Activity() {
         if (handle.isNotBlank()) {
             content.addView(identityCard(handle, isDirect), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         }
-        if (isDirect) {
-            val recovery = NativeAuthSessionStore.read(this)?.optString("direct_secret").orEmpty()
+        val recoverySecret = if (isDirect) {
+            NativeAuthSessionStore.read(this)?.optString("direct_secret").orEmpty()
                 .ifBlank { directPrefs.getString("secret", "").orEmpty() }
-            if (recovery.isNotBlank()) {
-                content.addView(recoveryCard(recovery), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            }
+        } else ""
+        if (isDirect && recoverySecret.isNotBlank()) {
+            content.addView(recoveryCard(recoverySecret), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
 
         content.addView(sectionTitle("Tu progreso", if (isDirect) "Actividad ligada a tu ID permanente" else "Actividad vinculada a tu cuenta"),
@@ -209,9 +209,19 @@ class NativeProfileActivity : Activity() {
         content.addView(statCard("◷", "Miembro desde", createdAt,
             if (isDirect) "Tu ID permanente se creó ese día" else "Tu perfil se crea al registrarte"),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        content.addView(statCard("◈", "Acceso", if (isDirect) "DIRECTO" else "VERIFICADO",
+            if (isDirect) "Token propio de larga duración" else "Sesión verificada de Google o correo"),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         content.addView(text("Las métricas de JARVIS se reinician cada día. Tus datos pertenecen a esta cuenta y no se comparten con otros usuarios.", 11f, muted).apply {
             setLineSpacing(dp(3).toFloat(), 1f)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+
+        content.addView(action("Continuar con JARVIS") { openJarvisChat() },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(20) })
+        if (isDirect && recoverySecret.isNotBlank()) {
+            content.addView(actionSecondary("Cambiar nombre del perfil") { showRenameDialog(recoverySecret) },
+                LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
+        }
         content.addView(action(if (isDirect) "Cerrar sesión de este dispositivo" else "Cerrar sesión") {
             activeCall = repository.post("${CodeHubApiRepository.BASE_URL}/api/auth/logout", JSONObject()) { _, _ ->
                 runOnUiThread {
@@ -381,6 +391,67 @@ class NativeProfileActivity : Activity() {
                 val issued = json?.optString("token").orEmpty()
                 if (json?.optBoolean("ok") != true || account == null || issued.isBlank()) {
                     showError(error ?: json?.optString("error").orEmpty().ifBlank { "ID o clave incorrectos." }, ::showSignedOut)
+                } else {
+                    storeDirect(account, issued, secret)
+                    loadProfile()
+                }
+            }
+        }
+    }
+
+    /** Abre el chat nativo de JARVIS con la misma cuenta (historial ligado al ID). */
+    private fun openJarvisChat() {
+        val current = token
+        if (current.isBlank()) { showSignedOut(); return }
+        val accountId = NativeAuthSessionStore.accountId(this)
+            .ifBlank { NativeAuthSessionStore.accountIdForToken(current) }
+        val intent = Intent(this, NativeAiChatActivity::class.java)
+        intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN, current)
+        if (accountId.isNotBlank()) intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_ACCOUNT_ID, accountId)
+        startActivity(intent)
+    }
+
+    /** Renombrar el perfil directo: el nombre vive en el ID permanente. */
+    private fun showRenameDialog(secret: String) {
+        val id = directPrefs.getString("id", "").orEmpty()
+        if (id.isBlank()) { showSignedOut(); return }
+        val input = dialogInput("Tu nombre", false)
+        input.setText(directPrefs.getString("name", "").orEmpty())
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(6), dp(20), 0)
+            addView(input, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Nombre del perfil")
+            .setMessage("El nombre se guarda en tu ID permanente y se ve igual en la app y en la web.")
+            .setView(box)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text.toString().trim()
+                if (name.isBlank()) { input.error = "Escribe un nombre"; return@setOnClickListener }
+                dialog.dismiss()
+                renameDirect(id, secret, name)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun renameDirect(id: String, secret: String, name: String) {
+        content.removeAllViews()
+        content.addView(panel("Guardando tu nombre…"))
+        val body = JSONObject().put("id", id).put("secret", secret).put("name", name)
+        activeCall = repository.post("${CodeHubApiRepository.BASE_URL}/api/auth/direct/session", body) { json, error ->
+            runOnUiThread {
+                activeCall = null
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val account = json?.optJSONObject("account")
+                val issued = json?.optString("token").orEmpty()
+                if (json?.optBoolean("ok") != true || account == null || issued.isBlank()) {
+                    showError(error ?: json?.optString("error").orEmpty().ifBlank { "No se pudo cambiar el nombre." })
                 } else {
                     storeDirect(account, issued, secret)
                     loadProfile()
