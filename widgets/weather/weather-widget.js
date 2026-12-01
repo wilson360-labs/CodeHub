@@ -107,7 +107,7 @@
   function fetchWeather(lat, lon) {
     var url = API + '?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,is_day&' +
-      'hourly=temperature_2m,weather_code,precipitation_probability,uv_index&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=2';
+      'hourly=temperature_2m,weather_code,precipitation_probability,uv_index,is_day&daily=sunrise,sunset&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=2';
     return fetch(url).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
@@ -168,6 +168,26 @@
     return { icon: '✨', text: 'Clima agradable — ¡disfruta tu día!' };
   }
 
+  function isDayAt(d, isoTime, idx) {
+    var h = (d && d.hourly) || {};
+    if (h.is_day && h.is_day[idx] != null) return h.is_day[idx] === 1;
+    var daily = (d && d.daily) || {};
+    var times = daily.time || [];
+    var sunrises = daily.sunrise || [];
+    var sunsets = daily.sunset || [];
+    var dayKey = String(isoTime || '').slice(0, 10);
+    var di = times.indexOf(dayKey);
+    if (di >= 0 && sunrises[di] && sunsets[di]) {
+      var t = Date.parse(isoTime);
+      var sr = Date.parse(sunrises[di]);
+      var ss = Date.parse(sunsets[di]);
+      if (isFinite(t) && isFinite(sr) && isFinite(ss)) return t >= sr && t < ss;
+    }
+    if (d && d.current && d.current.is_day != null) return d.current.is_day === 1;
+    var hour = parseInt(String(isoTime || '').slice(11, 13), 10);
+    return isFinite(hour) ? (hour >= 6 && hour < 18) : true;
+  }
+
   function buildHours(d) {
     var h = d.hourly || {};
     var times = h.time || [];
@@ -183,12 +203,14 @@
     for (var i = 0; i < HOURS && (start + i) < times.length; i++) {
       var idx = start + i;
       var t = (times[idx] || '').split('T');
+      var iso = times[idx] || '';
       out.push({
         time: t[1] ? t[1].slice(0, 5) : '--:--',
         temp: Math.round(temps[idx] != null ? temps[idx] : 0),
         code: codes[idx] != null ? codes[idx] : 0,
         rain: Math.round(rain[idx] != null ? rain[idx] : 0),
         uv: uv[idx] != null ? uv[idx] : 0,
+        isDay: isDayAt(d, iso, idx),
         isNow: idx === start,
       });
     }
@@ -225,10 +247,10 @@
       strip.innerHTML = '';
       buildHours(data).forEach(function (hx) {
         var el = document.createElement('div');
-        el.className = 'chw-hour' + (hx.isNow ? ' is-now' : '');
+        el.className = 'chw-hour' + (hx.isNow ? ' is-now' : '') + (hx.isDay ? '' : ' is-night');
         el.innerHTML =
           '<span class="chw-hour-time">' + (hx.isNow ? 'Ahora' : hx.time) + '</span>' +
-          '<span class="chw-hour-icon">' + icon(hx.code) + '</span>' +
+          '<span class="chw-hour-icon">' + icon(hx.code, hx.isDay ? 1 : 0) + '</span>' +
           '<span class="chw-hour-rain">' + (hx.rain > 0 ? '💧 ' + hx.rain + '%' : '') + '</span>' +
           '<span class="chw-hour-temp">' + hx.temp + '°</span>';
         strip.appendChild(el);
@@ -344,7 +366,8 @@
       '</button>' +
       '<div class="chw-panel">' +
         '<div class="chw-panel-header">' +
-          '<div>' +
+          '<div class="chw-now-left">' +
+            '<div class="chw-now-eyebrow">Clima en vivo</div>' +
             '<div class="chw-now-temp">--</div>' +
             '<div class="chw-now-sub">Cargando…</div>' +
             '<div class="chw-updated"><span class="chw-live-dot"></span><span class="chw-updated-text">Cargando…</span></div>' +
@@ -358,6 +381,7 @@
           '</div>' +
         '</div>' +
         '<div class="chw-tip"><i>ℹ️</i><span>Cargando clima…</span></div>' +
+        '<div class="chw-strip-head"><span>Próximas horas</span><span class="chw-strip-meta">24 h</span></div>' +
         '<div class="chw-strip"></div>' +
       '</div>';
     _root.querySelector('.chw-pill').addEventListener('click', function (e) {

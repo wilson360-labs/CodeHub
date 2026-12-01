@@ -1393,7 +1393,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
             <!-- Resultado clima -->
             <div id="wx-result" style="display:none">
-                <div class="wx-card" id="wx-card" data-wx="clear">
+                <div class="wx-card" id="wx-card" data-wx="clear" data-day="1">
                     <div class="wx-main">
                         <div class="wx-big" id="wx-emoji-big">🌡️</div>
                         <div class="wx-hdr">
@@ -1407,7 +1407,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     </div>
                     <!-- Sol — arco día/noche animado (motor CHGeo) -->
                     <div class="wx-sun" id="wx-sun" hidden>
-                        <div class="wx-sun-sky" data-sky="night">
+                        <div class="wx-sun-sky" data-sky="day">
                             <i class="wx-star" style="left:12%;top:22%;--d:.4s"></i>
                             <i class="wx-star" style="left:30%;top:12%;--d:1.6s"></i>
                             <i class="wx-star" style="left:55%;top:20%;--d:2.8s"></i>
@@ -6665,7 +6665,7 @@ async function fetchWeatherByCoords(lat, lon, cityName) {
       document.getElementById('wx-pressure').textContent = data.main.pressure ? `${data.main.pressure} hPa` : '—';
       document.getElementById('wx-updated').textContent= new Date().toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'});
       if (window.CHGeo && data.sys && data.sys.sunrise && data.sys.sunset) {
-        CHGeo.renderSun(data.sys.sunrise * 1000, data.sys.sunset * 1000);
+        CHGeo.renderSun(data.sys.sunrise * 1000, data.sys.sunset * 1000, /n$/.test(data.weather[0].icon || '') ? 0 : 1);
       }
 
     } else {
@@ -6708,11 +6708,11 @@ async function fetchWeatherByCoords(lat, lon, cityName) {
       document.getElementById('wx-gust').textContent   = c.wind_gusts_10m != null ? `${Math.round(c.wind_gusts_10m)} km/h` : '—';
       document.getElementById('wx-pressure').textContent = c.surface_pressure != null ? `${Math.round(c.surface_pressure)} hPa` : '—';
       document.getElementById('wx-updated').textContent= new Date().toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'});
-      if (window.CHWxScene) CHWxScene.hourly(d.hourly, c.time);
+      if (window.CHWxScene) CHWxScene.hourly(d.hourly, c.time, d.daily);
       if (window.CHGeo && d.daily && d.daily.sunrise && d.daily.sunset) {
-        CHGeo.renderSun(new Date(d.daily.sunrise[0]).getTime(), new Date(d.daily.sunset[0]).getTime());
+        CHGeo.renderSun(new Date(d.daily.sunrise[0]).getTime(), new Date(d.daily.sunset[0]).getTime(), c.is_day);
       } else if (window.CHGeo) {
-        CHGeo.renderSun(null, null);
+        CHGeo.renderSun(null, null, c.is_day);
       }
     }
 
@@ -6766,7 +6766,8 @@ function wxConditionBucket(code) {
   }
   // Open-Meteo
   if (code === 0) return 'clear';
-  if (code <= 3) return 'partly';
+  if (code <= 2) return 'partly';
+  if (code === 3) return 'cloudy';
   if (code === 45 || code === 48) return 'fog';
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
   if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return 'snow';
@@ -8506,10 +8507,10 @@ if (_defMood) setAIMood(_defMood);
 <script src="/dist/assets/js/jarvis-voice.26c476c8d2.min.js" defer></script>
 <script src="/dist/assets/js/sys-metrics.441cf23ca5.min.js" defer></script>
 <script src="/dist/assets/js/security-scan.5a8b5156fe.min.js" defer></script>
-<script src="/dist/assets/js/lazy-features.8633234919.min.js" defer></script>
+<script src="/dist/assets/js/lazy-features.8414c42005.min.js" defer></script>
   <script src="/dist/assets/js/offline-queue.6b72f7a657.min.js" defer></script>
-<script src="/dist/assets/js/wx-oneui.c2b4bef30e.min.js" defer></script>
-<script src="/dist/assets/widgets/weather/weather-widget.49d9d0f43b.min.js" defer></script>
+<script src="/dist/assets/js/wx-oneui.ee9b944291.min.js" defer></script>
+<script src="/dist/assets/widgets/weather/weather-widget.3bf949bbf6.min.js" defer></script>
 
 <!-- Mobile Bottom Navigation Bar -->
 <nav id="mobile-nav-bar" aria-label="Navegación móvil" style="display:none !important; visibility:hidden; pointer-events:none;">

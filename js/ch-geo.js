@@ -184,7 +184,7 @@
   }
 
   /* Renderiza el panel de Sol (amarran los datos de clima al motor). */
-  function renderSun(riseTs, setTs) {
+  function renderSun(riseTs, setTs, isDay) {
     _sun = { riseTs: riseTs, setTs: setTs };
     var el = document.getElementById('wx-sun');
     if (!el) {
@@ -193,7 +193,8 @@
     }
     if (riseTs == null || setTs == null || !isFinite(riseTs) || !isFinite(setTs)) {
       el.hidden = true;
-      applySky(phaseFor(new Date(), null, null));
+      if (isDay === 1 || isDay === 0) applySky(isDay ? 'day' : 'night');
+      else applySky(phaseFor(new Date(), null, null));
       return;
     }
     el.hidden = false;

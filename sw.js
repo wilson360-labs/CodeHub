@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v7.73';
+const VERSION = 'codehub-v7.75';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -115,7 +115,7 @@ const PRECACHE = [
   '/dist/assets/js/device-detect.4bdd073619.min.js',
   '/dist/assets/js/haptics.ee67eff258.min.js',
   '/dist/assets/js/jarvis-voice.26c476c8d2.min.js',
-  '/dist/assets/js/lazy-features.8633234919.min.js',
+  '/dist/assets/js/lazy-features.8414c42005.min.js',
   '/dist/assets/js/live-update-check.a5e996838d.min.js',
   '/dist/assets/js/morphicons-init.a38de871fc.min.js',
   '/dist/assets/js/native-music.fc771f3b3d.min.js',
@@ -135,8 +135,8 @@ const PRECACHE = [
   '/dist/assets/js/unity-ads.17d13add03.min.js',
   '/dist/assets/js/updater.cdaf77f61c.min.js',
   '/dist/assets/js/ux-animations.f3b47b32a4.min.js',
-  '/dist/assets/js/wx-oneui.c2b4bef30e.min.js',
-  '/dist/assets/widgets/weather/weather-widget.49d9d0f43b.min.js',
+  '/dist/assets/js/wx-oneui.ee9b944291.min.js',
+  '/dist/assets/widgets/weather/weather-widget.3bf949bbf6.min.js',
   '/data/roadmap.json',
 ];
 

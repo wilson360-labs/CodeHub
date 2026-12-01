@@ -6,7 +6,7 @@
 (function () {
   var FEATURES = [
     'js/weather-map.js?v=20260904sf',
-    'js/ch-geo.js?v=20260905a',
+    'js/ch-geo.js?v=20261201a',
     'js/sismos.js?v=20261019a'
   ];
   var loaded = {};

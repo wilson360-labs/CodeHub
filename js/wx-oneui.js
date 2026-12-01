@@ -175,7 +175,29 @@
   }
 
   /* ── Pronóstico por horas de la tarjeta (estilo Samsung) ── */
-  function hourly(h, nowIso) {
+  function hourIsDay(h, k, daily, cardIsDay) {
+    if (h && h.is_day && h.is_day[k] != null) return h.is_day[k] === 1;
+    var iso = h && h.time ? String(h.time[k] || '') : '';
+    var dayKey = iso.slice(0, 10);
+    var times = daily && daily.time ? daily.time : [];
+    var sunrises = daily && daily.sunrise ? daily.sunrise : [];
+    var sunsets = daily && daily.sunset ? daily.sunset : [];
+    var di = times.indexOf(dayKey);
+    if (di >= 0 && sunrises[di] && sunsets[di]) {
+      var t = Date.parse(iso), sr = Date.parse(sunrises[di]), ss = Date.parse(sunsets[di]);
+      if (isFinite(t) && isFinite(sr) && isFinite(ss)) return t >= sr && t < ss;
+    }
+    if (k === 0 && cardIsDay != null) return !!cardIsDay;
+    var hr = parseInt(iso.slice(11, 13), 10);
+    return isFinite(hr) ? (hr >= 6 && hr < 18) : true;
+  }
+  function hourIcon(code, isDay) {
+    if (!isDay && code <= 1) return '🌙';
+    if (!isDay && code === 2) return '☁️';
+    return ICON[code] || '🌡️';
+  }
+
+  function hourly(h, nowIso, daily) {
     var card = document.getElementById('wx-card');
     if (!card) return;
     var box = document.getElementById('wx-hourly');
@@ -194,6 +216,7 @@
       var floor = String(nowIso).slice(0, 13) + ':00';
       for (var i = 0; i < h.time.length; i++) { if (h.time[i] >= floor) { start = i; break; } }
     }
+    var cardIsDay = card.getAttribute('data-day') !== '0';
     var out = '';
     for (var j = 0; j < 24 && start + j < h.time.length; j++) {
       var k = start + j;
@@ -201,9 +224,10 @@
       var temp = h.temperature_2m && h.temperature_2m[k];
       var code = h.weather_code && h.weather_code[k];
       var rain = h.precipitation_probability && h.precipitation_probability[k];
-      out += '<div class="wx-hr' + (j === 0 ? ' is-now' : '') + '" role="listitem">' +
+      var isDay = hourIsDay(h, k, daily, cardIsDay);
+      out += '<div class="wx-hr' + (j === 0 ? ' is-now' : '') + (isDay ? '' : ' is-night') + '" role="listitem">' +
         '<span class="wx-hr-t">' + (j === 0 ? 'Ahora' : t.slice(0, 5)) + '</span>' +
-        '<span class="wx-hr-i">' + (ICON[code] || '🌡️') + '</span>' +
+        '<span class="wx-hr-i">' + hourIcon(code, isDay) + '</span>' +
         '<span class="wx-hr-r">' + (rain > 0 ? rain + '%' : '') + '</span>' +
         '<span class="wx-hr-d">' + (temp != null ? Math.round(temp) + '°' : '--') + '</span>' +
         '</div>';
