@@ -48,6 +48,8 @@ class NativeAuthActivity : Activity() {
     private lateinit var submit: TextView
     private lateinit var otpSendButton: TextView
     private lateinit var root: LinearLayout
+    private lateinit var loading: ProgressBar
+    private lateinit var googleButton: TextView
     private val repository by lazy { CodeHubApiRepository("") }
     private var mode = 0 // 0 login, 1 register, 2 otp
     private var otpSent = false
@@ -108,10 +110,11 @@ class NativeAuthActivity : Activity() {
             setLineSpacing(dp(3).toFloat(), 1f)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
 
-        form.addView(actionButton("G  Continuar con Google") { beginGoogle() }.apply {
+        googleButton = actionButton("G  Continuar con Google") { beginGoogle() }.apply {
             background = rounded(0xFFF4F7FC.toInt(), dp(15), 0xFF7483E0.toInt())
             setTextColor(0xFF0F172A.toInt())
-        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(22) })
+        }
+        form.addView(googleButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(22) })
         form.addView(text("Acceso rápido y seguro a CodeHub.", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         form.addView(text("o usa tu correo", 12f, 0xFF8995AA.toInt()).apply { gravity = Gravity.CENTER },
@@ -151,6 +154,8 @@ class NativeAuthActivity : Activity() {
             setLineSpacing(dp(3).toFloat(), 1f)
         }
         form.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        loading = ProgressBar(this).apply { visibility = View.GONE }
+        form.addView(loading, LinearLayout.LayoutParams(dp(28), dp(28)).apply { topMargin = dp(14); gravity = Gravity.CENTER_HORIZONTAL })
         scroll.addView(form)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
