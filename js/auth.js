@@ -466,8 +466,18 @@
         });
         enterDirect(r.account, r.token, secret);
         setStatus('');
-        closeLogin();
-        if (typeof toast === 'function') toast('✔ Perfil directo creado: ' + r.account.id, 'success');
+        clearDirectFields();
+        // Mostrar el dashboard con la clave visible una vez: si el usuario
+        // cierra el panel sin copiarla, no podría recuperar el perfil.
+        var p = ensurePanel();
+        if (p) {
+          showAccount(p);
+          var key = p.querySelector('#auth-recovery-key');
+          var toggle = p.querySelector('#auth-recovery-toggle');
+          if (key) key.textContent = secret;
+          if (toggle) toggle.textContent = 'Ocultar';
+        }
+        if (typeof toast === 'function') toast('✔ Perfil creado. Guarda tu ID y tu clave de recuperación.', 'success');
       })
       .catch(function (e) {
         setStatus(e && e.error ? e.error : 'No se pudo crear el perfil directo', true);
