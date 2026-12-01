@@ -74,6 +74,7 @@ internal object NativeAuthSessionStore {
         }
     }
 
+    @JvmStatic
     fun read(context: Context): JSONObject? {
         val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SESSION, null) ?: return null
         return runCatching {

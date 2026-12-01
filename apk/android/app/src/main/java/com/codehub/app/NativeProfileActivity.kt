@@ -112,6 +112,9 @@ class NativeProfileActivity : Activity() {
                     if (message.contains("sesión", ignoreCase = true) || message.contains("sesion", ignoreCase = true)) {
                         NativeAuthSessionStore.clear(this)
                         intent.removeExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN)
+                        // Avisar a MainActivity para que el WebView no siga
+                        // mostrando el dashboard de una sesión ya inválida.
+                        setResult(RESULT_LOGGED_OUT)
                         showSignedOut()
                     } else {
                         showError(message)
@@ -300,6 +303,9 @@ class NativeProfileActivity : Activity() {
     }
 
     private fun storeDirect(account: JSONObject, tokenValue: String, secret: String) {
+        // Si veníamos de una sesión inválida (o de un logout), este nuevo
+        // perfil es válido: no cerrar la sesión web al volver a MainActivity.
+        setResult(Activity.RESULT_OK)
         val id = account.optString("id")
         val name = account.optString("name").ifBlank { "Usuario CodeHub" }
         val session = JSONObject()

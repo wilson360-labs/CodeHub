@@ -80,7 +80,13 @@ public class CodeHubBridge {
             if (host == null || !("wilson360-labs.vercel.app".equalsIgnoreCase(host)
                     || "www.wilson360-labs.vercel.app".equalsIgnoreCase(host))) return;
             if (serializedSession == null || "null".equals(serializedSession.trim())) {
-                NativeAiChatActivity.clearHistoryForAccount(activity, NativeAuthSessionStore.accountId(activity));
+                // El perfil directo es permanente: cerrar sesión en la web no
+                // debe borrar su historial local, que se recupera al volver.
+                org.json.JSONObject previous = NativeAuthSessionStore.read(activity);
+                boolean directSession = previous != null && previous.optBoolean("direct");
+                if (!directSession) {
+                    NativeAiChatActivity.clearHistoryForAccount(activity, NativeAuthSessionStore.accountId(activity));
+                }
                 NativeAuthSessionStore.clear(activity);
                 return;
             }
