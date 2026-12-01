@@ -31,7 +31,6 @@ class YTXTubeApplication private constructor() {
             poTokenGenerator.initialize()
             YoutubeStreamExtractor.setPoTokenProvider(YtxPoTokenProvider(poTokenGenerator))
 
-            YoutubeStreamExtractor.setFetchIosClient(true)
             HdrItags.install()
             ThemeSettings.init(appContext)
             HdrSupport.init(appContext)

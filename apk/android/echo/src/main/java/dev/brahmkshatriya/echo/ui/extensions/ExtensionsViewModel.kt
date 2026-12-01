@@ -25,7 +25,6 @@ import dev.brahmkshatriya.echo.ui.extensions.ExtensionInstallerBottomSheet.Compa
 import dev.brahmkshatriya.echo.ui.extensions.list.ExtensionListViewModel
 import dev.brahmkshatriya.echo.utils.AppUpdater.downloadUpdate
 import dev.brahmkshatriya.echo.utils.AppUpdater.getUpdateFileUrl
-import dev.brahmkshatriya.echo.utils.AppUpdater.updateApp
 import dev.brahmkshatriya.echo.utils.CacheUtils.getFromCache
 import dev.brahmkshatriya.echo.utils.CacheUtils.saveToCache
 import dev.brahmkshatriya.echo.utils.ContextUtils.cleanupTempApks
@@ -99,12 +98,9 @@ class ExtensionsViewModel(
         activity.saveToCache("last_update_check", System.currentTimeMillis())
         activity.cleanupTempApks()
         message(app.context.getString(R.string.checking_for_updates))
-        val appApk = updateApp(app)
         runCatching {
-            if (appApk != null) {
-                activity.saveToCache("last_update_check", 0)
-                awaitInstallation(appApk).getOrThrow()
-            } else extensionLoader.all.value.forEach { updateExt(it) }
+            // CodeHub's APK updater is owned by the host app; Echo only updates extensions here.
+            extensionLoader.all.value.forEach { updateExt(it) }
         }.getOrElse { app.throwFlow.emit(it) }
     }
 

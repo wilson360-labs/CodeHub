@@ -58,7 +58,7 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-ui-compose:$media3")
 
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
     // Use the Android variant already used by :app/:echo to avoid duplicate okhttp3 classes.
     implementation("com.squareup.okhttp3:okhttp-android:5.1.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
