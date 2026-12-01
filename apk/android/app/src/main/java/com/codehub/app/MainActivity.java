@@ -1660,7 +1660,10 @@ public class MainActivity extends Activity {
         String quoted = org.json.JSONObject.quote(serialized);
         String script = "(function(){try{var raw=" + quoted + ";var next=JSON.parse(raw);" +
                 "var old=JSON.parse(sessionStorage.getItem('ch_auth_session')||localStorage.getItem('ch_auth_session')||'null');" +
-                "if(old&&old.token===next.token)return false;sessionStorage.setItem('ch_auth_session',raw);" +
+                "if(next.direct&&next.direct_secret){var d={id:next.id,secret:next.direct_secret," +
+                "name:(next.user&&next.user.name)||'Usuario CodeHub',createdAt:(next.user&&next.user.created_at)||''};" +
+                "localStorage.setItem('ch_direct_account',JSON.stringify(d));}" +
+                "if(old&&old.token===next.token&&(!!old.direct)===(!!next.direct))return false;sessionStorage.setItem('ch_auth_session',raw);" +
                 "localStorage.removeItem('ch_auth_session');return true;}catch(e){return false;}})()";
         view.evaluateJavascript(script, changed -> {
             if ("true".equals(changed)) view.postDelayed(view::reload, 80);

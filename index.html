@@ -769,13 +769,33 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <div class="auth-acc-avatar"><i class="fas fa-user"></i></div>
                     <div class="auth-acc-name">Usuario</div>
                     <div class="auth-acc-email"></div>
-                    <div class="auth-acc-plan"><i class="fas fa-crown"></i> <span data-i18n-auth="authMember">Miembro verificado</span></div>
+                    <button class="auth-acc-id" id="auth-copy-id" type="button" title="Copiar ID permanente" style="display:none">
+                        <span>ID permanente</span>
+                        <code id="auth-acc-handle">—</code>
+                        <i class="fas fa-copy"></i>
+                    </button>
+                    <div class="auth-acc-plan"><i class="fas fa-crown"></i> <span id="auth-acc-plan-text" data-i18n-auth="authMember">Miembro verificado</span></div>
                     <div class="auth-acc-stats">
                         <div class="auth-acc-stat"><b id="auth-stat-session">●</b><span data-i18n-auth="authStatSes">Sesión</span></div>
-                        <div class="auth-acc-stat"><b>∞</b><span data-i18n-auth="authStatLimit">Sin límites</span></div>
+                        <div class="auth-acc-stat"><b id="auth-stat-tools">—</b><span>Guardadas</span></div>
+                        <div class="auth-acc-stat"><b id="auth-stat-ai">—</b><span>JARVIS hoy</span></div>
                         <div class="auth-acc-stat"><b id="auth-stat-prov">—</b><span data-i18n-auth="authStatProv">Acceso</span></div>
                     </div>
-                    <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-logout">
+                    <div class="auth-acc-meter" id="auth-acc-meter" style="display:none">
+                        <div class="auth-acc-meter-head"><span>Uso diario de JARVIS</span><b id="auth-acc-meter-label">0 / 0</b></div>
+                        <div class="auth-acc-meter-track"><i id="auth-acc-meter-fill"></i></div>
+                    </div>
+                    <div class="auth-acc-meta" id="auth-acc-meta"></div>
+                    <div class="auth-recovery" id="auth-recovery" style="display:none">
+                        <div class="auth-recovery-head"><i class="fas fa-key"></i> Clave de recuperación</div>
+                        <div class="auth-recovery-row">
+                            <code id="auth-recovery-key">—</code>
+                            <button type="button" id="auth-recovery-toggle">Ver</button>
+                            <button type="button" id="auth-recovery-copy">Copiar</button>
+                        </div>
+                        <p>Guárdala junto a tu ID. Con ambas recuperas este perfil en otro dispositivo.</p>
+                    </div>
+                    <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-logout" style="margin-top:.4rem">
                         <i class="fas fa-right-from-bracket"></i> <span data-i18n-auth="authLogout">Cerrar sesión</span>
                     </button>
                 </div>
@@ -847,6 +867,28 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
                     <div class="auth-turnstile" id="turnstile-auth"></div>
                     <p class="auth-note" data-i18n-auth="authNote">Google es lo más rápido. Con correo puedes usar contraseña o código. Tus datos se guardan cifrados.</p>
+
+                    <div class="auth-direct">
+                        <div class="auth-divider"><span>o sin correo</span></div>
+                        <button class="auth-btn auth-direct-create" id="auth-direct-create" type="button">
+                            <i class="fas fa-id-card"></i> <span>Crear perfil directo permanente</span>
+                        </button>
+                        <p class="auth-direct-hint">Se genera un ID único y una clave de recuperación. Tus favoritos y ajustes quedan ligados a ese ID.</p>
+                        <div class="auth-direct-resume" id="auth-direct-resume" style="display:none">
+                            <span>Perfil guardado: <code id="auth-direct-resume-id">—</code></span>
+                            <button type="button" id="auth-direct-resume-btn">Entrar</button>
+                        </div>
+                        <button type="button" class="auth-link" id="auth-direct-restore-toggle">Ya tengo un ID</button>
+                        <form class="auth-form-direct" style="display:none" onsubmit="return false">
+                            <label class="auth-label">ID permanente</label>
+                            <input class="auth-input" type="text" id="auth-direct-id" autocomplete="off" spellcheck="false" placeholder="CH-XXXX-XXXX-XXXX">
+                            <label class="auth-label">Clave de recuperación</label>
+                            <input class="auth-input" type="password" id="auth-direct-key" autocomplete="off" placeholder="Tu clave privada">
+                            <button class="auth-btn auth-btn-primary auth-btn-block" id="auth-direct-restore" type="button">
+                                <i class="fas fa-right-to-bracket"></i> <span>Entrar con mi ID</span>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -8503,7 +8545,7 @@ if (_defMood) setAIMood(_defMood);
 <script src="/dist/assets/js/deep-search.0171f144d5.min.js" defer></script>
 <script src="/dist/assets/js/office-generator.ba0cda1e45.min.js" defer></script>
 <script src="/dist/assets/js/ux-animations.f3b47b32a4.min.js" defer></script>
-<script src="/dist/assets/js/auth.18b6b73460.min.js" defer></script>
+<script src="/dist/assets/js/auth.cd14769a18.min.js" defer></script>
 <script src="/dist/assets/js/jarvis-voice.26c476c8d2.min.js" defer></script>
 <script src="/dist/assets/js/sys-metrics.441cf23ca5.min.js" defer></script>
 <script src="/dist/assets/js/security-scan.5a8b5156fe.min.js" defer></script>

@@ -11,6 +11,7 @@
    API expuesta: window.CodeHubAuth = {
      isLogged(), getUser(), openLogin(mode), closeLogin(),
      loginWithGoogle(), submitLogin(), submitRegister(), logout(),
+     createDirectAccount(), resumeDirectAccount(),
      checkLimit(scope), consumeLimit(scope), on(cb)
    }
 
@@ -26,6 +27,7 @@
   var BACKEND = (typeof _CH_BACKEND !== 'undefined') ? _CH_BACKEND : 'https://codehub-98s6.onrender.com';
   var SESSION_KEY = 'ch_auth_session';
   var DEVICE_KEY  = 'ch_device_id';
+  var DIRECT_KEY  = 'ch_direct_account';
   var USAGE_KEY   = 'ch_usage';
 
   // ── Identificador de dispositivo (invitado) ──────────────────────
@@ -38,6 +40,31 @@
       }
       return id;
     } catch (e) { return 'dev_unknown'; }
+  }
+
+  // ── Perfil directo permanente (sin correo) ───────────────────────
+  // Se guarda aparte de la sesión: cerrar sesión NO borra el ID ni la
+  // clave de recuperación. Solo el usuario puede eliminarlos.
+  function readDirectAccount() {
+    try {
+      var raw = localStorage.getItem(DIRECT_KEY);
+      var d = raw ? JSON.parse(raw) : null;
+      return (d && d.id && d.secret) ? d : null;
+    } catch (e) { return null; }
+  }
+  function saveDirectAccount(d) {
+    try { localStorage.setItem(DIRECT_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+  function randomRecoveryKey() {
+    try {
+      var bytes = new Uint8Array(32);
+      (window.crypto || window.msCrypto).getRandomValues(bytes);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    } catch (e) {
+      return 'k' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
   }
 
   // ── Sesión ───────────────────────────────────────────────────────
@@ -90,7 +117,9 @@
       var icon  = btn.querySelector('i');
       if (session) {
         if (label) {
-          var n = session.user ? (session.user.name || session.user.email) : 'Mi cuenta';
+          var n = session.direct
+            ? (session.handle || session.id || 'Perfil directo')
+            : (session.user ? (session.user.name || session.user.email) : 'Mi cuenta');
           label.textContent = n.length > 18 ? n.slice(0, 18) + '…' : n;
         }
         if (icon) icon.className = 'fas fa-user-check';
@@ -171,6 +200,7 @@
     if (_refreshTimer) clearTimeout(_refreshTimer);
     _refreshTimer = null;
     if (!session || !session.token) return;
+    if (session.direct) return; // token directo de larga duración, sin refresh OAuth
     var remember = !!(function () { try { return localStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
     _refreshTimer = setTimeout(function() {
       if (!session || !session.refresh_token) return;
@@ -235,7 +265,22 @@
     renderTurnstile();
     if (session && session.user) {
       showAccount(p);
+    } else {
+      showForms(p);
+      renderDirectResume(p);
     }
+  }
+
+  function showForms(p) {
+    var acc = p.querySelector('.auth-account');
+    var forms = p.querySelector('.auth-forms');
+    if (acc) acc.style.display = 'none';
+    if (forms) forms.style.display = '';
+  }
+
+  function setText(p, selector, value) {
+    var el = p.querySelector(selector);
+    if (el) el.textContent = value;
   }
 
   function showAccount(p) {
@@ -244,14 +289,241 @@
     if (!acc || !forms) return;
     forms.style.display = 'none';
     acc.style.display = '';
-    var name = p.querySelector('.auth-acc-name');
+
+    var isDirect = !!session.direct;
+    var handle = session.handle || (isDirect ? session.id : '');
+    var name = (session.user && (session.user.name || session.user.email)) || handle || 'Usuario';
+
+    var badge = p.querySelector('.auth-acc-badge span');
+    if (badge) badge.textContent = isDirect ? 'Perfil directo permanente' : 'Cuenta verificada';
+    var plan = p.querySelector('#auth-acc-plan-text');
+    if (plan) plan.textContent = isDirect ? 'ID permanente · sin correo' : 'Miembro verificado';
+
+    var avatar = p.querySelector('.auth-acc-avatar');
+    if (avatar) {
+      var initials = name.trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+      avatar.textContent = initials || 'C';
+    }
+
+    setText(p, '.auth-acc-name', name);
     var email = p.querySelector('.auth-acc-email');
-    if (name) name.textContent = session.user.name || session.user.email || 'Usuario';
-    if (email) email.textContent = session.user.email || '';
+    if (email) {
+      email.textContent = isDirect
+        ? 'Sin correo · tus datos viven en tu ID permanente'
+        : ((session.user && session.user.email) || 'Cuenta CodeHub');
+    }
+
+    var idBtn = p.querySelector('#auth-copy-id');
+    if (idBtn && handle) {
+      idBtn.style.display = '';
+      setText(p, '#auth-acc-handle', handle);
+    } else if (idBtn) {
+      idBtn.style.display = 'none';
+    }
+
     var prov = p.querySelector('#auth-stat-prov');
-    if (prov) prov.textContent = session.provider ? session.provider.toUpperCase() : 'GOOGLE';
+    if (prov) prov.textContent = session.provider ? session.provider.toUpperCase() : (isDirect ? 'DIRECTO' : 'GOOGLE');
     var ses = p.querySelector('#auth-stat-session');
     if (ses) ses.textContent = '●';
+
+    setText(p, '#auth-stat-tools', '—');
+    setText(p, '#auth-stat-ai', '—');
+    var meter = p.querySelector('#auth-acc-meter');
+    if (meter) meter.style.display = 'none';
+    var meta = p.querySelector('#auth-acc-meta');
+    if (meta) meta.textContent = '';
+
+    renderRecovery(p);
+    loadDashboard(p);
+  }
+
+  function renderRecovery(p) {
+    var box = p.querySelector('#auth-recovery');
+    var key = p.querySelector('#auth-recovery-key');
+    var direct = readDirectAccount();
+    var show = !!(session && session.direct && direct && direct.secret);
+    if (box) box.style.display = show ? '' : 'none';
+    if (key) {
+      if (show) {
+        key.textContent = '••••••••••••';
+        key.setAttribute('data-secret', direct.secret);
+      } else {
+        key.textContent = '—';
+        key.removeAttribute('data-secret');
+      }
+    }
+    var toggle = p.querySelector('#auth-recovery-toggle');
+    if (toggle && show) toggle.textContent = 'Ver';
+  }
+
+  // Carga las métricas reales del perfil (favoritos + uso diario de JARVIS).
+  function loadDashboard(p) {
+    if (!session || !session.token) return;
+    var token = session.token;
+    fetch(BACKEND + '/api/user/profile', { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (body) {
+        if (!body || body.ok !== true || !body.profile || !session || session.token !== token) return;
+        var pr = body.profile;
+        var used = Math.max(0, Number(pr.aiMessagesToday) || 0);
+        var limit = Math.max(1, Number(pr.aiDailyLimit) || 1);
+        setText(p, '#auth-stat-tools', String(Math.max(0, Number(pr.savedTools) || 0)));
+        setText(p, '#auth-stat-ai', used + '/' + limit);
+        var meter = p.querySelector('#auth-acc-meter');
+        if (meter) meter.style.display = '';
+        setText(p, '#auth-acc-meter-label', used + ' / ' + limit);
+        var fill = p.querySelector('#auth-acc-meter-fill');
+        if (fill) fill.style.width = Math.min(100, Math.round((used / limit) * 100)) + '%';
+        var meta = p.querySelector('#auth-acc-meta');
+        if (meta) {
+          var since = String(pr.createdAt || '').slice(0, 10);
+          var parts = [];
+          if (since) parts.push('Miembro desde ' + since);
+          parts.push(pr.mode === 'direct' ? 'ID permanente sincronizado' : 'Datos sincronizados con tu cuenta');
+          meta.textContent = parts.join(' · ');
+        }
+      })
+      .catch(function () {});
+  }
+
+  function renderDirectResume(p) {
+    var box = p.querySelector('#auth-direct-resume');
+    var idEl = p.querySelector('#auth-direct-resume-id');
+    var direct = readDirectAccount();
+    if (box) box.style.display = direct ? '' : 'none';
+    if (idEl && direct) idEl.textContent = direct.id;
+  }
+
+  // No dejar la clave de recuperación escrita en el DOM tras entrar o salir.
+  function clearDirectFields() {
+    var p = ensurePanel();
+    if (!p) return;
+    var idInput = p.querySelector('#auth-direct-id');
+    var keyInput = p.querySelector('#auth-direct-key');
+    if (idInput) idInput.value = '';
+    if (keyInput) keyInput.value = '';
+    var form = p.querySelector('.auth-form-direct');
+    if (form) form.style.display = 'none';
+    var toggle = p.querySelector('#auth-direct-restore-toggle');
+    if (toggle) toggle.textContent = 'Ya tengo un ID';
+  }
+
+  function copyText(value) {
+    if (!value) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value);
+        if (typeof toast === 'function') toast('Copiado', 'success');
+        return;
+      }
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (typeof toast === 'function') toast('Copiado', 'success');
+    } catch (e) {}
+  }
+
+  function enterDirect(account, token, secret) {
+    var handle = account.handle || account.id;
+    saveSession({
+      id: account.id,
+      user: { id: account.id, name: account.name || 'Usuario CodeHub', email: '' },
+      token: token,
+      provider: 'direct',
+      direct: true,
+      handle: handle,
+      direct_secret: secret || ''
+    }, true);
+    scheduleRefresh();
+  }
+
+  function createDirectAccount() {
+    var existing = readDirectAccount();
+    if (existing && typeof window.confirm === 'function') {
+      var ok = window.confirm('Ya hay un perfil guardado en este dispositivo (' + existing.id + ').\n\nSi creas uno nuevo, este dispositivo dejará de guardar la clave del anterior. ¿Continuar?');
+      if (!ok) return;
+    }
+    var btn = ensurePanel() ? ensurePanel().querySelector('#auth-direct-create') : null;
+    if (btn) btn.disabled = true;
+    setStatus('Creando tu perfil permanente…');
+    var secret = randomRecoveryKey();
+    _api('/api/auth/direct/register', { secret: secret, name: 'Usuario CodeHub', platform: 'web' })
+      .then(function (r) {
+        if (!r || !r.account || !r.token) throw { error: 'Respuesta inválida del servidor' };
+        saveDirectAccount({
+          id: r.account.id,
+          secret: secret,
+          name: r.account.name || 'Usuario CodeHub',
+          createdAt: r.account.createdAt || ''
+        });
+        enterDirect(r.account, r.token, secret);
+        setStatus('');
+        closeLogin();
+        if (typeof toast === 'function') toast('✔ Perfil directo creado: ' + r.account.id, 'success');
+      })
+      .catch(function (e) {
+        setStatus(e && e.error ? e.error : 'No se pudo crear el perfil directo', true);
+      })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function restoreDirectAccount() {
+    var id = getField('#auth-direct-id').toUpperCase();
+    var secret = getField('#auth-direct-key');
+    if (!/^CH-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(id)) {
+      setStatus('El ID debe verse así: CH-XXXX-XXXX-XXXX', true);
+      return;
+    }
+    if (!secret) { setStatus('Escribe tu clave de recuperación', true); return; }
+    setStatus('Verificando tu ID…');
+    _api('/api/auth/direct/session', { id: id, secret: secret })
+      .then(function (r) {
+        if (!r || !r.account || !r.token) throw { error: 'Respuesta inválida del servidor' };
+        saveDirectAccount({
+          id: r.account.id,
+          secret: secret,
+          name: r.account.name || 'Usuario CodeHub',
+          createdAt: r.account.createdAt || ''
+        });
+        enterDirect(r.account, r.token, secret);
+        setStatus('');
+        clearDirectFields();
+        closeLogin();
+        if (typeof toast === 'function') toast('✔ Perfil recuperado: ' + r.account.id, 'success');
+      })
+      .catch(function (e) {
+        setStatus(e && e.error ? e.error : 'ID o clave incorrectos', true);
+      });
+  }
+
+  function resumeDirectAccount() {
+    var direct = readDirectAccount();
+    if (!direct) return;
+    setStatus('Entrando como ' + direct.id + '…');
+    _api('/api/auth/direct/session', { id: direct.id, secret: direct.secret })
+      .then(function (r) {
+        if (!r || !r.account || !r.token) throw { error: 'Respuesta inválida del servidor' };
+        saveDirectAccount({
+          id: r.account.id,
+          secret: direct.secret,
+          name: r.account.name || direct.name || 'Usuario CodeHub',
+          createdAt: r.account.createdAt || direct.createdAt || ''
+        });
+        enterDirect(r.account, r.token, direct.secret);
+        setStatus('');
+        closeLogin();
+      })
+      .catch(function (e) {
+        setStatus(e && e.error ? e.error : 'No se pudo recuperar el perfil guardado', true);
+      });
   }
 
   function getField(selector) {
@@ -345,7 +617,7 @@
     setStatus('Verificando…');
     _api('/api/auth/login', { email: email, password: pass, turnstileToken: ts }).then(function (r) {
       var remember = !!(document.getElementById('auth-remember-me') && document.getElementById('auth-remember-me').checked);
-      saveSession({ id: r.user.id, user: { email: r.user.email, name: r.user.email.split('@')[0] }, token: r.session && r.session.access_token, refresh_token: r.session && r.session.refresh_token }, remember);
+      saveSession({ id: r.user.id, user: { email: r.user.email, name: r.user.name || r.user.email.split('@')[0] }, token: r.session && r.session.access_token, refresh_token: r.session && r.session.refresh_token, provider: 'password' }, remember);
       scheduleRefresh();
       closeLogin();
       setStatus('');
@@ -376,7 +648,7 @@
         resetTurnstile();
         return;
       }
-      saveSession({ id: r.user.id, user: { email: r.user.email, name: r.user.email.split('@')[0] }, token: r.session && r.session.access_token, refresh_token: r.session && r.session.refresh_token }, true);
+      saveSession({ id: r.user.id, user: { email: r.user.email, name: r.user.name || r.user.email.split('@')[0] }, token: r.session && r.session.access_token, refresh_token: r.session && r.session.refresh_token, provider: 'password' }, true);
       scheduleRefresh();
       closeLogin();
       setStatus('');
@@ -470,6 +742,7 @@
     var t = session && session.token;
     if (_refreshTimer) { clearTimeout(_refreshTimer); _refreshTimer = null; }
     if (t) _api('/api/auth/logout', { token: t }).catch(function () {});
+    clearDirectFields();
     saveSession(null);
     closeLogin();
   }
@@ -508,12 +781,58 @@
     var logoutBtn = p.querySelector('#auth-logout');
     if (logoutBtn) logoutBtn.addEventListener('click', logout);
 
+    // ── Perfil directo permanente ───────────────────────────────
+    var directCreate = p.querySelector('#auth-direct-create');
+    if (directCreate) directCreate.addEventListener('click', createDirectAccount);
+
+    var directToggle = p.querySelector('#auth-direct-restore-toggle');
+    if (directToggle) {
+      directToggle.addEventListener('click', function () {
+        var form = p.querySelector('.auth-form-direct');
+        var show = form && form.style.display === 'none';
+        if (form) form.style.display = show ? '' : 'none';
+        directToggle.textContent = show ? 'Ocultar' : 'Ya tengo un ID';
+        if (show) {
+          var idInput = p.querySelector('#auth-direct-id');
+          if (idInput) idInput.focus();
+        }
+      });
+    }
+
+    var directRestore = p.querySelector('#auth-direct-restore');
+    if (directRestore) directRestore.addEventListener('click', restoreDirectAccount);
+
+    var directResume = p.querySelector('#auth-direct-resume-btn');
+    if (directResume) directResume.addEventListener('click', resumeDirectAccount);
+
+    var copyId = p.querySelector('#auth-copy-id');
+    if (copyId) copyId.addEventListener('click', function () {
+      copyText(session && (session.handle || session.id));
+    });
+
+    var recToggle = p.querySelector('#auth-recovery-toggle');
+    if (recToggle) recToggle.addEventListener('click', function () {
+      var key = p.querySelector('#auth-recovery-key');
+      if (!key) return;
+      var secret = key.getAttribute('data-secret') || '';
+      var hidden = key.textContent.indexOf('•') === 0 || key.textContent === '—';
+      key.textContent = hidden ? secret : '••••••••••••';
+      recToggle.textContent = hidden ? 'Ocultar' : 'Ver';
+    });
+
+    var recCopy = p.querySelector('#auth-recovery-copy');
+    if (recCopy) recCopy.addEventListener('click', function () {
+      var key = p.querySelector('#auth-recovery-key');
+      copyText(key ? key.getAttribute('data-secret') : '');
+    });
+
     // Enter en inputs → submit
     p.querySelectorAll('input').forEach(function (inp) {
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           if (inp.closest('.auth-form-login')) submitLogin();
           else if (inp.closest('.auth-form-register')) submitRegister();
+          else if (inp.closest('.auth-form-direct')) restoreDirectAccount();
           else if (inp.closest('.auth-form-otp')) {
             if (inp.id === 'auth-otp-code') submitOtpVerify();
             else submitOtpSend();
@@ -553,6 +872,8 @@
     loginWithGoogle: loginWithGoogle,
     submitLogin: submitLogin,
     submitRegister: submitRegister,
+    createDirectAccount: createDirectAccount,
+    resumeDirectAccount: resumeDirectAccount,
     logout: logout,
     checkLimit: checkLimit,
     consumeLimit: consumeLimit,

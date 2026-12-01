@@ -25,6 +25,7 @@ internal fun interface NativeTokenCallback {
 internal object NativeAuthSessionStore {
     private const val PREFS = "codehub_native_auth"
     private const val SESSION = "encrypted_session"
+    private const val DIRECT_PREFS = "codehub_direct_account"
     private const val KEY_ALIAS = "codehub_native_session_key_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
@@ -47,13 +48,30 @@ internal object NativeAuthSessionStore {
     fun saveWebSession(context: Context, webSession: JSONObject) {
         val access = webSession.optString("token")
         if (access.isBlank()) { clear(context); return }
+        val direct = webSession.optBoolean("direct")
+        val directSecret = webSession.optString("direct_secret")
         val session = JSONObject()
             .put("access_token", access)
             .put("refresh_token", webSession.optString("refresh_token"))
-            .put("expires_at", System.currentTimeMillis() / 1000 + 3600)
-        save(context, session, webSession.optJSONObject("user")?.let { user ->
-            JSONObject(user.toString()).put("id", webSession.optString("id"))
-        })
+            // Perfil directo: token de larga duración, sin refresh OAuth.
+            .put("expires_at", if (direct) 4102444800L else System.currentTimeMillis() / 1000 + 3600)
+            .put("direct", direct)
+        if (directSecret.isNotBlank()) session.put("direct_secret", directSecret)
+        val webUser = webSession.optJSONObject("user")
+        val user = webUser?.let { raw ->
+            JSONObject(raw.toString()).apply {
+                if (optString("id").isBlank()) put("id", webSession.optString("id"))
+            }
+        }
+        save(context, session, user)
+        if (direct && directSecret.isNotBlank()) {
+            context.getSharedPreferences(DIRECT_PREFS, Context.MODE_PRIVATE).edit()
+                .putString("id", webSession.optString("id"))
+                .putString("secret", directSecret)
+                .putString("name", webUser?.optString("name").orEmpty())
+                .putString("created_at", webUser?.optString("created_at").orEmpty())
+                .apply()
+        }
     }
 
     fun read(context: Context): JSONObject? {
@@ -99,12 +117,22 @@ internal object NativeAuthSessionStore {
         val stored = read(context) ?: return null
         val access = stored.optString("access_token").takeIf { it.isNotBlank() } ?: return null
         val user = stored.optJSONObject("user") ?: JSONObject()
-        return JSONObject()
-            .put("id", stored.optString("id"))
+        val direct = stored.optBoolean("direct")
+        val id = stored.optString("id").ifBlank { user.optString("id") }
+        val web = JSONObject()
+            .put("id", id)
             .put("user", user)
             .put("token", access)
             .put("refresh_token", stored.optString("refresh_token"))
-            .toString()
+        if (direct) {
+            // Sin esto, el WebView trata el token directo como sesión OAuth y
+            // pierde el dashboard, la clave de recuperación y el handle.
+            web.put("direct", true)
+            .put("provider", "direct")
+            .put("handle", id)
+            .put("direct_secret", stored.optString("direct_secret"))
+        }
+        return web.toString()
     }
 
     @JvmStatic
@@ -112,6 +140,8 @@ internal object NativeAuthSessionStore {
         val session = read(context)
         val access = session?.optString("access_token").orEmpty()
         if (access.isBlank()) { callback.onToken(null); return }
+        // El perfil directo usa un token HMAC de larga duración: no hay refresh_token.
+        if (session?.optBoolean("direct") == true) { callback.onToken(access); return }
         val expiresAt = session?.optLong("expires_at") ?: 0L
         if (expiresAt == 0L || expiresAt > System.currentTimeMillis() / 1000 + 90) {
             callback.onToken(access)

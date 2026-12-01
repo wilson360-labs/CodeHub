@@ -24,6 +24,7 @@ En el panel de **Render** → Tu Servicio (**codehub**) → **Environment**:
 | `ADMIN_KEY` | Clave de acceso para el panel admin |
 | `SUPABASE_URL` | URL de tu proyecto Supabase |
 | `SUPABASE_KEY` | Service role key de Supabase (bucket `CodeHub`) |
+| `DIRECT_ACCOUNT_SECRET` | Clave estable para firmar tokens de perfiles directos (opcional; si falta se deriva de `SUPABASE_KEY`) |
 | `GROQ_API_KEY` | API Key de Groq (LLaMA 3.3 70B) |
 | `GEMINI_API_KEY` | API Key de Google Gemini (fallback) |
 | `OPENROUTER_API_KEY` | API Key de OpenRouter (opcional) |

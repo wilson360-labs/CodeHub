@@ -41,6 +41,9 @@ const supabase = (process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_KEY?.
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY)
   : null;
 
+// Perfiles directos (sin correo): ID permanente + clave de recuperación.
+const directAccounts = require('./modules/direct-accounts');
+
 // ── TIMEOUTS DE RED (evitan conexiones colgadas → OOM en Render) ──
 const LLM_TIMEOUT_MS      = 30000;  // llamadas no-streaming a proveedores IA
 const SSE_TIMEOUT_MS      = 30000;  // inactividad sin datos en un stream SSE
@@ -912,10 +915,29 @@ function requireAdmin(req, res, next) {
 // Valida el token Supabase si se envía, pero NO bloquea invitados.
 // Attach req.authUser = { id, email } si el token es válido.
 async function requireAuth(req, res, next) {
-  if (!supabase) { req.authUser = null; return next(); }
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
   if (!token) { req.authUser = null; return next(); }
+
+  // Perfil directo: token HMAC propio, sin Supabase Auth ni correo.
+  const direct = directAccounts.verifyToken(token);
+  if (direct) {
+    if (await directAccounts.isRevoked(supabase, direct.sub)) {
+      req.authUser = null;
+      return next();
+    }
+    req.authUser = {
+      id: direct.sub,
+      email: null,
+      name: direct.n || 'Usuario CodeHub',
+      createdAt: direct.c || null,
+      direct: true,
+      handle: direct.sub,
+    };
+    return next();
+  }
+
+  if (!supabase) { req.authUser = null; return next(); }
   try {
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) {
@@ -947,12 +969,14 @@ async function requireAuth(req, res, next) {
 // Requiere SUPABASE_URL y SUPABASE_KEY (service role) en Render.
 const authStrictLimiter = rateLimit({ windowMs: 15*60*1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Espera un poco.', code: 'AUTH_RATE_LIMIT' }, handler: rateLimitHandler });
 const authRefreshLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiadas solicitudes de sesión. Espera un momento.', code: 'AUTH_REFRESH_RATE_LIMIT' }, handler: rateLimitHandler });
+const directAuthLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados accesos al perfil directo. Espera un momento.', code: 'DIRECT_RATE_LIMIT' }, handler: rateLimitHandler });
 app.use('/api/auth/login', authStrictLimiter);
 app.use('/api/auth/register', authStrictLimiter);
 app.use('/api/auth/otp', authStrictLimiter);
 app.use('/api/auth/mobile-challenge', authStrictLimiter);
 app.use('/api/auth/google', authStrictLimiter);
 app.use('/api/auth/refresh', authRefreshLimiter);
+app.use('/api/auth/direct', directAuthLimiter, directAccounts.createRouter(supabase));
 
 // Desafío Turnstile móvil: el token del captcha se canjea por un código corto
 // ligado a PKCE antes del deep link, para no exponer el token en la URL de retorno.
@@ -2278,6 +2302,8 @@ app.get('/api/user/profile', requireAuth, async (req, res) => {
       savedTools,
       aiMessagesToday,
       aiDailyLimit,
+      mode: req.authUser.direct ? 'direct' : 'account',
+      handle: req.authUser.direct ? req.authUser.id : null,
     },
   });
 });
@@ -8277,6 +8303,7 @@ app.use((err, req, res, next) => {
   }, 5 * 60 * 1000);
   await ensureCommunityTables(supabase, splitSqlStatements);
   await ensureUserDataTables(supabase, splitSqlStatements);
+  await directAccounts.ensureDirectAccountTables(supabase, splitSqlStatements);
 
   server.listen(PORT, () => {
     console.log(`🚀 CodeHub Backend v3.0 en puerto ${PORT}`);
