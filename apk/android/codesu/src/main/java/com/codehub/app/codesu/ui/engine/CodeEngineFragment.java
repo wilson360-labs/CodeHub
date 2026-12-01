@@ -2,6 +2,7 @@ package com.codehub.app.codesu.ui.engine;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -10,6 +11,7 @@ import android.widget.RadioGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.codehub.app.codesu.R;
@@ -72,6 +74,7 @@ public class CodeEngineFragment extends Fragment {
             refresh();
         });
         binding.engineDndPermission.setOnClickListener(v -> openDndSettings());
+        binding.engineShizukuStatus.setOnClickListener(v -> openUsageAccessSettings());
         binding.engineApplyButton.setOnClickListener(v -> {
             String profile = CodeEngine.currentProfile(requireContext());
             String keep = CodeEngine.REASON_GAME.equals(CodeEngine.overrideReason(requireContext()))
@@ -140,9 +143,20 @@ public class CodeEngineFragment extends Fragment {
         binding.engineDnd.setChecked(CodeEngine.isDndAllowed(requireContext()));
         binding.engineDndPermission.setVisibility(
                 CodeEngine.hasDndAccess(requireContext()) ? View.GONE : View.VISIBLE);
-        binding.engineShizukuStatus.setText(ShizukuPlusUtils.checkShizuku()
-                ? "Shizuku: Activo · los ajustes se escriben y restauran"
-                : "Shizuku: inactivo · los ajustes del sistema no se cambiarán");
+        boolean usageAccess = com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(requireContext());
+        boolean shizukuReady = ShizukuPlusUtils.checkShizuku();
+        boolean notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || ContextCompat.checkSelfPermission(requireContext(),
+                android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!usageAccess) {
+            binding.engineShizukuStatus.setText("Falta Acceso de uso para detectar juegos automáticamente · toca aquí para configurarlo");
+        } else if (!notificationsAllowed) {
+            binding.engineShizukuStatus.setText("Permite notificaciones para mantener la detección de juegos en segundo plano · toca aquí para configurarlo");
+        } else if (!shizukuReady) {
+            binding.engineShizukuStatus.setText("Acceso de uso activo · Shizuku necesita estar iniciado y autorizado para preparar el juego");
+        } else {
+            binding.engineShizukuStatus.setText("Code Engine listo · Acceso de uso y Shizuku autorizados");
+        }
         String result = CodeEngine.lastResult(requireContext());
         long at = CodeEngine.lastAppliedAt(requireContext());
         String when = at > 0L ? new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
@@ -188,6 +202,28 @@ public class CodeEngineFragment extends Fragment {
             startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
         } catch (RuntimeException ignored) {
             CapsuleToast.showInfo(requireActivity(), "Este dispositivo no permite cambiar no molestar");
+        }
+    }
+
+    private void openUsageAccessSettings() {
+        try {
+            if (!com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(requireContext())) {
+                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && ContextCompat.checkSelfPermission(requireContext(),
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName());
+                startActivity(intent);
+            } else if (!ShizukuPlusUtils.checkShizuku()) {
+                Intent shizuku = requireContext().getPackageManager()
+                        .getLaunchIntentForPackage("moe.shizuku.privileged.api");
+                if (shizuku != null) startActivity(shizuku);
+                else CapsuleToast.showInfo(requireActivity(), "Inicia Shizuku y autoriza CodeHub desde Shizuku");
+            }
+        } catch (Exception ignored) {
+            CapsuleToast.showInfo(requireActivity(), "Revisa Acceso de uso, notificaciones y autorización de Shizuku");
         }
     }
 

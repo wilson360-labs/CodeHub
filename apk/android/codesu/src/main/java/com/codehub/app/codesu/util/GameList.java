@@ -31,6 +31,7 @@ public final class GameList {
             "com.dts.freefiremax",
             "com.dts.freefire",
             "com.tencent.ig",
+            "com.pubg.imobile",
             "com.tencent.tmgp.pubgmhd",
             "com.tencent.tmgp.sgame",
             "com.tencent.lolm",
@@ -47,6 +48,7 @@ public final class GameList {
             "com.supercell.clashroyale",
             "com.mobile.legends",
             "com.activision.callofduty.shooter",
+            "com.garena.game.codm",
             "fi.twomenandadog.zombiecatchers"
     };
 

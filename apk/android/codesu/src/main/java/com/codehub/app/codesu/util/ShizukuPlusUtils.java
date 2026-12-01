@@ -106,6 +106,16 @@ public class ShizukuPlusUtils {
         }
     }
 
+    /** Mismo servicio seguro, sin crear AppInfo/iconos para cierres automáticos de Code Engine. */
+    public static int killPackages(List<String> packageNames, int level) {
+        if (!ensureServiceBound()) return -1;
+        try {
+            return killAppService.killListOfApps(packageNames, level);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     /** Returns 1 when the package manager confirms a cache clear, 0 on failure, -1 if Shizuku is unavailable. */
     public static int clearAppCache(String packageName) {
         return clearAppCacheDetailed(packageName).isEmpty() ? 1 : 0;

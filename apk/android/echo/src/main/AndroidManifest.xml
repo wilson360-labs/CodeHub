@@ -96,7 +96,7 @@
             android:enableOnBackInvokedCallback="false"
             android:exported="false"
             android:launchMode="singleTop"
-            android:theme="@style/Default"
+            android:theme="@style/CodeBeatTheme"
             android:windowSoftInputMode="stateVisible|adjustPan" />
 
         <activity
@@ -105,7 +105,7 @@
             android:enabled="false"
             android:exported="false"
             android:launchMode="singleTop"
-            android:theme="@style/Default"
+            android:theme="@style/CodeBeatTheme"
             android:windowSoftInputMode="stateVisible|adjustPan" />
 
         <!-- Clase propia (subclase de FileProvider) para no chocar con el

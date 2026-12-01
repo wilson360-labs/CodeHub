@@ -40,7 +40,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Cinco perfiles para gama baja y media. Animaciones y brillo vuelven a su valor original. No se tocan datos, sesiones, CPU ni GPU."
+                    android:text="Sin perfiles gaming separados: al detectar un juego, Code Engine hace una sola limpieza de hasta 12 apps recientes de usuario con Shizuku. Protege el juego y los servicios del sistema; no borra datos ni sesiones."
                     android:textSize="14sp" />
 
                 <TextView
@@ -122,7 +122,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Con la batería al 5% entra Ultra ahorro; al conectar el cargador o subir al 10% vuelve al perfil elegido. Al abrir un juego de la lista entra Rendimiento y al salir vuelve al perfil anterior."
+                    android:text="Con la batería al 5% entra Ultra ahorro; al cargar o subir al 10% vuelve al perfil elegido. Al abrir un juego reconocido, prepara el sistema una vez y al salir restaura el perfil anterior."
                     android:textSize="14sp" />
 
                 <CheckBox

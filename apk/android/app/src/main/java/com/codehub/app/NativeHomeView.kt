@@ -123,7 +123,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         heroCard = buildHero()
         addEntranceTarget(content, heroCard, LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
-        codeBeatCard = actionCard(R.drawable.ic_home_music, "CodeBeat", "Música y extensiones", accent) {
+        codeBeatCard = actionCard(R.drawable.ic_home_codebeat, "CodeBeat", "Música y extensiones", accent) {
             listener.onOpenCodeBeat()
         }
         codeStreamCard = actionCard(R.drawable.ic_codestream, "CodeStream", "Videos, música y Shorts", accent, tintIcon = false) {

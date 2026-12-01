@@ -9,6 +9,9 @@ import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.SystemClock;
@@ -20,9 +23,16 @@ import com.codehub.app.codesu.MainActivity;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.data.Killer;
 import com.codehub.app.codesu.model.AppInfo;
+import com.codehub.app.codesu.model.PKGName;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Dueño único de los perfiles de CodeEngine.
@@ -70,6 +80,7 @@ public final class CodeEngine {
     private static final int NOTIF_ID = 1104;
     private static final int CRITICAL_BATTERY = 5;
     private static final int ADAPTIVE_LOW_BATTERY = 20;
+    private static final int MAX_GAME_PREP_APPS = 12;
     private static final long BATTERY_COOLDOWN_MS = 3L * 60L * 1000L;
     private static final String[] ANIMATION_KEYS = {
             "window_animation_scale", "transition_animation_scale", "animator_duration_scale"
@@ -258,6 +269,84 @@ public final class CodeEngine {
         }
     }
 
+    /** Limpieza de entrada a juego: una pasada conservadora y solo por Shizuku. */
+    private static String prepareGameSession(Context context, String keepPackage) {
+        if (!ShizukuPlusUtils.checkShizuku())
+            return "Juego detectado; no se cerraron apps porque Shizuku no está autorizado.";
+        try {
+            PackageManager pm = context.getPackageManager();
+            Set<String> launcherPackages = new HashSet<>();
+            int listMode = App.settings.getInt(App.LIST_MODE, 1);
+            if (listMode == 1) {
+                Intent launchIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> launchers = pm.queryIntentActivities(launchIntent, 0);
+                for (ResolveInfo item : launchers) {
+                    if (item.activityInfo != null) launcherPackages.add(item.activityInfo.packageName);
+                }
+            }
+
+            Set<String> selectedPackages = new HashSet<>();
+            List<PKGName> selected = App.database == null
+                    ? Collections.emptyList() : App.database.excludedPkgDao().getAll();
+            for (PKGName item : selected) selectedPackages.add(item.name);
+            int selectionMode = App.settings.getInt(App.SELECTION_MODE, 0);
+            boolean hideLauncher = App.settings.getBoolean(App.HIDE_DEFAULT_LAUNCHER, true);
+            boolean hideAlarm = App.settings.getBoolean(App.HIDE_DEFAULT_ALARM, true);
+            boolean hideKeyboard = App.settings.getBoolean(App.HIDE_DEFAULT_KEYBOARD, true);
+            boolean hideDialer = App.settings.getBoolean(App.HIDE_DEFAULT_DIALER, true);
+            boolean hideSms = App.settings.getBoolean(App.HIDE_DEFAULT_SMS, true);
+            String launcher = hideLauncher ? AppListHelper.getLauncherPkgName(context) : "";
+            String alarm = hideAlarm ? AppListHelper.getAlarmPkgName(context) : "";
+            String keyboard = hideKeyboard ? AppListHelper.getDefaultKeyboardPkgName(context) : "";
+            String dialer = hideDialer ? AppListHelper.getDefaultDialerPkgName(context) : "";
+            String sms = hideSms ? AppListHelper.getDefaultSmsPkgName(context) : "";
+
+            List<String> packages = new ArrayList<>();
+            for (ApplicationInfo info : pm.getInstalledApplications(0)) {
+                String pkg = info.packageName;
+                if ((info.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_STOPPED)) != 0
+                        || pkg.equals(context.getPackageName())
+                        || (keepPackage != null && keepPackage.equals(pkg))
+                        || GameList.isGame(context, pkg)
+                        || AppListHelper.isEngineProtected(pkg)
+                        || AppListHelper.CRITICAL_PACKAGES.contains(pkg)
+                        || (listMode == 1 && !launcherPackages.contains(pkg))
+                        || (selectionMode == 0 && selectedPackages.contains(pkg))
+                        || (selectionMode == 1 && !selectedPackages.contains(pkg))
+                        || pkg.equals(launcher) || pkg.equals(alarm) || pkg.equals(keyboard)
+                        || pkg.equals(dialer) || pkg.equals(sms)) continue;
+                packages.add(pkg);
+            }
+            if (packages.isEmpty()) return "Juego detectado; no hay apps de usuario seguras para cerrar.";
+
+            // Prioriza las apps usadas recientemente y limita el trabajo para no competir con el juego.
+            Map<String, Long> lastUsed = new HashMap<>();
+            UsageStatsManager usage = (UsageStatsManager)
+                    context.getSystemService(Context.USAGE_STATS_SERVICE);
+            if (usage != null) {
+                long now = System.currentTimeMillis();
+                List<UsageStats> stats = usage.queryUsageStats(
+                        UsageStatsManager.INTERVAL_BEST, now - 24L * 60L * 60L * 1000L, now);
+                if (stats != null) for (UsageStats stat : stats)
+                    lastUsed.put(stat.getPackageName(), stat.getLastTimeUsed());
+            }
+            packages.sort((left, right) -> Long.compare(
+                    lastUsed.getOrDefault(right, 0L), lastUsed.getOrDefault(left, 0L)));
+            if (packages.size() > MAX_GAME_PREP_APPS)
+                packages = new ArrayList<>(packages.subList(0, MAX_GAME_PREP_APPS));
+
+            int requested = packages.size();
+            int result = ShizukuPlusUtils.killPackages(packages, 0);
+            if (result == 0)
+                return "Code Engine preparó el juego: solicitó cerrar hasta " + requested
+                        + " apps recientes de usuario con Shizuku. El juego y los servicios del sistema siguen protegidos.";
+            return "Juego detectado, pero Shizuku no confirmó el cierre de apps.";
+        } catch (RuntimeException error) {
+            return "Juego detectado; limpieza automática no disponible ("
+                    + error.getClass().getSimpleName() + ").";
+        }
+    }
+
     /** Aplica un perfil de forma asíncrona; los resultados nunca bloquean la UI. */
     public static void apply(Context context, String profile, String reason, String keepPackage) {
         if (context == null || !isValidProfile(profile)) return;
@@ -286,11 +375,15 @@ public final class CodeEngine {
             }
             log.append(applyDoze(app, prefs, profile, shizuku));
             log.append(applyDnd(app, prefs));
+            boolean gameSession = REASON_GAME.equals(prefs.getString(PREF_OVERRIDE_REASON, ""));
             boolean killApps = PROFILE_ULTRA.equals(profile) || PROFILE_SAVER.equals(profile)
-                    || PROFILE_PERFORMANCE.equals(profile) || adaptiveLow;
-            if (killApps) {
+                    || adaptiveLow;
+            if (gameSession) {
                 String foreground = protectedGamePackage(app, keepPackage);
-                // am kill libera RAM sin force-stop de procesos que el juego pueda necesitar.
+                // Una pasada al entrar al juego; el sondeo no repite cierres y al salir no cierra apps.
+                log.append(prepareGameSession(app, foreground)).append(' ');
+            } else if (killApps) {
+                String foreground = protectedGamePackage(app, keepPackage);
                 boolean killed = killBackgroundApps(app, foreground, 0);
                 log.append(killed ? "Apps en segundo plano cerradas. "
                         : "Sin apps cerradas: revisa Shizuku/root. ");

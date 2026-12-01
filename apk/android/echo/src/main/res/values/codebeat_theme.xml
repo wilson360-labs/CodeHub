@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="CodeBeatTheme" parent="Default">
+        <item name="android:windowSplashScreenBackground">#071318</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/echo_codebeat_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#102D35</item>
+        <item name="android:windowSplashScreenAnimationDuration">500</item>
+        <item name="android:windowSplashScreenBrandingImage">@null</item>
+    </style>
+</resources>
