@@ -1574,23 +1574,53 @@ public class MainActivity extends Activity {
     }
 
     private void confirmForceStopApp() {
+        boolean shizukuReady = false;
+        try { shizukuReady = ShizukuInstaller.isReady(); } catch (Throwable ignored) {}
+        if (shizukuReady) {
+            new AlertDialog.Builder(this)
+                .setTitle("Forzar cierre de CodeHub")
+                .setMessage("Shizuku está activo. CodeHub se cerrará directamente y se detendrán sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Cerrar ahora", (dialog, which) -> forceStopSelfWithShizuku())
+                .show();
+            return;
+        }
         new AlertDialog.Builder(this)
             .setTitle("Forzar cierre de CodeHub")
-            .setMessage("Android no permite que una app se fuerce a sí misma. Se abrirá Información de la app; toca «Forzar detención» allí para detener CodeHub y sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
+            .setMessage("Android no permite que una app se fuerce a sí misma sin privilegios. Se abrirá Información de la app; toca «Forzar detención» allí. Si activas Shizuku, CodeHub podrá cerrarse directamente.")
             .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Abrir ajustes", (dialog, which) -> {
-                Intent settings = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName()));
-                try {
-                    startActivity(settings);
-                    releaseWebView();
-                    finish();
-                } catch (Exception e) {
-                    android.util.Log.e("CodeHub", "No se pudo abrir Información de la app", e);
-                    Toast.makeText(this, "Abre Ajustes > Aplicaciones > CodeHub para forzar el cierre.", Toast.LENGTH_LONG).show();
-                }
-            })
+            .setPositiveButton("Abrir ajustes", (dialog, which) -> openAppDetailsForForceStop())
             .show();
+    }
+
+    private void forceStopSelfWithShizuku() {
+        final String pkg = getPackageName();
+        releaseWebView();
+        new Thread(() -> {
+            try {
+                SystemCleaner.INSTANCE.killAppsSync(java.util.Collections.singletonList(pkg));
+            } catch (Throwable t) {
+                android.util.Log.w("CodeHub", "Shizuku force-stop failed", t);
+            }
+            try { Thread.sleep(700); } catch (InterruptedException ignored) {}
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Shizuku no pudo cerrar la app. Abriendo ajustes...", Toast.LENGTH_LONG).show();
+                openAppDetailsForForceStop();
+            });
+        }, "ch-force-stop").start();
+    }
+
+    private void openAppDetailsForForceStop() {
+        Intent settings = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:" + getPackageName()));
+        try {
+            startActivity(settings);
+            releaseWebView();
+            finish();
+        } catch (Exception e) {
+            android.util.Log.e("CodeHub", "No se pudo abrir Información de la app", e);
+            Toast.makeText(this, "Abre Ajustes > Aplicaciones > CodeHub para forzar el cierre.", Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Libera el renderer antes de salir; las secciones web se crean bajo demanda. */
