@@ -717,16 +717,64 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
     private static void drawScene(Canvas c, int w, int h, WeatherVisual.Snapshot snap) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int top;
-        int bottom;
-        if (snap.night) { top = 0xFF111A2A; bottom = 0xFF1A2736; }
-        else if (snap.wcode >= 51) { top = 0xFF344A5B; bottom = 0xFF536A73; }
-        else { top = 0xFF426F83; bottom = 0xFF7B9B91; }
+        final int top;
+        final int bottom;
+        if (snap.night) {
+            top = 0xFF111C2A;
+            bottom = 0xFF283746;
+        } else if (snap.wcode >= 95) {
+            top = 0xFF354957;
+            bottom = 0xFF657A7D;
+        } else if (snap.wcode >= 51 || snap.wcode == 45 || snap.wcode == 48) {
+            top = 0xFF526B79;
+            bottom = 0xFF91A6A1;
+        } else if (snap.wcode <= 2) {
+            top = 0xFF628EA0;
+            bottom = 0xFFB3C7B5;
+        } else {
+            top = 0xFF5D7B8A;
+            bottom = 0xFFA5B7B1;
+        }
         paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h, top, bottom, android.graphics.Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, paint);
         paint.setShader(null);
-        paint.setColor(0x14FFFFFF);
-        c.drawCircle(w * .88f, h * .15f, Math.min(w, h) * .48f, paint);
+
+        // Small daylight marker and quiet horizon replace the oversized decorative orb.
+        if (snap.wcode <= 3 && snap.wcode != 3) {
+            float unit = Math.min(w, h);
+            float cx = w * .82f;
+            float cy = h * .20f;
+            float radius = unit * .075f;
+            paint.setColor(snap.night ? 0x22E7EDF3 : 0x25FFE3A0);
+            c.drawCircle(cx, cy, radius * 2.15f, paint);
+            paint.setColor(snap.night ? 0xFFE7EDF3 : 0xFFFFD477);
+            c.drawCircle(cx, cy, radius, paint);
+        }
+
+        paint.setShader(new android.graphics.LinearGradient(
+            0, h * .58f, 0, h,
+            snap.night ? 0x33202E38 : 0x263C605B,
+            snap.night ? 0x553B5057 : 0x3A587067,
+            android.graphics.Shader.TileMode.CLAMP));
+        android.graphics.Path horizon = new android.graphics.Path();
+        horizon.moveTo(0, h * .68f);
+        horizon.cubicTo(w * .22f, h * .63f, w * .38f, h * .72f, w * .58f, h * .67f);
+        horizon.cubicTo(w * .76f, h * .63f, w * .86f, h * .70f, w, h * .65f);
+        horizon.lineTo(w, h);
+        horizon.lineTo(0, h);
+        horizon.close();
+        c.drawPath(horizon, paint);
+        paint.setShader(null);
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(Math.max(1f, w / 260f));
+        paint.setColor(snap.night ? 0x1CE3EDF0 : 0x20FFFFFF);
+        for (int i = 0; i < 3; i++) {
+            float y = h * (.78f + i * .075f);
+            float x = w * (.18f + (i % 2) * .24f);
+            c.drawLine(x, y, x + w * (.19f + i * .025f), y, paint);
+        }
     }
 
     private static String labelFor(int wcode) {

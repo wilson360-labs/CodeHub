@@ -62,6 +62,7 @@ class NativeWeatherActivity : Activity() {
     private lateinit var topBar: LinearLayout
     private lateinit var topTitle: TextView
     private var locationPill: TextView? = null
+    private var settingsSection: View? = null
     private lateinit var searchDock: LinearLayout
     private var palette: WeatherDesign.Palette = WeatherDesign.palette(WeatherCondition.CLEAR_DAY, true)
     private var request: Call? = null
@@ -150,6 +151,7 @@ class NativeWeatherActivity : Activity() {
         topBar.addView(titleCol, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
         topBar.addView(iconButton(R.drawable.ic_store_refresh, "Actualizar") { loadWeather() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(8) })
         topBar.addView(iconButton(android.R.drawable.ic_menu_search, "Buscar ubicación") { toggleBottomDock() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        topBar.addView(iconButton(android.R.drawable.ic_menu_preferences, "Ajustes del clima") { scrollToSettings() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
         main.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
         scroll = ScrollView(this).apply {
@@ -183,6 +185,11 @@ class NativeWeatherActivity : Activity() {
         if (show) searchDock.bringToFront()
         else (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
             ?.hideSoftInputFromWindow(searchDock.windowToken, 0)
+    }
+
+    private fun scrollToSettings() {
+        val section = settingsSection ?: return
+        scroll.post { scroll.smoothScrollTo(0, section.top.coerceAtLeast(0)) }
     }
 
     private fun buildBottomDock(): LinearLayout = LinearLayout(this).apply {
@@ -370,7 +377,8 @@ class NativeWeatherActivity : Activity() {
             }
             background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(ColorUtils.setAlphaComponent(palette.bgTop, 30)) }
         }
-        heroScene = WeatherLakeView(this, WeatherVisual.Snapshot(visualState, code, isDay, tempC, humidity, windKmh, visibilityM))
+        // Snapshot.night is true at night; Open-Meteo's is_day has the opposite polarity.
+        heroScene = WeatherLakeView(this, WeatherVisual.Snapshot(visualState, code, !isDay, tempC, humidity, windKmh, visibilityM))
         hero.addView(heroScene, FrameLayout.LayoutParams(-1, dp(280)))
         val heroOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -731,9 +739,15 @@ class NativeWeatherActivity : Activity() {
     }
 
     private fun addBackgroundControls() {
-        content.addView(WeatherComponents.sectionTitle(this, palette, "Servicios y fondo"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(10) })
+        val title = WeatherComponents.sectionTitle(this, palette, "Ajustes del clima")
+        settingsSection = title
+        content.addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(6) })
+        content.addView(
+            WeatherComponents.text(this, palette, "Personaliza el movimiento del paisaje y las alertas que recibes", 12f, palette.muted),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        )
         val bgAnim = Switch(this).apply {
-            text = "Animaciones de fondo"; textSize = 13f; setTextColor(palette.text)
+            text = "Animar el paisaje"; textSize = 13f; setTextColor(palette.text)
             isChecked = prefs.getBoolean("weather_bg_anim_enabled", true) && animationsEnabled()
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("weather_bg_anim_enabled", checked).apply()
@@ -741,7 +755,7 @@ class NativeWeatherActivity : Activity() {
             }
         }
         val widget = Switch(this).apply {
-            text = "Alertas de clima y widget"; textSize = 13f; setTextColor(palette.text)
+            text = "Alertas meteorológicas"; textSize = 13f; setTextColor(palette.text)
             isChecked = prefs.getBoolean("weather_notification_enabled", true)
             setOnCheckedChangeListener { _, checked ->
                 if (checked && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -754,7 +768,7 @@ class NativeWeatherActivity : Activity() {
             }
         }
         val quakes = Switch(this).apply {
-            text = "Recibir alertas sísmicas"; textSize = 13f; setTextColor(palette.text)
+            text = "Alertas sísmicas"; textSize = 13f; setTextColor(palette.text)
             isChecked = prefs.getBoolean("quake_alert_enabled", true)
             setOnCheckedChangeListener { _, checked ->
                 if (checked && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
