@@ -2412,7 +2412,13 @@ body.has-dock {
   .auth-direct-resume { flex-direction: column; align-items: flex-start; }
   .auth-direct-resume button { align-self: stretch; }
   .auth-recovery-row { flex-wrap: wrap; }
-  .auth-recovery-row code { flex: 1 1 100%; }
+  .auth-recovery-row code {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    overflow: visible;
+  }
   .auth-recovery-row button { flex: 1 1 auto; }
   .auth-acc-meta { max-width: 100%; }
 }
