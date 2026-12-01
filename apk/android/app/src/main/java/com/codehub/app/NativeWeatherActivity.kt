@@ -81,11 +81,12 @@ class NativeWeatherActivity : Activity() {
     private var locationSearchButton: Button? = null
     private var heroScene: WeatherLakeView? = null
     private var currentCondition: WeatherCondition = WeatherCondition.CLEAR_DAY
+    private var currentIsDaytime: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SystemBars.fit(this)
-        palette = WeatherDesign.palette(currentCondition, dark)
+        palette = WeatherDesign.palette(currentCondition, dark, currentIsDaytime?.not())
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.decorView.setBackgroundColor(palette.bgBottom)
@@ -133,7 +134,7 @@ class NativeWeatherActivity : Activity() {
     private fun buildScreen() {
         val root = FrameLayout(this)
         bgView = WeatherBackgroundView(this).apply {
-            setWeather(currentCondition, dark)
+            setWeather(currentCondition, dark, currentIsDaytime)
             animationsEnabled = animationsEnabled()
         }
         root.addView(bgView, FrameLayout.LayoutParams(-1, -1))
@@ -249,16 +250,19 @@ class NativeWeatherActivity : Activity() {
         hero.alpha = (1f - (y / dp(220).toFloat()).coerceIn(0f, .35f))
     }
 
-    private fun applyPalette(condition: WeatherCondition) {
+    private fun applyPalette(condition: WeatherCondition, isDaytime: Boolean? = null) {
         currentCondition = condition
-        palette = WeatherDesign.palette(condition, dark)
-        if (::bgView.isInitialized) bgView.setWeather(condition, dark)
+        currentIsDaytime = isDaytime
+        palette = WeatherDesign.palette(condition, dark, isDaytime?.not())
+        if (::bgView.isInitialized) bgView.setWeather(condition, dark, isDaytime)
         window.decorView.setBackgroundColor(palette.bgBottom)
         if (::topBar.isInitialized) {
             topBar.invalidate()
             topBar.childrenRecursively { v ->
                 if (v is ImageView) v.imageTintList = android.content.res.ColorStateList.valueOf(palette.text)
-                if (v is TextView && (locationPill == null || v !== locationPill)) v.setTextColor(if (v.typeface?.isBold == true) palette.text else v.currentTextColor)
+                if (v is TextView && (locationPill == null || v !== locationPill)) {
+                    v.setTextColor(if (v.typeface?.isBold == true) palette.text else palette.muted)
+                }
             }
         }
         if (::searchDock.isInitialized) {
@@ -367,7 +371,7 @@ class NativeWeatherActivity : Activity() {
         val isDay = isDayAtLocationTime(current, daily)
         val visualState = WeatherVisual.classify(code, tempC, humidity, windKmh, visibilityM)
         val condition = WeatherUiMapper.condition(code, isDay)
-        applyPalette(condition)
+        applyPalette(condition, isDay)
 
         // Hero header (One UI: top identity + big metric)
         val hero = FrameLayout(this).apply {
@@ -383,7 +387,11 @@ class NativeWeatherActivity : Activity() {
         val heroOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(18))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x22000000, 0x00000000, 0x33000000))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (isDay) {
+                intArrayOf(0x08FFFFFF, 0x00000000, 0x18FFFFFF)
+            } else {
+                intArrayOf(0x2608121C, 0x0808121C, 0x5508121C)
+            })
         }
         val locPill = WeatherComponents.text(this, palette, city.ifBlank { "Mi ubicación" }, 12f, palette.text, true).apply {
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -392,10 +400,10 @@ class NativeWeatherActivity : Activity() {
         }
         locationPill = locPill
         heroOverlay.addView(locPill, LinearLayout.LayoutParams(-2, -2))
-        heroOverlay.addView(WeatherComponents.text(this, palette, "${current.optInt("temperature_2m")}°", 76f, palette.text, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-        heroOverlay.addView(WeatherComponents.text(this, palette, weatherName(code), 18f, palette.text2, true))
+        heroOverlay.addView(WeatherComponents.text(this, palette, "${current.optInt("temperature_2m")}°", 70f, palette.text, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        heroOverlay.addView(WeatherComponents.text(this, palette, weatherName(code), 19f, palette.text, true))
         heroOverlay.addView(WeatherComponents.text(this, palette, "Sensación ${current.optInt("apparent_temperature")}° · Máx ${maxToday ?: "—"}° / Mín ${minToday ?: "—"}°", 12f, palette.muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        val stateChip = WeatherComponents.text(this, palette, WeatherVisual.label(visualState), 10f, WeatherVisual.accent(visualState), true).apply {
+        val stateChip = WeatherComponents.text(this, palette, if (isDay) "Día · luz natural" else "Noche · cielo local", 10f, palette.accent, true).apply {
             setPadding(dp(10), dp(5), dp(10), dp(5)); WeatherDesign.applyChip(this, palette, 999)
         }
         heroOverlay.addView(stateChip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
@@ -848,6 +856,7 @@ class NativeWeatherActivity : Activity() {
         if (!prefs.getBoolean("weather_bg_anim_enabled", true)) return false
         val am = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
         if (am?.isPowerSaveMode == true) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !android.animation.ValueAnimator.areAnimatorsEnabled()) return false
         val scale = runCatching {
             Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f)
@@ -887,7 +896,7 @@ class NativeWeatherActivity : Activity() {
                 if (!running) return
                 invalidate()
                 // ~12 fps: movimiento ambiental suave con menos trabajo de dibujo.
-                postOnAnimationDelayed(this, 80L)
+                postOnAnimationDelayed(this, 72L)
             }
         }
         private var running = false
@@ -937,13 +946,19 @@ class NativeWeatherActivity : Activity() {
             if (snapshot.night) {
                 top = 0xFF101B31.toInt(); bottom = 0xFF1B2A40.toInt()
             } else {
-                when (snapshot.state) {
+                when {
+                    snapshot.wcode >= 95 -> { top = 0xFF778E9E.toInt(); bottom = 0xFFCCD3CF.toInt() }
+                    snapshot.wcode in 51..82 -> { top = 0xFF7899AA.toInt(); bottom = 0xFFC6D6D9.toInt() }
+                    snapshot.wcode in 45..48 || snapshot.wcode in 71..77 || snapshot.wcode in 85..86 -> { top = 0xFFB0C8D0.toInt(); bottom = 0xFFE5EBE8.toInt() }
+                    snapshot.wcode == 3 -> { top = 0xFF91AAB5.toInt(); bottom = 0xFFD4DDD9.toInt() }
+                    else -> when (snapshot.state) {
                     WeatherVisual.State.TROPICAL -> { top = 0xFF557D76.toInt(); bottom = 0xFF9BAE91.toInt() }
                     WeatherVisual.State.SECO -> { top = 0xFFD99763.toInt(); bottom = 0xFFF0C58D.toInt() }
                     WeatherVisual.State.TEMPLADO -> { top = 0xFF6A9FB6.toInt(); bottom = 0xFFC5D5C6.toInt() }
                     WeatherVisual.State.CONTINENTAL -> { top = 0xFF526D82.toInt(); bottom = 0xFF9CB1BB.toInt() }
                     WeatherVisual.State.POLAR -> { top = 0xFF7898AA.toInt(); bottom = 0xFFD8E3E6.toInt() }
                     else -> { top = 0xFF6A9FB6.toInt(); bottom = 0xFFC5D5C6.toInt() }
+                    }
                 }
             }
             fill.shader = LinearGradient(0f, 0f, 0f, horizon, top, bottom, Shader.TileMode.CLAMP)
@@ -962,12 +977,18 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawWater(canvas: Canvas, w: Float, horizon: Float, h: Float, t: Float) {
-            val skyBottom = if (snapshot.night) 0xFF1B2A40.toInt() else when (snapshot.state) {
+            val skyBottom = if (snapshot.night) 0xFF1B2A40.toInt() else when {
+                snapshot.wcode >= 95 -> 0xFFCCD3CF.toInt()
+                snapshot.wcode in 51..82 -> 0xFFC6D6D9.toInt()
+                snapshot.wcode in 45..48 || snapshot.wcode in 71..77 || snapshot.wcode in 85..86 -> 0xFFE5EBE8.toInt()
+                snapshot.wcode == 3 -> 0xFFD4DDD9.toInt()
+                else -> when (snapshot.state) {
                 WeatherVisual.State.TROPICAL -> 0xFF9BAE91.toInt()
                 WeatherVisual.State.SECO -> 0xFFF0C58D.toInt()
                 WeatherVisual.State.TEMPLADO -> 0xFFC5D5C6.toInt()
                 WeatherVisual.State.CONTINENTAL -> 0xFF9CB1BB.toInt()
                 WeatherVisual.State.POLAR -> 0xFFD8E3E6.toInt()
+                }
             }
             val waterBottom = if (snapshot.night) 0xFF142235.toInt() else ColorUtils.blendARGB(skyBottom, 0xFF527F7A.toInt(), .32f)
             fill.shader = LinearGradient(0f, horizon, 0f, h, skyBottom, waterBottom, Shader.TileMode.CLAMP)
@@ -990,12 +1011,52 @@ class NativeWeatherActivity : Activity() {
             val cy = horizon - h * .14f
             val r = minOf(w, h) * .095f
             val stateColor = WeatherVisual.accent(snapshot.state)
-            if (snapshot.wcode <= 3) {
-                if (snapshot.wcode < 3) {
-                    if (snapshot.night) drawCrescent(canvas, cx, cy, r)
-                    else { drawSunRays(canvas, cx, cy, r, 0xFFFFC857.toInt(), t); drawOrb(canvas, cx, cy, r, 0xFFFFC857.toInt(), t) }
+            when {
+                snapshot.wcode in 0..3 -> {
+                    if (snapshot.wcode < 3) {
+                        if (snapshot.night) drawCrescent(canvas, cx, cy, r)
+                        else {
+                            drawSunRays(canvas, cx, cy, r, 0xA8FFC857.toInt(), t)
+                            drawOrb(canvas, cx, cy, r, 0xFFFFC857.toInt(), t)
+                        }
+                    }
+                    val cloudColor = when (snapshot.wcode) {
+                        0 -> if (snapshot.night) 0x5AE4EDF0 else 0x52FFFFFF
+                        1 -> if (snapshot.night) 0xB8DDE6EE.toInt() else 0xE6FFFFFF.toInt()
+                        2 -> if (snapshot.night) 0xD8DDE6EE.toInt() else 0xF2FFFFFF.toInt()
+                        else -> if (snapshot.night) 0xE4C8D5E0.toInt() else 0xF2E9F0F1.toInt()
+                    }
+                    drawCloud(canvas, w * .68f, horizon * .44f, r * .78f, cloudColor, t, .20f)
+                    if (snapshot.wcode in 1..3) {
+                        drawCloud(canvas, w * .37f, horizon * .57f, r * .46f,
+                            if (snapshot.night) 0x7ADDE6EE else 0x82FFFFFF.toInt(), t, -.14f)
+                    }
+                    return
                 }
-                if (snapshot.wcode in 1..3) drawCloud(canvas, w * .65f, horizon * .48f, r * .78f, if (snapshot.night) 0xFFE0E7EF.toInt() else 0xFFF4F1E8.toInt(), t, .35f)
+                snapshot.wcode in 45..48 -> {
+                    drawCloud(canvas, w * .61f, horizon * .45f, r * 1.18f, if (snapshot.night) 0xB8C7D2D9.toInt() else 0xE8F5F7F5.toInt(), t, .18f)
+                    drawMist(canvas, w, horizon, if (snapshot.night) 0x44D8E4EA else 0x55788F97, 3)
+                    return
+                }
+                snapshot.wcode in 71..77 || snapshot.wcode in 85..86 -> {
+                    drawCloud(canvas, w * .64f, horizon * .43f, r * 1.1f, if (snapshot.night) 0xD0DDE6ED.toInt() else 0xF2FFFFFF.toInt(), t, .16f)
+                    drawSnow(canvas, w, horizon, t)
+                    return
+                }
+                snapshot.wcode in 51..67 || snapshot.wcode in 80..82 -> {
+                    drawCloud(canvas, w * .65f, horizon * .40f, r * 1.22f, if (snapshot.night) 0xD5C8D4DE.toInt() else 0xF0F4F7F4.toInt(), t, .18f)
+                    drawRain(canvas, w, horizon, t, 10, if (snapshot.night) 0x887BCBE0.toInt() else 0x8870B9D2.toInt(), .7f)
+                    return
+                }
+                snapshot.wcode >= 95 -> {
+                    drawCloud(canvas, w * .64f, horizon * .40f, r * 1.32f, if (snapshot.night) 0xE0AEB9C8.toInt() else 0xF0D5DCDD.toInt(), t, .12f)
+                    drawRain(canvas, w, horizon, t, 14, 0x997DB4C5.toInt(), 1.1f)
+                    if (t > .52f && t < .68f) drawLightning(canvas, w * .68f, horizon * .48f, r * .64f)
+                    return
+                }
+            }
+            if (snapshot.wcode < 0) {
+                drawCloud(canvas, w * .65f, horizon * .48f, r * .78f, 0x88FFFFFF.toInt(), t, .2f)
                 return
             }
             when (snapshot.state) {
@@ -1071,12 +1132,26 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawCloud(canvas: Canvas, x: Float, y: Float, r: Float, color: Int, t: Float, speed: Float) {
-            val dx = sin(t * Math.PI * 2 * speed).toFloat() * dp(4).toFloat()
+            val dx = sin(t * Math.PI * 2 * speed).toFloat() * dp(9).toFloat()
             fill.color = color
             canvas.drawCircle(x - r * .7f + dx, y, r * .7f, fill)
             canvas.drawCircle(x + dx, y - r * .2f, r, fill)
             canvas.drawCircle(x + r * .75f + dx, y, r * .72f, fill)
             canvas.drawRoundRect(x - r * 1.4f + dx, y, x + r * 1.45f + dx, y + r * .65f, r * .3f, r * .3f, fill)
+        }
+
+        private fun drawLightning(canvas: Canvas, x: Float, y: Float, size: Float) {
+            val bolt = Path().apply {
+                moveTo(x + size * .12f, y - size * .55f)
+                lineTo(x - size * .18f, y + size * .02f)
+                lineTo(x + size * .02f, y + size * .02f)
+                lineTo(x - size * .12f, y + size * .52f)
+                lineTo(x + size * .30f, y - size * .10f)
+                lineTo(x + size * .10f, y - size * .10f)
+                close()
+            }
+            fill.color = 0xFFFFD36A.toInt()
+            canvas.drawPath(bolt, fill)
         }
 
         private fun drawRain(canvas: Canvas, w: Float, horizon: Float, t: Float, count: Int, color: Int, speed: Float) {

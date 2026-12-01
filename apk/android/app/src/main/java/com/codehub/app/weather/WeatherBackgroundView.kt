@@ -11,14 +11,18 @@ import kotlin.math.min
 class WeatherBackgroundView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var palette: WeatherDesign.Palette = WeatherDesign.palette(WeatherCondition.CLEAR_DAY, true)
+    private var condition: WeatherCondition = WeatherCondition.CLEAR_DAY
+    private var isNight: Boolean? = null
     private var anim: ValueAnimator? = null
     private var phase = 0f
     private var lastPaintAt = 0L
     var animationsEnabled: Boolean = true
         set(value) { field = value; if (value) start() else stop() }
 
-    fun setWeather(condition: WeatherCondition, dark: Boolean) {
-        palette = WeatherDesign.palette(condition, dark)
+    fun setWeather(condition: WeatherCondition, dark: Boolean, isDaytime: Boolean? = null) {
+        this.condition = condition
+        isNight = isDaytime?.not()
+        palette = WeatherDesign.palette(condition, dark, isNight)
         invalidate()
     }
 
@@ -70,11 +74,12 @@ class WeatherBackgroundView(context: Context) : View(context) {
 
         if (animationsEnabled) {
             val shift = (kotlin.math.sin(phase * Math.PI * 2).toFloat() + 1f) * .5f
+            val nightScene = isNight ?: (condition == WeatherCondition.CLEAR_NIGHT)
             paint.color = palette.edgeA
-            paint.alpha = 28
+            paint.alpha = if (nightScene) 16 else 30
             canvas.drawCircle(w * (.18f + shift * .08f), h * (.16f + shift * .03f), min(w, h) * .34f, paint)
             paint.color = palette.edgeB
-            paint.alpha = 22
+            paint.alpha = if (nightScene) 12 else 23
             canvas.drawCircle(w * (.82f - shift * .06f), h * (.78f - shift * .04f), min(w, h) * .30f, paint)
         }
         paint.alpha = 255

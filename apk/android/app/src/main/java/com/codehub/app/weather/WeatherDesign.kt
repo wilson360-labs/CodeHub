@@ -35,52 +35,47 @@ object WeatherDesign {
         val chip: Int,
     )
 
-    fun palette(condition: WeatherCondition, dark: Boolean): Palette = when {
-        condition == WeatherCondition.CLEAR_DAY -> Palette(
-            bgTop = 0xFFB7D8DC.toInt(), bgBottom = 0xFFE9E3D2.toInt(),
+    fun palette(condition: WeatherCondition, dark: Boolean, isNight: Boolean? = null): Palette {
+        val night = isNight ?: (condition == WeatherCondition.CLEAR_NIGHT || dark)
+        if (night) {
+            val rain = condition == WeatherCondition.RAIN || condition == WeatherCondition.STORM
+            val cold = condition == WeatherCondition.SNOW || condition == WeatherCondition.FOG
+            val top = when {
+                condition == WeatherCondition.STORM -> 0xFF17202E.toInt()
+                rain -> 0xFF142536.toInt()
+                cold -> 0xFF1A2733.toInt()
+                condition == WeatherCondition.CLOUDY -> 0xFF1A2432.toInt()
+                else -> 0xFF182438.toInt()
+            }
+            val bottom = if (condition == WeatherCondition.CLEAR_NIGHT) 0xFF0D1420.toInt() else 0xFF101820.toInt()
+            return Palette(
+                bgTop = top, bgBottom = bottom,
+                edgeA = if (rain) 0x334A91B8.toInt() else 0x334A74B8.toInt(),
+                edgeB = if (condition == WeatherCondition.CLEAR_NIGHT) 0x22D98A67.toInt() else 0x223D6D8A.toInt(),
+                edgeC = 0x14000000.toInt(),
+                glass = 0x20FFFFFF.toInt(), glassStrong = 0x2BFFFFFF.toInt(), glassBorder = 0x35FFFFFF.toInt(), glassHighlight = 0x42FFFFFF.toInt(),
+                text = 0xFFF4F6F7.toInt(), text2 = 0xDCE5EBEF.toInt(), muted = 0xB4C0CDD2.toInt(),
+                accent = if (rain) 0xFF8ECFE0.toInt() else 0xFFFFD68A.toInt(),
+                ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF9385.toInt(),
+                chip = 0x33202838.toInt()
+            )
+        }
+
+        val colors = when (condition) {
+            WeatherCondition.CLEAR_DAY -> intArrayOf(0xFF9FCBD3.toInt(), 0xFFE7E5D7.toInt(), 0xFF2D7182.toInt())
+            WeatherCondition.CLOUDY -> intArrayOf(0xFF9DB4BE.toInt(), 0xFFDDE2DF.toInt(), 0xFF486E7D.toInt())
+            WeatherCondition.RAIN -> intArrayOf(0xFF85A9BA.toInt(), 0xFFD2E0E1.toInt(), 0xFF317A95.toInt())
+            WeatherCondition.STORM -> intArrayOf(0xFF8499A7.toInt(), 0xFFD0D5D0.toInt(), 0xFF426A7B.toInt())
+            WeatherCondition.SNOW, WeatherCondition.FOG -> intArrayOf(0xFFB6CCD2.toInt(), 0xFFF0F2EB.toInt(), 0xFF527E8A.toInt())
+            WeatherCondition.CLEAR_NIGHT -> intArrayOf(0xFF182438.toInt(), 0xFF0D1420.toInt(), 0xFFD98A67.toInt())
+        }
+        return Palette(
+            bgTop = colors[0], bgBottom = colors[1],
             edgeA = 0x66D7F0EA.toInt(), edgeB = 0x33E7B47E.toInt(), edgeC = 0x22FFFFFF.toInt(),
-            glass = 0x59FFFFFF.toInt(), glassStrong = 0x73FFFFFF.toInt(), glassBorder = 0x66FFFFFF.toInt(), glassHighlight = 0x88FFFFFF.toInt(),
-            text = 0xFF1B2B32.toInt(), text2 = 0xCC243744.toInt(), muted = 0x99556876.toInt(),
-            accent = 0xFFB85C3C.toInt(), ok = 0xFF557B63.toInt(), warn = 0xFFC9892E.toInt(), danger = 0xFFB23A2E.toInt(),
-            chip = 0x66FFFDFC.toInt()
-        )
-        condition == WeatherCondition.RAIN || condition == WeatherCondition.STORM -> if (dark) Palette(
-            bgTop = 0xFF162333.toInt(), bgBottom = 0xFF0D141D.toInt(),
-            edgeA = 0x335C9EC7.toInt(), edgeB = 0x223D6D8A.toInt(), edgeC = 0x14000000.toInt(),
-            glass = 0x1FFFFFFF, glassStrong = 0x29FFFFFF, glassBorder = 0x33FFFFFF, glassHighlight = 0x40FFFFFF,
-            text = 0xFFF4ECE1.toInt(), text2 = 0xCCF4ECE1.toInt(), muted = 0x99C8BFB3.toInt(),
-            accent = 0xFF8ECFE0.toInt(), ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFD98A67.toInt(),
-            chip = 0x33213A47.toInt()
-        ) else Palette(
-            bgTop = 0xFF8AAFC4.toInt(), bgBottom = 0xFFEAF2F6.toInt(),
-            edgeA = 0x55DCEFF8.toInt(), edgeB = 0x334A7A94.toInt(), edgeC = 0x22FFFFFF.toInt(),
-            glass = 0x52FFFFFF.toInt(), glassStrong = 0x70FFFFFF.toInt(), glassBorder = 0x66FFFFFF.toInt(), glassHighlight = 0x80FFFFFF.toInt(),
-            text = 0xFF1E2D36.toInt(), text2 = 0xCC243744.toInt(), muted = 0x99556876.toInt(),
-            accent = 0xFF3F88A8.toInt(), ok = 0xFF5E8A63.toInt(), warn = 0xFFB98542.toInt(), danger = 0xFFB85C3C.toInt(),
-            chip = 0x55FFFFFF
-        )
-        condition == WeatherCondition.CLEAR_NIGHT || dark -> Palette(
-            bgTop = 0xFF182438.toInt(), bgBottom = 0xFF0D1420.toInt(),
-            edgeA = 0x334A74B8.toInt(), edgeB = 0x22D98A67.toInt(), edgeC = 0x14000000.toInt(),
-            glass = 0x1AFFFFFF, glassStrong = 0x26FFFFFF, glassBorder = 0x2EFFFFFF, glassHighlight = 0x38FFFFFF,
-            text = 0xFFF4ECE1.toInt(), text2 = 0xCCF4ECE1.toInt(), muted = 0x99C2B6A8.toInt(),
-            accent = 0xFFD98A67.toInt(), ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF8A80.toInt(),
-            chip = 0x33202838.toInt()
-        )
-        else -> if (dark) Palette(
-            bgTop = 0xFF20201D.toInt(), bgBottom = 0xFF111311.toInt(),
-            edgeA = 0x33D98A67.toInt(), edgeB = 0x229DB99E.toInt(), edgeC = 0x14000000.toInt(),
-            glass = 0x1CFFFFFF, glassStrong = 0x26FFFFFF, glassBorder = 0x30FFFFFF, glassHighlight = 0x3DFFFFFF,
-            text = 0xFFF4ECE1.toInt(), text2 = 0xCCF4ECE1.toInt(), muted = 0x99B8AEA2.toInt(),
-            accent = 0xFFD98A67.toInt(), ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF8A80.toInt(),
-            chip = 0x33211A16.toInt()
-        ) else Palette(
-            bgTop = 0xFFE8DDD0.toInt(), bgBottom = 0xFFF8F3EB.toInt(),
-            edgeA = 0x55FFFFFF.toInt(), edgeB = 0x22D98A67.toInt(), edgeC = 0x18FFFFFF.toInt(),
-            glass = 0x5CFFFFFF.toInt(), glassStrong = 0x78FFFFFF.toInt(), glassBorder = 0x66FFFFFF.toInt(), glassHighlight = 0x80FFFFFF.toInt(),
-            text = 0xFF2E241C.toInt(), text2 = 0xCC3A2E24.toInt(), muted = 0x99705D49.toInt(),
-            accent = 0xFFB85C3C.toInt(), ok = 0xFF6F8F72.toInt(), warn = 0xFFC9892E.toInt(), danger = 0xFFB23A2E.toInt(),
-            chip = 0x66FFFDFC.toInt()
+            glass = 0x68FFFFFF.toInt(), glassStrong = 0x82FFFFFF.toInt(), glassBorder = 0x7AFFFFFF.toInt(), glassHighlight = 0xA0FFFFFF.toInt(),
+            text = 0xFF1C2B32.toInt(), text2 = 0xE02A414A.toInt(), muted = 0xCC405B64.toInt(),
+            accent = colors[2], ok = 0xFF426E51.toInt(), warn = 0xFF9B641D.toInt(), danger = 0xFF9D352F.toInt(),
+            chip = 0xA6FFFFFF.toInt()
         )
     }
 
