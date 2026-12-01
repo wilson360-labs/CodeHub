@@ -36,6 +36,14 @@ object WeatherDesign {
     )
 
     fun palette(condition: WeatherCondition, dark: Boolean): Palette = when {
+        condition == WeatherCondition.CLEAR_DAY -> Palette(
+            bgTop = 0xFFB7D8DC.toInt(), bgBottom = 0xFFE9E3D2.toInt(),
+            edgeA = 0x66D7F0EA.toInt(), edgeB = 0x33E7B47E.toInt(), edgeC = 0x22FFFFFF.toInt(),
+            glass = 0x59FFFFFF.toInt(), glassStrong = 0x73FFFFFF.toInt(), glassBorder = 0x66FFFFFF.toInt(), glassHighlight = 0x88FFFFFF.toInt(),
+            text = 0xFF1B2B32.toInt(), text2 = 0xCC243744.toInt(), muted = 0x99556876.toInt(),
+            accent = 0xFFB85C3C.toInt(), ok = 0xFF557B63.toInt(), warn = 0xFFC9892E.toInt(), danger = 0xFFB23A2E.toInt(),
+            chip = 0x66FFFDFC.toInt()
+        )
         condition == WeatherCondition.RAIN || condition == WeatherCondition.STORM -> if (dark) Palette(
             bgTop = 0xFF162333.toInt(), bgBottom = 0xFF0D141D.toInt(),
             edgeA = 0x335C9EC7.toInt(), edgeB = 0x223D6D8A.toInt(), edgeC = 0x14000000.toInt(),
@@ -58,14 +66,6 @@ object WeatherDesign {
             text = 0xFFF4ECE1.toInt(), text2 = 0xCCF4ECE1.toInt(), muted = 0x99C2B6A8.toInt(),
             accent = 0xFFD98A67.toInt(), ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF8A80.toInt(),
             chip = 0x33202838.toInt()
-        )
-        condition == WeatherCondition.CLEAR_DAY -> Palette(
-            bgTop = 0xFFF0D6B8.toInt(), bgBottom = 0xFFF7F1E7.toInt(),
-            edgeA = 0x66FFF4DE.toInt(), edgeB = 0x33D98A67.toInt(), edgeC = 0x22FFFFFF.toInt(),
-            glass = 0x59FFFFFF.toInt(), glassStrong = 0x73FFFFFF.toInt(), glassBorder = 0x66FFFFFF.toInt(), glassHighlight = 0x88FFFFFF.toInt(),
-            text = 0xFF2E241C.toInt(), text2 = 0xCC3A2E24.toInt(), muted = 0x99705D49.toInt(),
-            accent = 0xFFB85C3C.toInt(), ok = 0xFF6F8F72.toInt(), warn = 0xFFC9892E.toInt(), danger = 0xFFB23A2E.toInt(),
-            chip = 0x66FFFDFC.toInt()
         )
         else -> if (dark) Palette(
             bgTop = 0xFF20201D.toInt(), bgBottom = 0xFF111311.toInt(),

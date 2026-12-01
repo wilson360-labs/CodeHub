@@ -2457,8 +2457,7 @@ body.font-sm{ font-size: 14px; }body.font-lg{ font-size: 18px; }/* ═══ CLI
             cursor: pointer;
             position: relative;
             overflow: hidden;
-            transition: flex 900ms cubic-bezier(.16,1,.3,1), background-position 900ms cubic-bezier(.16,1,.3,1);
-            will-change: flex;
+            transition: flex 700ms cubic-bezier(.16,1,.3,1), border-color .25s ease, filter .25s ease;
         }.pueblo-panel::before{
             content: '';
             position: absolute;
@@ -2487,10 +2486,6 @@ body.font-sm{ font-size: 14px; }body.font-lg{ font-size: 18px; }/* ═══ CLI
             margin-top: 2px;
         }.pueblo-panel.active{
             flex: 5;
-            animation: puebloKenBurns 28s ease-in-out infinite alternate;
-        }@keyframes puebloKenBurns{
-            0%   { background-position: center 18%; }
-            100% { background-position: center 72%; }
         }.pueblo-panel.active h3{
             opacity: 1;
             transform: translateY(0);

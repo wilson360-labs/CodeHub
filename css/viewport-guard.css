@@ -1542,20 +1542,62 @@ body.ch-sismos-sheet-locked { overflow: hidden; }
   z-index: 0;
   pointer-events: none;
   backface-visibility: hidden;
-  will-change: transform;
+  transform: translate3d(0, var(--pueblo-parallax-y, 0px), 0) scale(1.08);
+  transform-origin: center;
+  transition: filter .35s ease;
 }
-/* Ken Burns real sobre el <img> (el keyframe original de background-position
-   quedó inerte al pasar a <img>). */
-.pueblo-panel.active .pueblo-panel-img {
-  animation: puebloKenBurnsImg 16s ease-in-out infinite alternate;
-}
-@keyframes puebloKenBurnsImg {
-  0%   { transform: scale(1.03) translateY(-2%); }
-  100% { transform: scale(1.12) translateY(1.5%); }
-}
+.pueblo-panel { min-width: 0; border: 1px solid rgba(255,255,255,.12); }
+.pueblo-panel:not(.active) .pueblo-panel-img { filter: brightness(.72) saturate(.82); }
+.pueblo-panel.active { border-color: rgba(111,211,196,.62); }
+.pueblo-panel:focus-visible { outline: 3px solid #6fd3c4; outline-offset: 3px; }
 .pueblo-panel h3 {
-  position: relative;
+  position: absolute;
+  left: 20px;
+  right: 18px;
+  bottom: 0;
+  margin: 0 0 18px;
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  line-height: 1.2;
+  letter-spacing: -.02em;
   z-index: 2;
+}
+.pueblo-panel h3 span { margin-top: 5px; font-size: .76rem; letter-spacing: .02em; }
+#mi-pueblo .pueblo-desc {
+  max-width: 46rem;
+  margin: -.15rem 0 1.35rem;
+  color: var(--text-muted, rgba(232,232,240,.68));
+  font-size: clamp(.92rem, 1.5vw, 1.05rem);
+  line-height: 1.65;
+}
+.pueblo-panels {
+  height: clamp(300px, 36vw, 430px);
+  gap: 12px;
+  margin-bottom: 1rem;
+}
+.pueblo-panel { border-radius: 22px; }
+.pueblo-panel::before {
+  background: linear-gradient(180deg, rgba(5,12,18,.04) 22%, rgba(5,12,18,.12) 46%, rgba(5,12,18,.82) 100%);
+  opacity: .4;
+  transition: opacity .35s ease;
+}
+.pueblo-panel.active::before { opacity: 1; }
+.pueblo-panel.active .pueblo-panel-img { filter: saturate(1.04); }
+.pueblo-controls { margin-top: .7rem; }
+.pueblo-nav-hint { border-color: rgba(111,211,196,.18); background: rgba(111,211,196,.055); }
+.pueblo-dot.active { background: #6fd3c4; box-shadow: 0 0 0 4px rgba(111,211,196,.14); }
+@media (min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pueblo-panel-img { will-change: transform; }
+}
+@media (max-width: 768px) {
+  .pueblo-panels { height: 250px; gap: 7px; touch-action: pan-y; }
+  .pueblo-panel { height: auto !important; border-radius: 17px; }
+  .pueblo-panel:not(.active) .pueblo-panel-img { filter: brightness(.58) saturate(.75); }
+  .pueblo-panel h3 { left: 12px; right: 10px; margin-bottom: 13px; font-size: .9rem; }
+  .pueblo-panel h3 span { font-size: .67rem; }
+}
+@media (max-width: 380px) { .pueblo-panels { height: 220px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pueblo-panel, .pueblo-panel-img, .pueblo-panel h3, .pueblo-dot { transition: none !important; }
 }
 
 /* ── Imágenes generadas del chat: contenedor sin distorsión ── */

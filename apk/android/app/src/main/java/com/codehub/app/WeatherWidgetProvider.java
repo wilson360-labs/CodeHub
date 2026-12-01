@@ -724,32 +724,31 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             bottom = 0xFF283746;
         } else if (snap.wcode >= 95) {
             top = 0xFF354957;
-            bottom = 0xFF657A7D;
+            bottom = 0xFF526B70;
         } else if (snap.wcode >= 51 || snap.wcode == 45 || snap.wcode == 48) {
-            top = 0xFF526B79;
-            bottom = 0xFF91A6A1;
+            top = 0xFF405A68;
+            bottom = 0xFF617B78;
         } else if (snap.wcode <= 2) {
-            top = 0xFF628EA0;
-            bottom = 0xFFB3C7B5;
+            top = 0xFF2E6374;
+            bottom = 0xFF4D746D;
         } else {
-            top = 0xFF5D7B8A;
-            bottom = 0xFFA5B7B1;
+            top = 0xFF496875;
+            bottom = 0xFF617B78;
         }
         paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h, top, bottom, android.graphics.Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, paint);
         paint.setShader(null);
 
-        // Small daylight marker and quiet horizon replace the oversized decorative orb.
-        if (snap.wcode <= 3 && snap.wcode != 3) {
-            float unit = Math.min(w, h);
-            float cx = w * .82f;
-            float cy = h * .20f;
-            float radius = unit * .075f;
-            paint.setColor(snap.night ? 0x22E7EDF3 : 0x25FFE3A0);
-            c.drawCircle(cx, cy, radius * 2.15f, paint);
-            paint.setColor(snap.night ? 0xFFE7EDF3 : 0xFFFFD477);
-            c.drawCircle(cx, cy, radius, paint);
-        }
+        // The current-condition glyph is the widget's sole sun/moon. Keep its
+        // background atmospheric so differently sized launchers never show a
+        // second oversized orb behind the forecast icon.
+        paint.setShader(new android.graphics.RadialGradient(
+            w * .84f, h * .18f, Math.max(w, h) * .48f,
+            snap.night ? new int[] { 0x183B5E80, 0x00111C2A }
+                       : new int[] { 0x286EE0D0, 0x00628EA0 },
+            null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, paint);
+        paint.setShader(null);
 
         paint.setShader(new android.graphics.LinearGradient(
             0, h * .58f, 0, h,

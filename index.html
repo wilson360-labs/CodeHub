@@ -996,31 +996,32 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <section id="mi-pueblo">
             <div class="pueblo-eyebrow">// San Luis Jilotepeque, Jalapa 🇬🇹</div>
             <h2>De Aquí Soy</h2>
+            <p class="pueblo-desc">Paisajes, amaneceres y rincones de San Luis Jilotepeque.</p>
 
             <!-- Expanding Panels — San Luis Jilotepeque -->
             <div class="pueblo-panels" id="pueblo-panels">
               <div class="pueblo-panel active">
                 <img class="pueblo-panel-img" src="https://i.postimg.cc/wBvCwpgP/LMC-30-Mar-18-300.jpg" alt="San Luis Jilotepeque, Jalapa, Guatemala" loading="lazy" fetchpriority="high" decoding="async" onerror="this.style.opacity=0">
-                <h3>📍 San Luis Jilotepeque<span>Jalapa, Guatemala</span></h3>
+                <h3>San Luis Jilotepeque<span>Jalapa, Guatemala</span></h3>
               </div>
               <div class="pueblo-panel">
                 <img class="pueblo-panel-img" src="https://i.ibb.co/9gt4vNS/20250101-122927.jpg" alt="Paisaje visto desde el pueblo" loading="lazy" decoding="async" onerror="this.style.opacity=0">
-                <h3>🏔️ Paisaje<span>Vista desde el pueblo</span></h3>
+                <h3>El paisaje<span>Vista desde el pueblo</span></h3>
               </div>
               <div class="pueblo-panel">
                 <img class="pueblo-panel-img" src="https://i.postimg.cc/htkb4Ksm/20241109-095058.jpg" alt="Amanecer en San Luis Jilotepeque" loading="lazy" decoding="async" onerror="this.style.opacity=0">
-                <h3>🌄 Amanecer<span>Noviembre 2024</span></h3>
+                <h3>Amanecer<span>Noviembre de 2024</span></h3>
               </div>
               <div class="pueblo-panel">
                 <img class="pueblo-panel-img" src="https://i.ibb.co/cF1zZJn/20250101-124645.jpg" alt="Naturaleza en enero 2025" loading="lazy" decoding="async" onerror="this.style.opacity=0">
-                <h3>🌿 Naturaleza<span>Enero 2025</span></h3>
+                <h3>Naturaleza<span>Enero de 2025</span></h3>
               </div>
             </div>
 
             <div class="pueblo-controls" aria-label="Controles de la galería">
                 <div class="pueblo-nav-hint">
                     <i class="fas fa-images" style="color:var(--accent)"></i>
-                    <span><strong>Galería:</strong> reproducción automática · toca una imagen para verla</span>
+                    <span><strong>Galería:</strong> toca una imagen o un indicador para explorar</span>
                 </div>
                 <div class="pueblo-dots" id="pueblo-dots" role="group" aria-label="Seleccionar imagen"></div>
             </div>
@@ -7931,6 +7932,12 @@ document.addEventListener('DOMContentLoaded', () => {
     var current = panels.findIndex(function(panel) { return panel.classList.contains('active'); });
     var timer = null;
     var AUTOPLAY_MS = 5000;
+    var motionDisabled = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.getAttribute('data-wk') === 'off';
+    var parallaxEnabled = !motionDisabled && window.matchMedia &&
+      window.matchMedia('(min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches;
+    var galleryVisible = true;
+    var parallaxFrame = 0;
     if (current < 0) current = 0;
 
     var dots = [];
@@ -7984,7 +7991,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function startAutoplay() {
       if (timer) clearInterval(timer);
-      if (panels.length < 2) return;
+      if (panels.length < 2 || motionDisabled || document.hidden || !galleryVisible) return;
       timer = setInterval(function() { activatePanel(current + 1, 'auto'); }, AUTOPLAY_MS);
     }
     function stopAutoplay() {
@@ -8001,20 +8008,52 @@ document.addEventListener('DOMContentLoaded', () => {
       wrap.addEventListener('touchstart', stopAutoplay, { passive: true });
     }
 
+    function updateParallax() {
+      parallaxFrame = 0;
+      if (!parallaxEnabled || !wrap || !galleryVisible) return;
+      var bounds = wrap.getBoundingClientRect();
+      if (bounds.bottom < 0 || bounds.top > window.innerHeight) return;
+      var viewportCenter = window.innerHeight * 0.5;
+      panels.forEach(function(panel) {
+        var image = panel.querySelector('.pueblo-panel-img');
+        if (!image) return;
+        var rect = panel.getBoundingClientRect();
+        var offset = Math.max(-14, Math.min(14, (viewportCenter - (rect.top + rect.height * 0.5)) * 0.035));
+        image.style.setProperty('--pueblo-parallax-y', offset.toFixed(1) + 'px');
+      });
+    }
+    function requestParallaxUpdate() {
+      if (!parallaxFrame && parallaxEnabled) parallaxFrame = window.requestAnimationFrame(updateParallax);
+    }
+    if (parallaxEnabled) {
+      window.addEventListener('scroll', requestParallaxUpdate, { passive: true });
+      window.addEventListener('resize', requestParallaxUpdate, { passive: true });
+      requestParallaxUpdate();
+    }
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) stopAutoplay();
+      else startAutoplay();
+    });
+
     // Robustez de carga: algunos WebView no disparan las imágenes lazy
     // hasta que su contenedor cruza el viewport (especialmente con paneles
     // ocultos o content-visibility). Al acercarse 600px a la galería, todas
     // pasan a eager y se cargan sí o sí.
     if (wrap && 'IntersectionObserver' in window) {
       new IntersectionObserver(function(entries, obs) {
-        if (entries.some(function(e) { return e.isIntersecting; })) {
+        var visible = entries.some(function(e) { return e.isIntersecting; });
+        galleryVisible = visible;
+        if (visible) {
           panels.forEach(function(p) {
             var img = p.querySelector('.pueblo-panel-img');
             if (img) img.loading = 'eager';
           });
-          obs.disconnect();
+          requestParallaxUpdate();
+          startAutoplay();
+        } else {
+          stopAutoplay();
         }
-      }, { rootMargin: '600px 0px' }).observe(wrap);
+      }, { rootMargin: '200px 0px' }).observe(wrap);
     }
 
     activatePanel(current);

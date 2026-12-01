@@ -76,15 +76,19 @@
 
         <!-- Hero: temperatura y estado a la izquierda; glifo claro a la derecha. -->
                     <FrameLayout
+                android:id="@+id/widget_hero"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/widget_weather_hero"
+                android:padding="10dp">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center_vertical"
                     android:orientation="vertical"
-                    android:paddingEnd="76dp">
+                    android:paddingEnd="84dp">
                     <TextView
                         android:includeFontPadding="false"
                         android:id="@+id/widget_temp"
@@ -94,7 +98,7 @@
                         android:maxLines="1"
                         android:text="--°"
                         android:textColor="#F4ECE1"
-                        android:textSize="44sp" />
+                        android:textSize="48sp" />
                     <TextView
                         android:includeFontPadding="false"
                         android:id="@+id/widget_condition"
@@ -120,8 +124,8 @@
                 </LinearLayout>
                 <ImageView
                     android:id="@+id/widget_hero_icon"
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
+                    android:layout_width="78dp"
+                    android:layout_height="78dp"
                     android:layout_gravity="end|center_vertical"
                     android:contentDescription="Icono del estado del tiempo"
                     android:scaleType="fitCenter" />

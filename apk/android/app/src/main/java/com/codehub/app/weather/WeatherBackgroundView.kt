@@ -13,6 +13,7 @@ class WeatherBackgroundView(context: Context) : View(context) {
     private var palette: WeatherDesign.Palette = WeatherDesign.palette(WeatherCondition.CLEAR_DAY, true)
     private var anim: ValueAnimator? = null
     private var phase = 0f
+    private var lastPaintAt = 0L
     var animationsEnabled: Boolean = true
         set(value) { field = value; if (value) start() else stop() }
 
@@ -27,7 +28,14 @@ class WeatherBackgroundView(context: Context) : View(context) {
             duration = 9000L
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
-            addUpdateListener { phase = it.animatedValue as Float; invalidate() }
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastPaintAt >= 120L) {
+                    lastPaintAt = now
+                    invalidate()
+                }
+            }
             start()
         }
     }

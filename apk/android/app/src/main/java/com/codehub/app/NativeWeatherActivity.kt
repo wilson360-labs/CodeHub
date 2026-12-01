@@ -364,7 +364,7 @@ class NativeWeatherActivity : Activity() {
         val humidity = current.optInt("relative_humidity_2m", -1)
         val windKmh = current.optDouble("wind_speed_10m", Double.NaN).toFloat()
         val visibilityM = current.optDouble("visibility", Double.NaN).toFloat()
-        val isDay = current.optInt("is_day", 1) == 1
+        val isDay = isDayAtLocationTime(current, daily)
         val visualState = WeatherVisual.classify(code, tempC, humidity, windKmh, visibilityM)
         val condition = WeatherUiMapper.condition(code, isDay)
         applyPalette(condition)
@@ -867,6 +867,17 @@ class NativeWeatherActivity : Activity() {
     }.getOrDefault(value)
 
     private fun weatherName(code: Int) = WeatherUiMapper.description(code)
+    /** Open-Meteo returns current/sunrise/sunset in the selected location's timezone. */
+    private fun isDayAtLocationTime(current: JSONObject, daily: JSONObject): Boolean {
+        val currentTime = current.optString("time", "").substringAfter('T', "").take(5)
+        val sunrise = daily.optJSONArray("sunrise")?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty()
+        val sunset = daily.optJSONArray("sunset")?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty()
+        if (currentTime.length == 5 && sunrise.length == 5 && sunset.length == 5) {
+            return currentTime >= sunrise && currentTime < sunset
+        }
+        return current.optInt("is_day", 1) == 1
+    }
+
     /** Escena One UI 8.5 AMOLED animada por estado climático. */
     private inner class WeatherLakeView(context: android.content.Context, private val snapshot: WeatherVisual.Snapshot) : View(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -875,7 +886,8 @@ class NativeWeatherActivity : Activity() {
             override fun run() {
                 if (!running) return
                 invalidate()
-                postOnAnimationDelayed(this, 32L)
+                // ~12 fps: movimiento ambiental suave con menos trabajo de dibujo.
+                postOnAnimationDelayed(this, 80L)
             }
         }
         private var running = false
@@ -950,14 +962,15 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawWater(canvas: Canvas, w: Float, horizon: Float, h: Float, t: Float) {
-            val waterTop = when (snapshot.state) {
-                WeatherVisual.State.TROPICAL -> 0xFF07110D.toInt()
-                WeatherVisual.State.SECO -> 0xFF120D08.toInt()
-                WeatherVisual.State.CONTINENTAL -> 0xFF090B0E.toInt()
-                WeatherVisual.State.POLAR -> 0xFF0A1014.toInt()
-                else -> 0xFF080B0D.toInt()
+            val skyBottom = if (snapshot.night) 0xFF1B2A40.toInt() else when (snapshot.state) {
+                WeatherVisual.State.TROPICAL -> 0xFF9BAE91.toInt()
+                WeatherVisual.State.SECO -> 0xFFF0C58D.toInt()
+                WeatherVisual.State.TEMPLADO -> 0xFFC5D5C6.toInt()
+                WeatherVisual.State.CONTINENTAL -> 0xFF9CB1BB.toInt()
+                WeatherVisual.State.POLAR -> 0xFFD8E3E6.toInt()
             }
-            fill.shader = LinearGradient(0f, horizon, 0f, h, waterTop, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
+            val waterBottom = if (snapshot.night) 0xFF142235.toInt() else ColorUtils.blendARGB(skyBottom, 0xFF527F7A.toInt(), .32f)
+            fill.shader = LinearGradient(0f, horizon, 0f, h, skyBottom, waterBottom, Shader.TileMode.CLAMP)
             canvas.drawRect(0f, horizon, w, h, fill)
             fill.shader = null
             stroke.color = 0x249DB99E
@@ -1019,6 +1032,11 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawCrescent(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+            fill.shader = RadialGradient(cx, cy, r * 2.8f,
+                intArrayOf(0x38FFE6A3, 0x16FFE6A3, 0x00FFE6A3),
+                floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, r * 2.8f, fill)
+            fill.shader = null
             val path = Path().apply {
                 moveTo(cx + r * .42f, cy - r)
                 cubicTo(cx - r * 1.25f, cy - r * .88f, cx - r * 1.32f, cy + r * .84f, cx + r * .35f, cy + r)
