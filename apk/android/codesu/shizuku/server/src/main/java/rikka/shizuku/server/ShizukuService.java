@@ -91,12 +91,28 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
 
     public static void main(String[] args) {
-        DdmHandleAppName.setAppName("shizuku_server", 0);
-        RishConfig.setLibraryPath(System.getProperty("shizuku.library.path"));
+        // Los errores deben ser visibles: stderr va al archivo de log del lanzador y
+        // logcat recibe la misma información. Antes el proceso podía salir sin rastro.
+        System.err.println("CodeSu server: main() iniciado, manager=" + MANAGER_APPLICATION_ID);
+        try {
+            DdmHandleAppName.setAppName("shizuku_server", 0);
+            RishConfig.setLibraryPath(System.getProperty("shizuku.library.path"));
 
-        Looper.prepareMainLooper();
-        new ShizukuService();
-        Looper.loop();
+            Looper.prepareMainLooper();
+            new ShizukuService();
+            Looper.loop();
+        } catch (Throwable tr) {
+            LOGGER.e(tr, "CodeSu server crashed");
+            tr.printStackTrace();
+            System.exit(2);
+        }
+    }
+
+    private static void exitManagerNotFound(String reason) {
+        LOGGER.e("Manager app not found (%s); package=%s, CLASSPATH=%s", reason, MANAGER_APPLICATION_ID, System.getenv("CLASSPATH"));
+        System.err.println("CodeSu server: manager no encontrado (" + reason + "); package=" + MANAGER_APPLICATION_ID
+                + " CLASSPATH=" + System.getenv("CLASSPATH"));
+        System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
     }
 
     private static void waitSystemService(String name) {
@@ -135,7 +151,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         ApplicationInfo ai = getManagerApplicationInfo();
         if (ai == null) {
-            System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
+            exitManagerNotFound("getApplicationInfo devolvió null");
         }
 
         assert ai != null;
@@ -147,7 +163,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         ApkChangedObservers.start(ai.sourceDir, () -> {
             if (getManagerApplicationInfo() == null) {
                 LOGGER.w("manager app is uninstalled in user 0, exiting...");
-                System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
+                exitManagerNotFound("desinstalada en usuario 0");
             }
         });
 

@@ -274,15 +274,24 @@ object CodeSuWirelessAdb {
                 // El servidor escribe con android.util.Log (logcat), no en stdout; por eso
                 // el archivo suele estar vacío. Se consulta también si el proceso sigue
                 // vivo y las líneas relevantes de logcat para saber por qué murió.
+                val diagApk = shellQuote(app.applicationInfo.sourceDir)
+                val diagNative = shellQuote(app.applicationInfo.nativeLibraryDir)
+                // 1) Ejecución de prueba en primer plano (7 s): si el servidor falla al
+                //    arrancar, el error real sale por stderr y se ve aquí.
+                // 2) Líneas de logcat con las etiquetas reales del servidor (Service,
+                //    BinderSender, ...). El filtro anterior buscaba "Shizuku" y no las veía.
                 val diagCommand = "echo \"proceso: \$(pidof $SERVER_PROCESS_NAME 2>/dev/null || echo NO-VIVO)\"; " +
-                    "cat $SERVER_LOG 2>/dev/null | tail -n 15; " +
-                    "logcat -d -t 600 2>/dev/null | grep -iE 'Shizuku|codesu|AndroidRuntime|BinderSender|FATAL' | tail -n 20; " +
+                    "echo \"apk: \$(ls -l $diagApk 2>&1 | head -c 160)\"; " +
+                    "(CLASSPATH=$diagApk timeout 7 /system/bin/app_process -Djava.class.path=$diagApk " +
+                    "-Dshizuku.library.path=$diagNative /system/bin --nice-name=codehub_codesu_probe " +
+                    "$SERVER_MAIN 2>&1 </dev/null; echo \"salida=\$?\") | tail -n 12; " +
+                    "logcat -d -t 1500 2>/dev/null | grep -E ' [VDIWEF] (Service|BinderSender|ConfigManager|ClientRecord|UserServiceManager|ShizukuAndroid17Compat|AndroidRuntime|DEBUG) *:' | tail -n 14; " +
                     "echo $logMarker"
                 val serverLog = runCatching {
                     executeShell(app, adb, diagCommand, logMarker)
                         .substringBefore(logMarker)
                         .trim()
-                        .takeLast(1_200)
+                        .takeLast(1_800)
                 }.getOrNull()?.takeIf { it.isNotBlank() }
                 val detail = listOfNotNull(
                     startError?.message?.let { "ADB: $it" },
