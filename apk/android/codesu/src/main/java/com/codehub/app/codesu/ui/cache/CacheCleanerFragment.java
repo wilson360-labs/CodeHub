@@ -219,13 +219,8 @@ public class CacheCleanerFragment extends Fragment {
             return;
         }
         if (!isShizukuRunning()) {
-            Intent launch = requireContext().getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
-            if (launch != null) {
-                try { startActivity(launch); }
-                catch (RuntimeException e) {
-                    Toast.makeText(requireContext(), "No se pudo abrir Shizuku. Inícialo manualmente y vuelve a CodeSu.", Toast.LENGTH_LONG).show();
-                }
-            } else Toast.makeText(requireContext(), "Instala e inicia Shizuku; después vuelve a CodeSu.", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "Inicia el servidor integrado en Motor CodeSu con Root o ADB.", Toast.LENGTH_LONG).show();
+            androidx.navigation.Navigation.findNavController(requireView()).navigate(R.id.navigation_code_engine);
             return;
         }
         if (isShizukuAuthorized()) {

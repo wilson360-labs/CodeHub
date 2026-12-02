@@ -5,10 +5,8 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -86,7 +84,7 @@ object NativeStoreInstallFlow {
             .setTitle("CodeHub Store")
             .setView(panel)
             .setPositiveButton("Revisar conexión", null)
-            .setNeutralButton("Abrir Shizuku", null)
+            .setNeutralButton("Abrir CodeSu", null)
             .setNegativeButton("Instalador Android", null)
             .create()
         val handler = Handler(Looper.getMainLooper())
@@ -103,25 +101,23 @@ object NativeStoreInstallFlow {
 
         fun refreshDiagnostic() {
             if (!dialog.isShowing || finished || activity.isFinishing || activity.isDestroyed) return
-            val installed = ShizukuInstaller.isManagerInstalled(activity)
             val connected = ShizukuInstaller.isBinderAlive()
             val granted = connected && ShizukuInstaller.hasPermission()
             diagnostic.text = when {
-                granted -> "CodeHub ya tiene permiso de Shizuku para intentar la instalación automática. Android puede pedir confirmación según la versión, el origen y las políticas del dispositivo."
-                connected -> "Shizuku está activo. Autoriza CodeHub en la solicitud del sistema para continuar."
-                installed -> "Shizuku está instalado, pero su servicio no está activo. Ábrelo, inicia el servicio y vuelve a CodeHub."
-                else -> "No se detectó Shizuku. Puedes instalarlo y activar su servicio; la tienda volverá a comprobarlo automáticamente."
+                granted -> "CodeHub ya tiene acceso al servidor CodeSu. Android puede pedir confirmación según la versión, el origen y las políticas del dispositivo."
+                connected -> "El servidor integrado está activo. Revisa Motor CodeSu para confirmar el acceso."
+                else -> "Inicia el servidor integrado desde CodeSu > Motor CodeSu con Root o ADB emparejado."
             }
             details.text = "DIAGNÓSTICO\n${ShizukuInstaller.getInstallDiagnostic(activity)}"
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.text = if (connected) "Solicitar permiso" else "Revisar conexión"
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.text = if (installed) "Abrir Shizuku" else "Obtener Shizuku"
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.text = "Abrir CodeSu"
         }
 
         fun requestPermission() {
             if (finished || requestingPermission) return
             if (!ShizukuInstaller.isBinderAlive()) {
                 refreshDiagnostic()
-                Toast.makeText(activity, "Aún no se conecta el servicio de Shizuku.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, "Inicia primero el servidor integrado desde CodeSu.", Toast.LENGTH_SHORT).show()
                 return
             }
             if (ShizukuInstaller.isReady()) {
@@ -168,13 +164,11 @@ object NativeStoreInstallFlow {
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 try {
-                    val launch = ShizukuInstaller.getManagerLaunchIntent(activity)
-                    if (launch != null) activity.startActivity(launch)
-                    else activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
+                    activity.startActivity(ShizukuInstaller.getCodeSuLaunchIntent(activity))
                     handler.removeCallbacks(poll)
                     handler.post(poll)
                 } catch (_: Exception) {
-                    Toast.makeText(activity, "No se pudo abrir Shizuku ni su página de descarga.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, "No se pudo abrir CodeSu.", Toast.LENGTH_LONG).show()
                 }
             }
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { finish(false) }

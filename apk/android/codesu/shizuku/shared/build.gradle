@@ -1,0 +1,14 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'rikka.shizuku.shared'
+    compileSdk 37
+    defaultConfig { minSdk 24 }
+    buildFeatures { buildConfig false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation project(':codesu-shizuku-aidl')
+    implementation 'androidx.annotation:annotation:1.10.0'
+}

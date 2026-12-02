@@ -39,7 +39,6 @@
 
     <queries>
         <package android:name="com.google.android.gms" />
-        <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
     <application
@@ -368,9 +367,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- Shizuku — expone el binder del servicio a esta app cuando el
-             usuario ya la autorizó desde la app Shizuku. No requiere que
-             CodeHub tenga root; Shizuku hace de intermediario. -->
+        <!-- CodeSu embebe el servidor compatible y publica su Binder a CodeHub.
+             El arranque requiere consentimiento explícito mediante Root o una
+             sesión ADB emparejada por Android. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

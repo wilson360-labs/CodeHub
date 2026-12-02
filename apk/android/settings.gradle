@@ -19,3 +19,16 @@ include ':app'
 include ':echo'
 include ':codestream'
 include ':codesu'
+include ':codesu-shizuku-aidl', ':codesu-shizuku-shared', ':codesu-shizuku-api'
+include ':codesu-shizuku-provider', ':codesu-shizuku-rish', ':codesu-shizuku-server-shared'
+include ':codesu-shizuku-common', ':codesu-shizuku-starter', ':codesu-shizuku-server'
+
+project(':codesu-shizuku-aidl').projectDir = file('codesu/shizuku/aidl')
+project(':codesu-shizuku-shared').projectDir = file('codesu/shizuku/shared')
+project(':codesu-shizuku-api').projectDir = file('codesu/shizuku/api')
+project(':codesu-shizuku-provider').projectDir = file('codesu/shizuku/provider')
+project(':codesu-shizuku-rish').projectDir = file('codesu/shizuku/rish')
+project(':codesu-shizuku-server-shared').projectDir = file('codesu/shizuku/server-shared')
+project(':codesu-shizuku-common').projectDir = file('codesu/shizuku/common')
+project(':codesu-shizuku-starter').projectDir = file('codesu/shizuku/starter')
+project(':codesu-shizuku-server').projectDir = file('codesu/shizuku/server')

@@ -1282,11 +1282,8 @@ public class CodeHubBridge {
     }
 
     /**
-     * Estado de los "compañeros" de Shizuku: la app Shizuku (necesaria para
-     * ADB inalámbrico en Android 11+) y Sui (reduce el permiso en dispositivos
-     * rooteados con Magisk/KernelSU sin necesidad de la app Shizuku).
-     * Devuelve JSON {shizukuApp, sui, canRoot} para que el panel muestre la
-     * guía correcta de activación según el dispositivo.
+     * Compatibilidad del panel legacy: el servidor Shizuku está integrado en
+     * CodeSu; la app externa es opcional y no participa en este flujo.
      */
     @JavascriptInterface
     public String shizukuCompanions() {
@@ -1298,17 +1295,19 @@ public class CodeHubBridge {
             try { pm.getApplicationInfo("rikka.sui", 0); sui = true; } catch (Exception ignored) {}
             o.put("shizukuApp", app);
             o.put("sui", sui);
+            o.put("embeddedServer", true);
+            o.put("serverConnected", rikka.shizuku.Shizuku.pingBinder());
         } catch (Exception ignored) {}
         return o.toString();
     }
 
-    /** Abre la app Shizuku (si está instalada) para que el usuario active el servicio. */
+    /** Abre CodeSu para que el usuario active el servidor integrado. */
     @JavascriptInterface
     public void shizukuOpenApp() {
         activity.runOnUiThread(() -> {
             try {
-                Intent i = activity.getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
-                if (i != null) activity.startActivity(i);
+                Intent i = new Intent().setClassName(activity, "com.codehub.app.codesu.MainActivity");
+                activity.startActivity(i);
             } catch (Exception ignored) {}
         });
     }

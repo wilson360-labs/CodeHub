@@ -1,0 +1,10 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'rikka.shizuku.common'
+    compileSdk 37
+    defaultConfig { minSdk 24 }
+    buildFeatures { buildConfig false }
+}
+
+dependencies { compileOnly 'dev.rikka.hidden:stub:4.4.0' }

@@ -70,7 +70,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Conectar por depuración inalámbrica" />
+                    android:text="Preparar ADB inalámbrico" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -82,7 +82,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Comprobar Root" />
+                        android:text="Iniciar servidor con Root" />
 
                     <Button
                         android:id="@+id/engine_shizuku_permission"
@@ -90,7 +90,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Permiso Shizuku" />
+                        android:text="Copiar comando ADB" />
                 </LinearLayout>
 
                 <Button
@@ -98,7 +98,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Iniciar motor CodeSu" />
+                    android:text="Conectar tareas CodeSu" />
 
                 <Button
                     android:id="@+id/engine_connection_refresh"

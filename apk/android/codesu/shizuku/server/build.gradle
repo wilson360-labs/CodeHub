@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'dev.rikka.tools.refine'
+}
+
+android {
+    namespace 'moe.shizuku.server'
+    compileSdk 37
+    defaultConfig {
+        minSdk 24
+        buildConfigField 'String', 'MANAGER_APPLICATION_ID', '"com.codehub.app"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.10.0'
+    implementation 'com.google.code.gson:gson:2.13.1'
+    api 'dev.rikka.rikkax.parcelablelist:parcelablelist:2.0.1'
+    implementation project(':codesu-shizuku-aidl')
+    implementation project(':codesu-shizuku-api')
+    implementation project(':codesu-shizuku-common')
+    implementation project(':codesu-shizuku-shared')
+    compileOnly project(':codesu-shizuku-provider')
+    implementation project(':codesu-shizuku-starter')
+    implementation project(':codesu-shizuku-rish')
+    implementation project(':codesu-shizuku-server-shared')
+    implementation 'dev.rikka.hidden:compat:4.4.0'
+    compileOnly 'dev.rikka.hidden:stub:4.4.0'
+}

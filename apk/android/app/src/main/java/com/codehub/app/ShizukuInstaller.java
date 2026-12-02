@@ -31,12 +31,9 @@ import rikka.shizuku.Shizuku;
  * inalámbrico o root), el mismo enfoque que usan Obtainium/Aurora Store
  * cuando no hay integración a nivel de sistema.
  *
- * Requisitos que CodeHub NO controla, solo detecta:
- *  - El usuario tiene la app Shizuku instalada (está en el catálogo
- *    Open Source como "os-shizuku").
- *  - El servicio Shizuku está activo (ADB inalámbrico emparejado, o
- *    root). Si no lo está, isBinderAlive() = false y se debe caer al
- *    flujo normal de instalación con diálogo.
+ * CodeSu incluye el cliente y servidor compatibles. El usuario inicia el
+ * servidor con Root o desde una sesión ADB emparejada; Android conserva la
+ * confirmación cuando el modo de instalación del dispositivo la requiere.
  *
  * APK installation uses Shizuku UserService/AIDL. Reflection remains limited
  * to package removal until that operation is migrated separately.
@@ -69,31 +66,19 @@ public class ShizukuInstaller {
         try { return Shizuku.pingBinder(); } catch (Throwable t) { return false; }
     }
 
-    public static boolean isManagerInstalled(Context context) {
-        try {
-            context.getPackageManager().getPackageInfo("moe.shizuku.privileged.api", 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) { return false; }
-        catch (Throwable ignored) { return false; }
-    }
-
-    public static Intent getManagerLaunchIntent(Context context) {
-        try { return context.getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api"); }
-        catch (Throwable ignored) { return null; }
+    public static Intent getCodeSuLaunchIntent(Context context) {
+        return new Intent().setClassName(context, "com.codehub.app.codesu.MainActivity");
     }
 
     /** Human-readable connection diagnostic for the store's installation flow. */
     public static String getInstallDiagnostic(Context context) {
-        boolean manager = isManagerInstalled(context);
         boolean binder = isBinderAlive();
         String appIdentity = getAppIdentity(context);
         String state;
         if (!binder) {
-            state = manager
-                ? "Shizuku está instalado, pero su servicio no está conectado. Inícialo desde Shizuku y vuelve aquí."
-                : "No se detectó Shizuku ni un servicio Sui activo. Instala Shizuku o inicia Sui para habilitar la instalación automática.";
+            state = "El servidor integrado está detenido. Abre CodeSu > Motor CodeSu e inícialo con Root o ADB autorizado.";
         } else if (Shizuku.isPreV11()) state = "El servicio está conectado, pero su API es anterior a Shizuku 11 y no permite solicitar el permiso.";
-        else if (!hasPermission()) state = "Servicio conectado · falta autorizar CodeHub en el diálogo de Shizuku.";
+        else if (!hasPermission()) state = "Servidor conectado · vuelve a Motor CodeSu para comprobar el acceso.";
         else try {
             String mode = Shizuku.getUid() == 0 ? "root" : Shizuku.getUid() == 2000 ? "ADB / shell" : "UID " + Shizuku.getUid();
             state = "CodeHub está autorizado · servicio activo por " + mode + ".";

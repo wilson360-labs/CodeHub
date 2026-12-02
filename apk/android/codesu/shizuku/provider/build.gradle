@@ -1,0 +1,15 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'rikka.shizuku.provider'
+    compileSdk 37
+    defaultConfig { minSdk 24; consumerProguardFiles 'consumer-rules.pro' }
+    buildFeatures { buildConfig false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation project(':codesu-shizuku-api')
+    implementation 'androidx.annotation:annotation:1.10.0'
+    implementation 'androidx.core:core:1.17.0'
+}

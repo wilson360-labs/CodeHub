@@ -35,18 +35,8 @@ import rikka.shizuku.Shizuku;
 
 public class SettingsFragment extends Fragment {
 
-    private static final int SHIZUKU_PERMISSION_REQUEST = 7653;
-
     private FragmentSettingsBinding binding;
     private SettingsViewModel settingsViewModel;
-
-    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener =
-            (requestCode, grantResult) -> {
-                if (requestCode != SHIZUKU_PERMISSION_REQUEST || !isAdded() || binding == null) return;
-                updateShizukuStatus();
-                CapsuleToast.showInfo(requireActivity(), grantResult == PackageManager.PERMISSION_GRANTED
-                        ? "Shizuku permission granted" : "Shizuku permission denied");
-            };
 
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
@@ -70,7 +60,6 @@ public class SettingsFragment extends Fragment {
     @Override
     public void onStart() {
         super.onStart();
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
         updateShizukuStatus();
     }
 
@@ -83,7 +72,6 @@ public class SettingsFragment extends Fragment {
 
     @Override
     public void onStop() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
         super.onStop();
     }
 
@@ -98,9 +86,9 @@ public class SettingsFragment extends Fragment {
             // Shizuku can become unavailable between pingBinder and permission check.
         }
         if (!available) {
-            binding.shizukuStatus.setText("Servicio detenido. Inicia Shizuku y vuelve aquí.");
+            binding.shizukuStatus.setText("Servidor CodeSu detenido. Inícialo desde Motor CodeSu con Root o ADB.");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
-            binding.shizukuPermissionButton.setText("Abrir Shizuku");
+            binding.shizukuPermissionButton.setText("Abrir Motor CodeSu");
         } else if (granted) {
             binding.shizukuStatus.setText("Servicio activo · permiso concedido");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
@@ -114,10 +102,8 @@ public class SettingsFragment extends Fragment {
 
     private void requestShizukuAccess() {
         if (!Shizuku.pingBinder()) {
-            Intent launch = requireContext().getPackageManager()
-                    .getLaunchIntentForPackage("moe.shizuku.privileged.api");
-            if (launch != null) startActivity(launch);
-            else CapsuleToast.showInfo(requireActivity(), "Instala e inicia Shizuku primero");
+            androidx.navigation.Navigation.findNavController(requireView())
+                    .navigate(R.id.navigation_code_engine);
             updateShizukuStatus();
             return;
         }
@@ -126,7 +112,7 @@ public class SettingsFragment extends Fragment {
                 updateShizukuStatus();
                 return;
             }
-            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST);
+            CapsuleToast.showInfo(requireActivity(), "Inicia el servidor integrado desde Motor CodeSu y vuelve a comprobar el estado.");
         } catch (RuntimeException e) {
             binding.shizukuStatus.setText("No se pudo pedir el permiso. Reinicia Shizuku y reintenta.");
         }

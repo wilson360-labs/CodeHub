@@ -1,0 +1,26 @@
+plugins {
+    id 'com.android.library'
+    id 'dev.rikka.tools.refine'
+}
+
+android {
+    namespace 'rikka.shizuku.starter'
+    compileSdk 37
+    defaultConfig {
+        minSdk 24
+        buildConfigField 'String', 'MANAGER_APPLICATION_ID', '"com.codehub.app"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation project(':codesu-shizuku-common')
+    implementation project(':codesu-shizuku-shared')
+    implementation project(':codesu-shizuku-server-shared')
+    compileOnly project(':codesu-shizuku-provider')
+    implementation 'androidx.annotation:annotation:1.10.0'
+    implementation 'dev.rikka.hidden:compat:4.4.0'
+    compileOnly 'dev.rikka.hidden:stub:4.4.0'
+    implementation 'dev.rikka.tools.refine:runtime:4.4.0'
+}

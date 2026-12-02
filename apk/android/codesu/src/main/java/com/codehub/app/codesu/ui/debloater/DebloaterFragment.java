@@ -163,27 +163,20 @@ public final class DebloaterFragment extends Fragment {
         boolean running;
         try { running = Shizuku.pingBinder(); } catch (RuntimeException e) { running = false; }
         boolean authorized = hasShizuku();
-        binding.codesuDebloaterShizukuState.setText(!running ? "Shizuku detenido"
-                : authorized ? "Shizuku conectado" : "Shizuku sin permiso");
+        binding.codesuDebloaterShizukuState.setText(!running ? "Servidor CodeSu detenido"
+                : authorized ? "Servidor CodeSu conectado" : "Binder conectado · acceso no disponible");
         binding.codesuDebloaterShizukuState.setTextColor(ContextCompat.getColor(requireContext(),
                 authorized ? R.color.codesu_badge_recommended : R.color.codesu_badge_advanced));
-        binding.codesuDebloaterConnect.setText(!running ? "Abrir Shizuku"
-                : authorized ? "Shizuku listo" : "Dar permiso");
+        binding.codesuDebloaterConnect.setText(!running ? "Iniciar servidor CodeSu"
+                : authorized ? "CodeSu listo" : "Revisar acceso");
     }
 
     private void connectShizuku() {
         boolean running;
         try { running = Shizuku.pingBinder(); } catch (RuntimeException e) { running = false; }
         if (!running) {
-            Intent launch = requireContext().getPackageManager()
-                    .getLaunchIntentForPackage("moe.shizuku.privileged.api");
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launch);
-            } else {
-                Toast.makeText(requireContext(), "Instala e inicia Shizuku; después vuelve a CodeSu.",
-                        Toast.LENGTH_LONG).show();
-            }
+            Toast.makeText(requireContext(), "Inicia el servidor integrado en Motor CodeSu con Root o ADB.", Toast.LENGTH_LONG).show();
+            androidx.navigation.Navigation.findNavController(requireView()).navigate(R.id.navigation_code_engine);
             return;
         }
         if (hasShizuku()) {

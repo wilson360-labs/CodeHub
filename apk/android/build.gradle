@@ -19,4 +19,6 @@ plugins {
     // KSP para Room en el módulo :echo (reproductor Echo Nightly).
     id 'com.google.devtools.ksp' version '2.3.12' apply false
     id 'org.jetbrains.kotlin.plugin.serialization' version '2.4.20' apply false
+    // Rewrite hidden Android API references in the embedded Shizuku server/starter.
+    id 'dev.rikka.tools.refine' version '4.4.0' apply false
 }

@@ -43,6 +43,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.4")
     annotationProcessor("androidx.room:room-compiler:2.8.4")
 
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation(project(":codesu-shizuku-api"))
+    implementation(project(":codesu-shizuku-provider"))
+    implementation(project(":codesu-shizuku-server"))
 }

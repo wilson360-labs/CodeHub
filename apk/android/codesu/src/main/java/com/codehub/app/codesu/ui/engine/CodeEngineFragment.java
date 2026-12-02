@@ -1,5 +1,8 @@
 package com.codehub.app.codesu.ui.engine;
 
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -18,15 +21,12 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-
-import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
-import com.codehub.app.codesu.util.ShizukuUtils;
-import com.codehub.app.codesu.util.SuUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,19 +36,9 @@ import rikka.shizuku.Shizuku;
 /** Conexión ADB guiada y preparación manual, acotada, de una sesión de juego. */
 public class CodeEngineFragment extends Fragment {
 
-    private static final int SHIZUKU_PERMISSION_REQUEST = 7654;
     private FragmentCodeEngineBinding binding;
     private final List<String> gamePackages = new ArrayList<>();
     private boolean taskRunning;
-
-    private final Shizuku.OnRequestPermissionResultListener permissionListener =
-            (requestCode, grantResult) -> {
-                if (requestCode != SHIZUKU_PERMISSION_REQUEST || !isAdded() || binding == null) return;
-                refreshConnection();
-                showResult(grantResult == PackageManager.PERMISSION_GRANTED
-                        ? "CodeHub quedó autorizado en Shizuku."
-                        : "No se concedió el permiso de Shizuku.");
-            };
 
     @Nullable
     @Override
@@ -62,8 +52,8 @@ public class CodeEngineFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         binding.engineWirelessPair.setOnClickListener(v -> explainWirelessPairing());
-        binding.engineShizukuOpen.setOnClickListener(v -> checkRootAccess());
-        binding.engineShizukuPermission.setOnClickListener(v -> requestShizukuPermission());
+        binding.engineShizukuOpen.setOnClickListener(v -> startEmbeddedRootServer());
+        binding.engineShizukuPermission.setOnClickListener(v -> showAdbStartCommand());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
@@ -76,7 +66,7 @@ public class CodeEngineFragment extends Fragment {
     @Override
     public void onStart() {
         super.onStart();
-        Shizuku.addRequestPermissionResultListener(permissionListener);
+        Shizuku.addBinderReceivedListenerSticky(binderListener);
     }
 
     @Override
@@ -88,9 +78,11 @@ public class CodeEngineFragment extends Fragment {
 
     @Override
     public void onStop() {
-        Shizuku.removeRequestPermissionResultListener(permissionListener);
+        Shizuku.removeBinderReceivedListener(binderListener);
         super.onStop();
     }
+
+    private final Shizuku.OnBinderReceivedListener binderListener = this::refreshConnection;
 
     @Override
     public void onDestroyView() {
@@ -101,11 +93,7 @@ public class CodeEngineFragment extends Fragment {
 
     private void refreshConnection() {
         if (binding == null || !isAdded()) return;
-        int selectedMotor = App.settings == null ? 1 : App.settings.getInt(App.KILLER_MODE, 1);
-        String motorName = selectedMotor == 1 ? "Root"
-                : selectedMotor == 2 ? "Shizuku" : "Shizuku+";
-        binding.engineModeStatus.setText("Motor elegido en Ajustes: " + motorName
-                + (selectedMotor == 1 ? " · se valida al ejecutar" : ""));
+        binding.engineModeStatus.setText("Servidor Shizuku compatible integrado en CodeHub · método de inicio a elección");
         boolean alive = false;
         boolean authorized = false;
         try {
@@ -115,100 +103,84 @@ public class CodeEngineFragment extends Fragment {
             // El binder puede reiniciarse entre la consulta y la lectura del permiso.
         }
         if (!alive) {
-            binding.engineShizukuStatus.setText("Shizuku desconectado · inicia el servicio y vuelve a esta pantalla.");
+            binding.engineShizukuStatus.setText("● Servidor CodeSu desconectado · inicia con Root o con ADB autorizado.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_secondary));
-            binding.engineShizukuPermission.setText("Solicitar permiso");
-            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: requiere Root o Shizuku autorizado.\n• Limpieza de caché: requiere el UserService Shizuku autorizado.\n• Administración de apps del sistema: requiere Shizuku autorizado.\n• ADB inalámbrico propio: aún no está integrado; abrir Ajustes no crea una sesión ADB.");
+            binding.engineShizukuPermission.setText("Copiar comando ADB");
+            binding.engineAccessMatrix.setText("CodeSu incluye el servidor y la API. Para arrancar sin Root, empareja ADB inalámbrico desde Android y ejecuta el comando ADB generado aquí. CodeHub no requiere instalar la app externa Shizuku.");
             return;
         }
         if (authorized) {
-            binding.engineShizukuStatus.setText("● Shizuku conectado y autorizado · CodeSu puede usar el motor configurado.");
+            binding.engineShizukuStatus.setText("● Servidor CodeSu conectado · " + CodeSuEmbeddedServer.backend() + " · Binder activo.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
-            binding.engineShizukuPermission.setText("Permiso concedido");
-            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: disponible por Shizuku.\n• Limpieza de caché: disponible al iniciar el UserService.\n• Administración de apps del sistema: disponible por Shizuku.\n• ADB inalámbrico propio: aún no está integrado.");
+            binding.engineShizukuPermission.setText("Copiar comando ADB");
+            binding.engineAccessMatrix.setText("El servidor Binder responde. CodeSu puede iniciar sus tareas autorizadas; Android mantiene sus propias restricciones por fabricante y versión.");
         } else {
-            binding.engineShizukuStatus.setText("Shizuku activo · falta autorizar CodeHub en el diálogo de Shizuku.");
+            binding.engineShizukuStatus.setText("Binder detectado, pero CodeHub aún no tiene acceso al servicio.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
-            binding.engineShizukuPermission.setText("Solicitar permiso");
-            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: pendiente de autorización.\n• Limpieza de caché: pendiente de autorización.\n• Administración de apps del sistema: pendiente de autorización.\n• ADB inalámbrico propio: aún no está integrado.");
+            binding.engineShizukuPermission.setText("Copiar comando ADB");
+            binding.engineAccessMatrix.setText("Comprueba que el proceso servidor se inició desde el APK instalado de CodeHub y vuelve a consultar el estado.");
         }
     }
 
-    private void checkRootAccess() {
+    private void startEmbeddedRootServer() {
         if (!isAdded() || binding == null) return;
+        android.content.Context appContext = requireContext().getApplicationContext();
         binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineShizukuOpen.setEnabled(false);
         new Thread(() -> {
-            boolean root = SuUtils.checkSU();
+            String result = CodeSuEmbeddedServer.startAsRoot(appContext);
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!isAdded() || binding == null) return;
                 binding.engineProgress.setVisibility(View.GONE);
-                showResult(root
-                        ? "Root confirmado por una sesión su concedida al proceso."
-                        : "No hay Root concedido. El botón no lo activa ni puede solicitarlo en un dispositivo sin root.");
-                binding.engineAccessMatrix.setText((root
-                        ? "Permisos CodeSu · Root concedido\n• Cierre de apps: disponible por Root.\n• Operaciones de sistema: disponibles según las políticas del gestor Root."
-                        : "Permisos CodeSu · Root no disponible\n• Cierre de apps: usa Shizuku autorizado.\n• Limpieza de caché: requiere UserService Shizuku autorizado.")
-                        + "\n• ADB inalámbrico propio: aún no está integrado.");
+                binding.engineShizukuOpen.setEnabled(true);
+                refreshConnection();
+                showResult(result);
             });
-        }, "codesu-root-check").start();
+        }, "codesu-embedded-server-root").start();
+    }
+
+    private void showAdbStartCommand() {
+        if (!isAdded()) return;
+        String command = CodeSuEmbeddedServer.adbStartCommand();
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Iniciar servidor CodeSu por ADB")
+                .setMessage("1. En Android activa Opciones de desarrollador > Depuración inalámbrica y empareja este dispositivo con ADB.\n\n2. Desde una terminal de PC ya conectada por ADB, ejecuta:\n\n" + command + "\n\nEl código de emparejamiento es temporal y se introduce en el flujo oficial de Android/ADB. CodeHub no lo solicita ni lo almacena.")
+                .setNegativeButton("Cerrar", null)
+                .setNeutralButton("Abrir ajustes", (d, w) -> openWirelessSettings())
+                .setPositiveButton("Copiar comando", (d, w) -> {
+                    ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("CodeSu ADB", command));
+                    showResult("Comando ADB copiado. Ejecuta el emparejamiento oficial antes de usarlo.");
+                }).show();
     }
 
     private void startSelectedEngine() {
         if (!isAdded() || binding == null) return;
         binding.engineStart.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
-        int selectedMotor = App.settings == null ? 1 : App.settings.getInt(App.KILLER_MODE, 1);
         new Thread(() -> {
-            boolean started;
-            String label;
-            if (selectedMotor == 1) {
-                started = SuUtils.checkSU();
-                label = "Acceso Root";
-            } else if (selectedMotor == 2) {
-                started = ShizukuUtils.checkShizuku();
-                label = "Acceso Shizuku";
-            } else {
-                started = ShizukuPlusUtils.startCodeSuService();
-                label = "UserService de CodeSu";
-            }
+            boolean started = CodeSuEmbeddedServer.isConnected()
+                    && ShizukuPlusUtils.startCodeSuService();
+            String label = "Servicio de tareas CodeSu";
             boolean result = started;
-            String engine = label;
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!isAdded() || binding == null) return;
                 binding.engineProgress.setVisibility(View.GONE);
                 binding.engineStart.setEnabled(true);
                 refreshConnection();
-                showResult(result
-                        ? (engine.startsWith("UserService") ? engine + " iniciado y verificado." : engine + " verificado.")
-                        : engine + " no está disponible. Concede su permiso y vuelve a intentarlo.");
+                showResult(result ? label + " iniciado y verificado."
+                        : "Primero inicia el servidor integrado con Root o ADB; después vuelve a conectar las tareas.");
             });
         }, "codesu-engine-start").start();
-    }
-
-    private void requestShizukuPermission() {
-        try {
-            if (!Shizuku.pingBinder()) {
-                openShizuku();
-                showResult("Inicia Shizuku; después vuelve aquí y solicita el permiso.");
-                return;
-            }
-            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                refreshConnection();
-                return;
-            }
-            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST);
-        } catch (RuntimeException error) {
-            showResult("No se pudo solicitar el permiso. Revisa que Shizuku siga conectado.");
-        }
     }
 
     private void explainWirelessPairing() {
         if (!isAdded()) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle("Emparejar por depuración inalámbrica")
-                .setMessage("La conexión ADB directa de CodeSu todavía no está implementada. Android exige emparejamiento seguro y una sesión ADB con claves por instalación; abrir esta pantalla no concede esos permisos.\n\nComo alternativa disponible, activa Depuración inalámbrica, inicia Shizuku y luego autoriza CodeHub desde el botón Permiso Shizuku. CodeSu mostrará el estado real del servicio.")
+                .setMessage("CodeSu ya incluye el servidor Binder. Para iniciarlo sin Root, Android exige una sesión ADB emparejada con el código temporal de Depuración inalámbrica.\n\nActiva esa opción, empareja desde las herramientas ADB oficiales de un ordenador y después ejecuta el comando que CodeSu genera. La conexión no puede saltarse el emparejamiento de Android ni reactivarse por TCP si el sistema apagó ADB.")
                 .setNegativeButton("Cancelar", null)
-                .setNeutralButton("Abrir Shizuku", (dialog, which) -> openShizuku())
+                .setNeutralButton("Copiar comando", (dialog, which) -> showAdbStartCommand())
                 .setPositiveButton("Abrir ajustes", (dialog, which) -> openWirelessSettings())
                 .show();
     }
@@ -225,21 +197,6 @@ public class CodeEngineFragment extends Fragment {
             } catch (RuntimeException ignored) {
                 showResult("No se pudieron abrir los ajustes. Ve a Ajustes > Opciones de desarrollador > Depuración inalámbrica.");
             }
-        }
-    }
-
-    private void openShizuku() {
-        if (!isAdded()) return;
-        try {
-            Intent launch = requireContext().getPackageManager()
-                    .getLaunchIntentForPackage("moe.shizuku.privileged.api");
-            if (launch == null) {
-                showResult("Instala Shizuku desde su fuente oficial y luego vuelve a CodeSu.");
-                return;
-            }
-            startActivity(launch);
-        } catch (RuntimeException error) {
-            showResult("No se pudo abrir Shizuku.");
         }
     }
 

@@ -1,0 +1,9 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'rikka.shizuku.aidl'
+    compileSdk 37
+    defaultConfig { minSdk 24 }
+    buildFeatures { buildConfig false; aidl true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
