@@ -25,6 +25,7 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import rikka.shizuku.Shizuku
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -53,6 +54,8 @@ object CodeSuWirelessAdb {
     private const val PREF_PAIRED = "paired"
 
     private data class AdbEndpoint(val port: Int)
+
+    class PairedServerStartException(message: String, cause: Throwable) : Exception(message, cause)
 
     @Volatile private var connection: AdbManager? = null
 
@@ -240,6 +243,7 @@ object CodeSuWirelessAdb {
         require(code.matches(Regex("[0-9]{6}"))) { "El código debe tener seis dígitos." }
         val app = context.applicationContext
         val adb = manager(app)
+        var pairingCompleted = false
         try {
             progress("Buscando la sesión de emparejamiento de Android…")
             val pairingEndpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_PAIRING, 20_000)
@@ -247,6 +251,7 @@ object CodeSuWirelessAdb {
 
             progress("Validando el código y creando la identidad ADB de CodeSu…")
             adb.pair(HOST, pairingEndpoint.port, code)
+            pairingCompleted = true
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PAIRED, true).apply()
 
             progress("Conectando con el servicio ADB inalámbrico del teléfono…")
@@ -255,20 +260,37 @@ object CodeSuWirelessAdb {
             val connected = adb.connect(HOST, connectEndpoint.port)
             if (!connected && !adb.isConnected) throw IllegalStateException("Android rechazó la conexión ADB. Repite el emparejamiento con un código nuevo.")
 
-            progress("Concediendo el permiso de sistema y arrancando el servidor Binder…")
-            runCatching { executeShell(adb, "pm grant com.codehub.app android.permission.WRITE_SECURE_SETTINGS") }
+            progress("Iniciando el servidor Binder integrado y preparando los permisos…")
             val startError = if (!Shizuku.pingBinder()) {
                 runCatching { startEmbeddedServer(app, adb) }.exceptionOrNull()
             } else null
 
             progress("Esperando confirmación Binder y permisos de CodeSu…")
             if (!awaitBinder(20_000L)) {
-                val detail = startError?.message?.let { " Detalle ADB: $it" }.orEmpty()
-                throw IllegalStateException("ADB quedó emparejado, pero no llegó el Binder. Revisa que este APK incluya el permiso API_V23 y actualiza CodeHub.$detail")
+                val logMarker = "__CODESU_LOG_END__"
+                val serverLog = runCatching {
+                    executeShell(app, adb, "cat /data/local/tmp/codesu-server.log 2>/dev/null; echo $logMarker", logMarker)
+                        .substringBefore(logMarker)
+                        .trim()
+                        .takeLast(1_000)
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                val detail = listOfNotNull(
+                    startError?.message?.let { "ADB: $it" },
+                    serverLog?.let { "Registro del servidor: $it" }
+                ).joinToString(" · ").takeIf { it.isNotBlank() }?.let { " Detalle: $it" }.orEmpty()
+                throw IllegalStateException("ADB quedó emparejado, pero no llegó el Binder de CodeSu. El emparejamiento se conserva; prueba Conectar tareas.$detail")
             }
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 throw IllegalStateException("El Binder respondió, pero CodeHub no quedó autorizado como cliente del servidor.")
             }
+        } catch (error: Exception) {
+            if (pairingCompleted) {
+                throw PairedServerStartException(
+                    "ADB quedó emparejado, pero CodeSu no pudo iniciar el Binder: ${error.message ?: error.javaClass.simpleName}",
+                    error
+                )
+            }
+            throw error
         } finally {
             runCatching { adb.disconnect() }
         }
@@ -285,7 +307,6 @@ object CodeSuWirelessAdb {
             progress("Restableciendo la conexión ADB emparejada…")
             val endpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 12_000) ?: return false
             if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) return false
-            runCatching { executeShell(adb, "pm grant com.codehub.app android.permission.WRITE_SECURE_SETTINGS") }
             runCatching { startEmbeddedServer(app, adb) }
             return awaitBinder(15_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } finally {
@@ -313,30 +334,71 @@ object CodeSuWirelessAdb {
         if (Shizuku.pingBinder()) return
         val apk = shellQuote(context.applicationInfo.sourceDir)
         val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
+        val marker = "__CODESU_SERVER_LAUNCHED__"
         val command = "CLASSPATH=$apk /system/bin/app_process -Dshizuku.library.path=$nativeDir " +
-            "/system/bin $SERVER_MAIN >/dev/null 2>&1 </dev/null &"
-        executeShell(adb, command)
+            "/system/bin $SERVER_MAIN >/data/local/tmp/codesu-server.log 2>&1 </dev/null & echo $marker"
+        executeShell(context, adb, command, marker)
     }
 
-    private fun executeShell(adb: AdbManager, command: String): String {
-        val stream = adb.openStream("shell:$command")
-        try {
-            stream.openOutputStream().flush()
-            return stream.openInputStream().use { input ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > 8 * 1024) break
-                    output.write(buffer, 0, count)
+    private fun executeShell(
+        context: Context,
+        adb: AdbManager,
+        command: String,
+        completionMarker: String? = null
+    ): String {
+        var lastError: IOException? = null
+        repeat(3) { attempt ->
+            try {
+                val stream = adb.openStream("shell:$command")
+                try {
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(1024)
+                    try {
+                        stream.openInputStream().use { input ->
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                if (output.size() + count > 8 * 1024) break
+                                output.write(buffer, 0, count)
+                                if (completionMarker != null &&
+                                    output.toString(Charsets.UTF_8.name()).contains(completionMarker)) break
+                            }
+                        }
+                    } catch (error: IOException) {
+                        // libadb 3.1.1 may throw on a peer CLSE after returning all
+                        // output. For these short shell commands, that close is EOF.
+                        if (!error.isPeerClosedStream()) throw error
+                    }
+                    val result = output.toString(Charsets.UTF_8.name()).trim()
+                    if (completionMarker != null && !result.contains(completionMarker)) {
+                        throw IOException("Stream closed antes de confirmar la ejecución del comando ADB.")
+                    }
+                    return result
+                } finally {
+                    runCatching { stream.close() }
                 }
-                output.toString(Charsets.UTF_8.name()).trim()
+            } catch (error: IOException) {
+                if (!error.isPeerClosedStream() || attempt == 2) throw error
+                if (Shizuku.pingBinder() || (completionMarker != null && awaitBinder(1_500L))) return ""
+                lastError = error
+                runCatching { adb.disconnect() }
+                Thread.sleep(300L)
+                val endpoint = discover(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 5_000)
+                    ?: throw IOException("ADB cerró el stream y no se pudo restablecer la conexión TLS.", error)
+                if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) {
+                    throw IOException("No se pudo restablecer la sesión ADB después de cerrar el stream.", error)
+                }
             }
-        } finally {
-            runCatching { stream.close() }
         }
+        throw lastError ?: IOException("No se pudo ejecutar el comando ADB.")
     }
+
+    private fun IOException.isPeerClosedStream(): Boolean =
+        generateSequence<Throwable>(this) { it.cause }
+            .any {
+                it.message?.contains("Stream closed", ignoreCase = true) == true ||
+                    it.message?.contains("shell cerró antes de confirmar", ignoreCase = true) == true
+            }
 
     private fun awaitBinder(timeoutMs: Long): Boolean {
         val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs

@@ -32,6 +32,7 @@ class CodeSuAdbPairingService : Service() {
         )
         Thread({
             var result: Pair<String, String>? = null
+            var retryPairingCode = false
             try {
                 CodeSuWirelessAdb.pairAndStartServer(applicationContext, code) { message ->
                     mainHandler.post {
@@ -45,11 +46,18 @@ class CodeSuAdbPairingService : Service() {
                 }
                 result = "CodeSu conectado" to "ADB emparejado · Binder activo · CodeHub autorizado."
             } catch (error: Exception) {
-                result = "No se completó el emparejamiento" to
-                    (error.message ?: "Abre de nuevo el diálogo de Depuración inalámbrica y reintenta.")
+                retryPairingCode = error !is CodeSuWirelessAdb.PairedServerStartException
+                val title = if (retryPairingCode) "No se completó el emparejamiento" else "ADB emparejado · CodeSu no inició"
+                val message = error.message ?: if (retryPairingCode) {
+                    "Abre el diálogo de Depuración inalámbrica y vuelve a intentarlo."
+                } else {
+                    "El emparejamiento ADB se conserva. Vuelve a CodeSu y toca Conectar tareas."
+                }
+                result = title to message
             } finally {
                 running.set(false)
                 val finalResult = result
+                val shouldRetryPairing = retryPairingCode
                 mainHandler.post {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     if (finalResult != null) {
@@ -57,7 +65,7 @@ class CodeSuAdbPairingService : Service() {
                             this,
                             finalResult.first,
                             finalResult.second,
-                            retryCode = finalResult.first != "CodeSu conectado"
+                            retryCode = shouldRetryPairing
                         )
                     }
                     if (!running.get()) stopSelfResult(latestStartId)
