@@ -54,6 +54,11 @@ public class ShizukuPlusUtils {
         }
     }
 
+    /** Starts CodeSu's restricted AIDL UserService after Shizuku has authorized this app. */
+    public static boolean startCodeSuService() {
+        return ensureServiceBound();
+    }
+
     private static synchronized boolean ensureServiceBound() {
         if (killAppService != null)
             return true;

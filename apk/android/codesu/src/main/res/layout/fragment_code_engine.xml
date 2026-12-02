@@ -34,7 +34,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Conexión ADB avanzada"
+                    android:text="Motor de permisos CodeSu"
                     android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -54,14 +54,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:accessibilityLiveRegion="polite"
-                    android:text="Comprobando Shizuku…"
+                    android:text="Comprobando motores…"
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/engine_access_matrix"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="CodeSu usa la API de Shizuku y su UserService; no suplanta el servicio ADB. Para emparejar por Wi‑Fi, completa el código temporal en Android/Shizuku. Root se configura desde Ajustes y nunca se activa desde aquí."
+                    android:text="Permisos del motor: comprobando"
                     android:textSize="14sp" />
 
                 <Button
@@ -69,7 +70,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Configurar depuración inalámbrica" />
+                    android:text="Conectar por depuración inalámbrica" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -81,7 +82,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Abrir Shizuku" />
+                        android:text="Comprobar Root" />
 
                     <Button
                         android:id="@+id/engine_shizuku_permission"
@@ -89,8 +90,15 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Comprobar acceso" />
+                        android:text="Permiso Shizuku" />
                 </LinearLayout>
+
+                <Button
+                    android:id="@+id/engine_start"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Iniciar motor CodeSu" />
 
                 <Button
                     android:id="@+id/engine_connection_refresh"

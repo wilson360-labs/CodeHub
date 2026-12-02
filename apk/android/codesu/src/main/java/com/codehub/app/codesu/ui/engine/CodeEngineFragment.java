@@ -5,6 +5,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,6 +24,9 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.PowerGuard;
+import com.codehub.app.codesu.util.ShizukuPlusUtils;
+import com.codehub.app.codesu.util.ShizukuUtils;
+import com.codehub.app.codesu.util.SuUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,8 +62,9 @@ public class CodeEngineFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         binding.engineWirelessPair.setOnClickListener(v -> explainWirelessPairing());
-        binding.engineShizukuOpen.setOnClickListener(v -> openShizuku());
+        binding.engineShizukuOpen.setOnClickListener(v -> checkRootAccess());
         binding.engineShizukuPermission.setOnClickListener(v -> requestShizukuPermission());
+        binding.engineStart.setOnClickListener(v -> startSelectedEngine());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
@@ -112,17 +118,71 @@ public class CodeEngineFragment extends Fragment {
             binding.engineShizukuStatus.setText("Shizuku desconectado · inicia el servicio y vuelve a esta pantalla.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_secondary));
             binding.engineShizukuPermission.setText("Solicitar permiso");
+            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: requiere Root o Shizuku autorizado.\n• Limpieza de caché: requiere el UserService Shizuku autorizado.\n• Administración de apps del sistema: requiere Shizuku autorizado.\n• ADB inalámbrico propio: aún no está integrado; abrir Ajustes no crea una sesión ADB.");
             return;
         }
         if (authorized) {
             binding.engineShizukuStatus.setText("● Shizuku conectado y autorizado · CodeSu puede usar el motor configurado.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
             binding.engineShizukuPermission.setText("Permiso concedido");
+            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: disponible por Shizuku.\n• Limpieza de caché: disponible al iniciar el UserService.\n• Administración de apps del sistema: disponible por Shizuku.\n• ADB inalámbrico propio: aún no está integrado.");
         } else {
             binding.engineShizukuStatus.setText("Shizuku activo · falta autorizar CodeHub en el diálogo de Shizuku.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
             binding.engineShizukuPermission.setText("Solicitar permiso");
+            binding.engineAccessMatrix.setText("Permisos de CodeSu\n• Cierre de apps: pendiente de autorización.\n• Limpieza de caché: pendiente de autorización.\n• Administración de apps del sistema: pendiente de autorización.\n• ADB inalámbrico propio: aún no está integrado.");
         }
+    }
+
+    private void checkRootAccess() {
+        if (!isAdded() || binding == null) return;
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            boolean root = SuUtils.checkSU();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                showResult(root
+                        ? "Root confirmado por una sesión su concedida al proceso."
+                        : "No hay Root concedido. El botón no lo activa ni puede solicitarlo en un dispositivo sin root.");
+                binding.engineAccessMatrix.setText((root
+                        ? "Permisos CodeSu · Root concedido\n• Cierre de apps: disponible por Root.\n• Operaciones de sistema: disponibles según las políticas del gestor Root."
+                        : "Permisos CodeSu · Root no disponible\n• Cierre de apps: usa Shizuku autorizado.\n• Limpieza de caché: requiere UserService Shizuku autorizado.")
+                        + "\n• ADB inalámbrico propio: aún no está integrado.");
+            });
+        }, "codesu-root-check").start();
+    }
+
+    private void startSelectedEngine() {
+        if (!isAdded() || binding == null) return;
+        binding.engineStart.setEnabled(false);
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        int selectedMotor = App.settings == null ? 1 : App.settings.getInt(App.KILLER_MODE, 1);
+        new Thread(() -> {
+            boolean started;
+            String label;
+            if (selectedMotor == 1) {
+                started = SuUtils.checkSU();
+                label = "Acceso Root";
+            } else if (selectedMotor == 2) {
+                started = ShizukuUtils.checkShizuku();
+                label = "Acceso Shizuku";
+            } else {
+                started = ShizukuPlusUtils.startCodeSuService();
+                label = "UserService de CodeSu";
+            }
+            boolean result = started;
+            String engine = label;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineStart.setEnabled(true);
+                refreshConnection();
+                showResult(result
+                        ? (engine.startsWith("UserService") ? engine + " iniciado y verificado." : engine + " verificado.")
+                        : engine + " no está disponible. Concede su permiso y vuelve a intentarlo.");
+            });
+        }, "codesu-engine-start").start();
     }
 
     private void requestShizukuPermission() {
@@ -146,7 +206,7 @@ public class CodeEngineFragment extends Fragment {
         if (!isAdded()) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle("Emparejar por depuración inalámbrica")
-                .setMessage("En Android 11 o posterior: abre Shizuku e inicia “Emparejamiento”; luego activa Depuración inalámbrica en Opciones de desarrollador y toca “Emparejar dispositivo con código”. Ingresa el código temporal en la notificación o pantalla de emparejamiento de Shizuku. Cuando Shizuku indique que está iniciado, vuelve a CodeSu, actualiza el estado y autoriza CodeHub.\n\nAndroid/Shizuku administra el código temporal. CodeHub no lo almacena ni se conecta por fuera de Shizuku.")
+                .setMessage("La conexión ADB directa de CodeSu todavía no está implementada. Android exige emparejamiento seguro y una sesión ADB con claves por instalación; abrir esta pantalla no concede esos permisos.\n\nComo alternativa disponible, activa Depuración inalámbrica, inicia Shizuku y luego autoriza CodeHub desde el botón Permiso Shizuku. CodeSu mostrará el estado real del servicio.")
                 .setNegativeButton("Cancelar", null)
                 .setNeutralButton("Abrir Shizuku", (dialog, which) -> openShizuku())
                 .setPositiveButton("Abrir ajustes", (dialog, which) -> openWirelessSettings())
