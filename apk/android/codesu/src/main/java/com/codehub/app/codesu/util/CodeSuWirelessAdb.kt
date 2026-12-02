@@ -1,0 +1,355 @@
+package com.codehub.app.codesu.util
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
+import com.codehub.app.codesu.MainActivity
+import com.codehub.app.codesu.R
+import io.github.muntashirakon.adb.AbsAdbConnectionManager
+import io.github.muntashirakon.adb.android.AdbMdns
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import rikka.shizuku.Shizuku
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.PrivateKey
+import java.security.cert.Certificate
+import java.security.cert.CertificateFactory
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Secure local ADB pairing client. The code is transient and never persisted. */
+object CodeSuWirelessAdb {
+    const val ACTION_PAIR = "com.codehub.app.codesu.action.PAIR_WIRELESS_ADB"
+    const val EXTRA_CODE = "com.codehub.app.codesu.extra.ADB_PAIRING_CODE"
+    const val KEY_CODE = "codesu_adb_pairing_code"
+    const val NOTIFICATION_PAIR = 7321
+    const val NOTIFICATION_PROGRESS = 7322
+    const val NOTIFICATION_RESULT = 7323
+
+    private const val CHANNEL = "codesu_wireless_adb"
+    // ADB corre en el mismo dispositivo; la librería recomienda loopback.
+    private const val HOST = "127.0.0.1"
+    private const val SERVER_MAIN = "rikka.shizuku.server.ShizukuService"
+    private const val PREFS = "codesu_wireless_adb"
+    private const val PREF_PAIRED = "paired"
+
+    private data class AdbEndpoint(val port: Int)
+
+    @Volatile private var connection: AdbManager? = null
+
+    private class AdbManager(context: Context) : AbsAdbConnectionManager() {
+        private val privateKey: PrivateKey
+        private val certificate: Certificate
+
+        init {
+            setApi(Build.VERSION.SDK_INT)
+            setTimeout(12, TimeUnit.SECONDS)
+            setThrowOnUnauthorised(true)
+
+            val keyDir = File(context.noBackupFilesDir, "codesu/adb-identity").apply { mkdirs() }
+            val keyFile = File(keyDir, "identity.pk8")
+            val certFile = File(keyDir, "identity.x509")
+            val storedIdentity = runCatching {
+                if (!keyFile.isFile || !certFile.isFile) return@runCatching null
+                val key = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
+                val cert = certFile.inputStream().use {
+                    CertificateFactory.getInstance("X.509").generateCertificate(it)
+                }
+                key to cert
+            }.getOrNull()
+            if (storedIdentity != null) {
+                privateKey = storedIdentity.first
+                certificate = storedIdentity.second
+            } else {
+                keyFile.delete()
+                certFile.delete()
+                val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+                val now = System.currentTimeMillis()
+                val subject = X500Name("CN=CodeHub CodeSu")
+                val generatedCertificate = JcaX509v3CertificateBuilder(
+                    subject,
+                    BigInteger.valueOf(now),
+                    Date(now - 60_000L),
+                    Date(now + 10L * 365L * 24L * 60L * 60L * 1000L),
+                    subject,
+                    pair.public
+                ).build(JcaContentSignerBuilder("SHA256withRSA").build(pair.private))
+                privateKey = pair.private
+                certificate = JcaX509CertificateConverter().getCertificate(generatedCertificate)
+                val keyTemp = File(keyDir, "identity.pk8.tmp")
+                val certTemp = File(keyDir, "identity.x509.tmp")
+                keyTemp.writeBytes(privateKey.encoded)
+                certTemp.writeBytes(certificate.encoded)
+                if (!keyTemp.renameTo(keyFile) || !certTemp.renameTo(certFile)) {
+                    keyTemp.delete()
+                    certTemp.delete()
+                    keyFile.delete()
+                    certFile.delete()
+                    throw IllegalStateException("No se pudo guardar de forma segura la identidad ADB local.")
+                }
+            }
+        }
+
+        override fun getPrivateKey(): PrivateKey = privateKey
+        override fun getCertificate(): Certificate = certificate
+        override fun getDeviceName(): String = "CodeHub CodeSu"
+    }
+
+    @Synchronized
+    private fun manager(context: Context): AdbManager {
+        val app = context.applicationContext
+        return connection ?: AdbManager(app).also { connection = it }
+    }
+
+    fun isPaired(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getBoolean(PREF_PAIRED, false)
+
+    fun notificationsAllowed(context: Context): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+
+    fun beginPairing(context: Context, openSettings: Boolean) {
+        ensureChannel(context)
+        showCodeEntry(context, "CodeSu listo · abre «Emparejar dispositivo con código» en Depuración inalámbrica.")
+        if (openSettings) {
+            val settingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+            } else Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(settingsIntent)
+            } catch (_: Exception) {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (error: Exception) {
+                    report(context, "No se pudieron abrir los ajustes de depuración", error.message ?: "Abre manualmente Opciones de desarrollador > Depuración inalámbrica.")
+                }
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showCodeEntry(context: Context, message: String) {
+        ensureChannel(context)
+        if (!notificationsAllowed(context)) return
+        val receiverIntent = Intent(context, CodeSuAdbPairReceiver::class.java).setAction(ACTION_PAIR)
+        val inputIntent = PendingIntent.getBroadcast(
+            context,
+            NOTIFICATION_PAIR,
+            receiverIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        )
+        val reply = RemoteInput.Builder(KEY_CODE)
+            .setLabel("Código de 6 dígitos")
+            .setAllowFreeFormInput(true)
+            .build()
+        val action = NotificationCompat.Action.Builder(0, "Ingresar código", inputIntent)
+            .addRemoteInput(reply)
+            .setAllowGeneratedReplies(false)
+            .build()
+        val openApp = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_PAIR + 1,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_codesu_bolt)
+            .setContentTitle("Emparejar ADB inalámbrico · CodeSu")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(openApp)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .addAction(action)
+            .build()
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_PAIR, notification)
+    }
+
+    fun progressNotification(context: Context, message: String): Notification {
+        ensureChannel(context)
+        return NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_codesu_bolt)
+            .setContentTitle("CodeSu · ADB inalámbrico")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun report(context: Context, title: String, message: String, retryCode: Boolean = false) {
+        ensureChannel(context)
+        if (notificationsAllowed(context)) {
+            val notification = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_codesu_bolt)
+                .setContentTitle(title)
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .apply {
+                    if (retryCode) {
+                        val retryIntent = Intent(context, CodeSuAdbPairReceiver::class.java).setAction(ACTION_PAIR)
+                        val pending = PendingIntent.getBroadcast(
+                            context, NOTIFICATION_PAIR, retryIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                        )
+                        addAction(
+                            NotificationCompat.Action.Builder(0, "Volver a ingresar código", pending)
+                                .addRemoteInput(RemoteInput.Builder(KEY_CODE).setLabel("Código de 6 dígitos").build())
+                                .setAllowGeneratedReplies(false)
+                                .build()
+                        )
+                    }
+                }
+                .build()
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_RESULT, notification)
+        }
+        if (retryCode) showCodeEntry(context, "No se completó el emparejamiento. Abre de nuevo el diálogo de Android y usa el código nuevo.")
+    }
+
+    /** Called on the pairing foreground service's worker thread. */
+    fun pairAndStartServer(context: Context, code: String, progress: (String) -> Unit) {
+        require(code.matches(Regex("[0-9]{6}"))) { "El código debe tener seis dígitos." }
+        val app = context.applicationContext
+        val adb = manager(app)
+        try {
+            progress("Buscando la sesión de emparejamiento de Android…")
+            val pairingEndpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_PAIRING, 20_000)
+                ?: throw IllegalStateException("No se encontró el diálogo de emparejamiento. Déjalo abierto y vuelve a escribir su código.")
+
+            progress("Validando el código y creando la identidad ADB de CodeSu…")
+            adb.pair(HOST, pairingEndpoint.port, code)
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PAIRED, true).apply()
+
+            progress("Conectando con el servicio ADB inalámbrico del teléfono…")
+            val connectEndpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 20_000)
+                ?: throw IllegalStateException("El emparejamiento se guardó, pero Android no publicó el puerto ADB. Mantén Depuración inalámbrica activa y reintenta.")
+            val connected = adb.connect(HOST, connectEndpoint.port)
+            if (!connected && !adb.isConnected) throw IllegalStateException("Android rechazó la conexión ADB. Repite el emparejamiento con un código nuevo.")
+
+            progress("Concediendo el permiso de sistema y arrancando el servidor Binder…")
+            runCatching { executeShell(adb, "pm grant com.codehub.app android.permission.WRITE_SECURE_SETTINGS") }
+            val startError = if (!Shizuku.pingBinder()) {
+                runCatching { startEmbeddedServer(app, adb) }.exceptionOrNull()
+            } else null
+
+            progress("Esperando confirmación Binder y permisos de CodeSu…")
+            if (!awaitBinder(20_000L)) {
+                val detail = startError?.message?.let { " Detalle ADB: $it" }.orEmpty()
+                throw IllegalStateException("ADB quedó emparejado, pero no llegó el Binder. Revisa que este APK incluya el permiso API_V23 y actualiza CodeHub.$detail")
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                throw IllegalStateException("El Binder respondió, pero CodeHub no quedó autorizado como cliente del servidor.")
+            }
+        } finally {
+            runCatching { adb.disconnect() }
+        }
+    }
+
+    /** Reconnects using Android's saved ADB identity and current mDNS port. */
+    fun reconnectAndStartServer(context: Context, progress: (String) -> Unit): Boolean {
+        if (Shizuku.pingBinder()) return true
+        if (!isPaired(context)) return false
+        val app = context.applicationContext
+        val adb = manager(app)
+        try {
+            progress("Restableciendo la conexión ADB emparejada…")
+            val endpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 12_000) ?: return false
+            if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) return false
+            runCatching { executeShell(adb, "pm grant com.codehub.app android.permission.WRITE_SECURE_SETTINGS") }
+            runCatching { startEmbeddedServer(app, adb) }
+            return awaitBinder(15_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } finally {
+            runCatching { adb.disconnect() }
+        }
+    }
+
+    private fun discover(context: Context, type: String, timeoutMs: Long): AdbEndpoint? {
+        val endpoint = java.util.concurrent.atomic.AtomicReference<AdbEndpoint?>(null)
+        val discovered = CountDownLatch(1)
+        val mdns = AdbMdns(context, type) { _, foundPort ->
+            if (host != null && foundPort in 1..65535 && endpoint.compareAndSet(null, AdbEndpoint(foundPort))) {
+                discovered.countDown()
+            }
+        }
+        mdns.start()
+        return try {
+            if (discovered.await(timeoutMs, TimeUnit.MILLISECONDS)) endpoint.get() else null
+        } finally {
+            mdns.stop()
+        }
+    }
+
+    private fun startEmbeddedServer(context: Context, adb: AdbManager) {
+        if (Shizuku.pingBinder()) return
+        val apk = shellQuote(context.applicationInfo.sourceDir)
+        val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
+        val command = "CLASSPATH=$apk /system/bin/app_process -Dshizuku.library.path=$nativeDir " +
+            "/system/bin $SERVER_MAIN >/dev/null 2>&1 </dev/null &"
+        executeShell(adb, command)
+    }
+
+    private fun executeShell(adb: AdbManager, command: String): String {
+        val stream = adb.openStream("shell:$command")
+        try {
+            stream.openOutputStream().flush()
+            return stream.openInputStream().use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > 8 * 1024) break
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name()).trim()
+            }
+        } finally {
+            runCatching { stream.close() }
+        }
+    }
+
+    private fun awaitBinder(timeoutMs: Long): Boolean {
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)) return true
+            Thread.sleep(250L)
+        }
+        return runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (manager.getNotificationChannel(CHANNEL) == null) {
+                manager.createNotificationChannel(NotificationChannel(CHANNEL, "CodeSu · ADB inalámbrico", NotificationManager.IMPORTANCE_HIGH))
+            }
+        }
+    }
+}

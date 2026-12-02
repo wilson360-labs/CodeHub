@@ -1,8 +1,6 @@
 package com.codehub.app.codesu.ui.engine;
 
-import android.content.ClipboardManager;
-import android.content.ClipData;
-import android.content.Context;
+import android.Manifest;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -10,7 +8,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +22,7 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
+import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
@@ -35,6 +33,8 @@ import rikka.shizuku.Shizuku;
 
 /** Conexión ADB guiada y preparación manual, acotada, de una sesión de juego. */
 public class CodeEngineFragment extends Fragment {
+
+    private static final int REQUEST_ADB_NOTIFICATIONS = 7401;
 
     private FragmentCodeEngineBinding binding;
     private final List<String> gamePackages = new ArrayList<>();
@@ -51,9 +51,9 @@ public class CodeEngineFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        binding.engineWirelessPair.setOnClickListener(v -> explainWirelessPairing());
+        binding.engineWirelessPair.setOnClickListener(v -> startWirelessPairing());
         binding.engineShizukuOpen.setOnClickListener(v -> startEmbeddedRootServer());
-        binding.engineShizukuPermission.setOnClickListener(v -> showAdbStartCommand());
+        binding.engineShizukuPermission.setOnClickListener(v -> showPairingCodeEntry());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
@@ -93,7 +93,7 @@ public class CodeEngineFragment extends Fragment {
 
     private void refreshConnection() {
         if (binding == null || !isAdded()) return;
-        binding.engineModeStatus.setText("Servidor Shizuku compatible integrado en CodeHub · método de inicio a elección");
+        binding.engineModeStatus.setText("CodeSu · servidor integrado · Root o ADB inalámbrico con código");
         boolean alive = false;
         boolean authorized = false;
         try {
@@ -103,22 +103,24 @@ public class CodeEngineFragment extends Fragment {
             // El binder puede reiniciarse entre la consulta y la lectura del permiso.
         }
         if (!alive) {
-            binding.engineShizukuStatus.setText("● Servidor CodeSu desconectado · inicia con Root o con ADB autorizado.");
+            binding.engineShizukuStatus.setText(CodeSuWirelessAdb.isPaired(requireContext())
+                    ? "● Hay un emparejamiento ADB guardado · toca Conectar tareas para comprobarlo y recuperar el Binder."
+                    : "● Servidor CodeSu desconectado · inicia con Root o empareja ADB inalámbrico.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_secondary));
-            binding.engineShizukuPermission.setText("Copiar comando ADB");
-            binding.engineAccessMatrix.setText("CodeSu incluye el servidor y la API. Para arrancar sin Root, empareja ADB inalámbrico desde Android y ejecuta el comando ADB generado aquí. CodeHub no requiere instalar la app externa Shizuku.");
+            binding.engineShizukuPermission.setText("Ingresar código desde notificación");
+            binding.engineAccessMatrix.setText("Empareja una vez desde Depuración inalámbrica. CodeSu recibe el código de seis dígitos en una notificación, crea la identidad ADB local y arranca su servidor Binder como shell. Android puede revocar la sesión si el usuario desactiva u olvida el emparejamiento.");
             return;
         }
         if (authorized) {
             binding.engineShizukuStatus.setText("● Servidor CodeSu conectado · " + CodeSuEmbeddedServer.backend() + " · Binder activo.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
-            binding.engineShizukuPermission.setText("Copiar comando ADB");
-            binding.engineAccessMatrix.setText("El servidor Binder responde. CodeSu puede iniciar sus tareas autorizadas; Android mantiene sus propias restricciones por fabricante y versión.");
+            binding.engineShizukuPermission.setText("Volver a emparejar ADB");
+            binding.engineAccessMatrix.setText("Servidor Binder activo · cliente CodeHub autorizado · modo " + CodeSuEmbeddedServer.backend() + ". CodeSu ya puede ejecutar sus tareas permitidas por Android.");
         } else {
             binding.engineShizukuStatus.setText("Binder detectado, pero CodeHub aún no tiene acceso al servicio.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
-            binding.engineShizukuPermission.setText("Copiar comando ADB");
-            binding.engineAccessMatrix.setText("Comprueba que el proceso servidor se inició desde el APK instalado de CodeHub y vuelve a consultar el estado.");
+            binding.engineShizukuPermission.setText("Ingresar código desde notificación");
+            binding.engineAccessMatrix.setText("El Binder respondió sin permiso de cliente. Actualiza CodeHub a un APK que declare API_V23 y vuelve a iniciar el servidor desde CodeSu.");
         }
     }
 
@@ -139,28 +141,21 @@ public class CodeEngineFragment extends Fragment {
         }, "codesu-embedded-server-root").start();
     }
 
-    private void showAdbStartCommand() {
-        if (!isAdded()) return;
-        String command = CodeSuEmbeddedServer.adbStartCommand();
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Iniciar servidor CodeSu por ADB")
-                .setMessage("1. En Android activa Opciones de desarrollador > Depuración inalámbrica y empareja este dispositivo con ADB.\n\n2. Desde una terminal de PC ya conectada por ADB, ejecuta:\n\n" + command + "\n\nEl código de emparejamiento es temporal y se introduce en el flujo oficial de Android/ADB. CodeHub no lo solicita ni lo almacena.")
-                .setNegativeButton("Cerrar", null)
-                .setNeutralButton("Abrir ajustes", (d, w) -> openWirelessSettings())
-                .setPositiveButton("Copiar comando", (d, w) -> {
-                    ClipboardManager clipboard = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboard.setPrimaryClip(ClipData.newPlainText("CodeSu ADB", command));
-                    showResult("Comando ADB copiado. Ejecuta el emparejamiento oficial antes de usarlo.");
-                }).show();
-    }
-
     private void startSelectedEngine() {
         if (!isAdded() || binding == null) return;
         binding.engineStart.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
+        android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
-            boolean started = CodeSuEmbeddedServer.isConnected()
-                    && ShizukuPlusUtils.startCodeSuService();
+            boolean serverReady = CodeSuEmbeddedServer.isConnected();
+            if (!serverReady && CodeSuWirelessAdb.isPaired(appContext)) {
+                try {
+                    serverReady = CodeSuWirelessAdb.reconnectAndStartServer(appContext, ignored -> { });
+                } catch (Exception ignored) {
+                    serverReady = false;
+                }
+            }
+            boolean started = serverReady && ShizukuPlusUtils.startCodeSuService();
             String label = "Servicio de tareas CodeSu";
             boolean result = started;
             new Handler(Looper.getMainLooper()).post(() -> {
@@ -169,35 +164,56 @@ public class CodeEngineFragment extends Fragment {
                 binding.engineStart.setEnabled(true);
                 refreshConnection();
                 showResult(result ? label + " iniciado y verificado."
-                        : "Primero inicia el servidor integrado con Root o ADB; después vuelve a conectar las tareas.");
+                        : "Inicia el servidor con Root o empareja ADB inalámbrico desde la notificación; después vuelve a conectar las tareas.");
             });
         }, "codesu-engine-start").start();
     }
 
-    private void explainWirelessPairing() {
+    private void startWirelessPairing() {
         if (!isAdded()) return;
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Emparejar por depuración inalámbrica")
-                .setMessage("CodeSu ya incluye el servidor Binder. Para iniciarlo sin Root, Android exige una sesión ADB emparejada con el código temporal de Depuración inalámbrica.\n\nActiva esa opción, empareja desde las herramientas ADB oficiales de un ordenador y después ejecuta el comando que CodeSu genera. La conexión no puede saltarse el emparejamiento de Android ni reactivarse por TCP si el sistema apagó ADB.")
-                .setNegativeButton("Cancelar", null)
-                .setNeutralButton("Copiar comando", (dialog, which) -> showAdbStartCommand())
-                .setPositiveButton("Abrir ajustes", (dialog, which) -> openWirelessSettings())
-                .show();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            showResult("ADB inalámbrico con emparejamiento por código requiere Android 11 o posterior.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_ADB_NOTIFICATIONS);
+            return;
+        }
+        beginWirelessPairing();
     }
 
-    private void openWirelessSettings() {
-        Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                ? new Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
-                : new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-        try {
-            startActivity(intent);
-        } catch (RuntimeException firstError) {
-            try {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
-            } catch (RuntimeException ignored) {
-                showResult("No se pudieron abrir los ajustes. Ve a Ajustes > Opciones de desarrollador > Depuración inalámbrica.");
-            }
+    private void beginWirelessPairing() {
+        if (!isAdded()) return;
+        if (!CodeSuWirelessAdb.notificationsAllowed(requireContext())) {
+            showResult("Activa las notificaciones de CodeHub para introducir el código sin cerrar el diálogo de Android.");
+            return;
         }
+        CodeSuWirelessAdb.beginPairing(requireContext(), true);
+        showResult("En Depuración inalámbrica, toca «Emparejar dispositivo con código» y escribe el código en la notificación de CodeSu.");
+    }
+
+    private void showPairingCodeEntry() {
+        if (!isAdded()) return;
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_ADB_NOTIFICATIONS);
+            return;
+        }
+        if (!CodeSuWirelessAdb.notificationsAllowed(requireContext())) {
+            showResult("Permite las notificaciones de CodeHub en Ajustes para recibir el código ADB.");
+            return;
+        }
+        CodeSuWirelessAdb.showCodeEntry(requireContext(), "Abre el diálogo de emparejamiento de Android y responde con sus seis dígitos.");
+        showResult("Entrada de código lista en la notificación de CodeSu.");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_ADB_NOTIFICATIONS || !isAdded()) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) beginWirelessPairing();
+        else showResult("Sin permiso de notificaciones CodeSu no puede recibir el código mientras Android muestra el diálogo de emparejamiento.");
     }
 
     private void refreshGames() {

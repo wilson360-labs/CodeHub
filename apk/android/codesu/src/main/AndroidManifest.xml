@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -19,6 +20,15 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <application>
+
+        <service
+            android:name=".service.CodeSuAdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".util.CodeSuAdbPairReceiver"
+            android:exported="false" />
 
         <!-- Se abre solo desde CodeHub (no tiene LAUNCHER). Mantiene el
              intent-filter de preferencias del QS tile. -->

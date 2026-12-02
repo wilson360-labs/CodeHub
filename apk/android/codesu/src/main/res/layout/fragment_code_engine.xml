@@ -70,7 +70,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Preparar ADB inalámbrico" />
+                    android:text="Emparejar ADB inalámbrico" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -90,7 +90,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Copiar comando ADB" />
+                        android:text="Mostrar entrada de código" />
                 </LinearLayout>
 
                 <Button

@@ -56,17 +56,6 @@ public final class CodeSuEmbeddedServer {
         }
     }
 
-    /** ADB-host command. The user must already have authorized this device with ADB. */
-    public static String adbStartCommand() {
-        return "adb shell 'APK=$(pm path com.codehub.app | sed -n \"1s/package://p\"); "
-                + "ABI=$(getprop ro.product.cpu.abi); "
-                + "case \"$ABI\" in arm64-v8a) ARCH=arm64;; armeabi-v7a) ARCH=arm;; "
-                + "x86_64) ARCH=x86_64;; x86) ARCH=x86;; *) exit 1;; esac; "
-                + "LIBDIR=\"${APK%/*}/lib/$ARCH\"; "
-                + "CLASSPATH=\"$APK\" app_process -Dshizuku.library.path=\"$LIBDIR\" "
-                + "/system/bin " + SERVER_MAIN + " >/dev/null 2>&1 </dev/null &'";
-    }
-
     private static String serverCommand(Context context, boolean detached) {
         String apk = quote(context.getApplicationInfo().sourceDir);
         String nativeDir = quote(context.getApplicationInfo().nativeLibraryDir);

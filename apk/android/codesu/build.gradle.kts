@@ -39,6 +39,11 @@ dependencies {
     implementation("androidx.navigation:navigation-fragment-ktx:2.10.0")
     implementation("androidx.navigation:navigation-ui-ktx:2.10.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
+    // Emparejamiento ADB inalámbrico local (TLS + código SPAKE2) para que
+    // CodeSu inicie su servidor integrado sin depender de un PC o de otra app.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
+    implementation("org.conscrypt:conscrypt-android:2.7.0")
 
     implementation("androidx.room:room-runtime:2.8.4")
     annotationProcessor("androidx.room:room-compiler:2.8.4")
