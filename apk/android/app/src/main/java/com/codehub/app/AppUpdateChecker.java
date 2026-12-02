@@ -497,16 +497,16 @@ public class AppUpdateChecker {
             for (int i = 0; i < entries.length() && shown < 3; i++) {
                 JSONObject entry = entries.optJSONObject(i);
                 if (entry == null) continue;
-                String version = entry.optString("version").trim();
+                String entryVersion = entry.optString("version").trim();
                 String title = entry.optString(english ? "title_en" : "title").trim();
                 if (english && title.isEmpty()) title = "CodeHub update";
                 if (!english && title.isEmpty()) title = entry.optString("title").trim();
                 JSONArray changes = entry.optJSONArray("changes");
                 JSONArray localizedChanges = english ? entry.optJSONArray("changes_en") : changes;
                 if (english && (localizedChanges == null || localizedChanges.length() == 0)) continue;
-                if (version.isEmpty() && title.isEmpty() && localizedChanges == null) continue;
+                if (entryVersion.isEmpty() && title.isEmpty() && localizedChanges == null) continue;
                 if (shown > 0) out.append("\n\n");
-                out.append("• ").append(version);
+                out.append("• ").append(entryVersion);
                 if (!title.isEmpty()) out.append(" — ").append(title);
                 if (localizedChanges == null) localizedChanges = changes;
                 if (localizedChanges != null) {
