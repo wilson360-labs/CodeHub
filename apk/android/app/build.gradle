@@ -29,6 +29,11 @@ android {
         applicationId "com.codehub.app"
         minSdk 24
         targetSdk 36
+        // app_process carga CodeSu como CLASSPATH del APK y no ejecuta el
+        // instalador multidex de Application; fija el entrypoint del servidor
+        // Shizuku en classes.dex para que el arranque ADB pueda resolverlo.
+        multiDexEnabled true
+        multiDexKeepProguard file('codesu-main-dex.pro')
         // Valores locales de respaldo. CI inyecta versionName/versionCode
         // usando la secuencia de releases publicadas (cinco builds por versión).
         versionCode 9

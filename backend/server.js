@@ -7112,6 +7112,11 @@ app.get('/api/changelog', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const cl = await getChangelogEntries();
   if (!cl.length) return res.json({ ok: true, entries: [] });
+  const targetVersion = String(req.query.version || '').trim().toLowerCase();
+  if (targetVersion) {
+    const exact = cl.filter(e => String(e.version || '').trim().toLowerCase() === targetVersion).slice(0, 1);
+    return res.json({ ok: true, entries: exact });
+  }
   const since = String(req.query.since || '').trim();
   const entries = since
     ? cl.filter(e => changelogRank(e) > changelogRank({ version: since }))

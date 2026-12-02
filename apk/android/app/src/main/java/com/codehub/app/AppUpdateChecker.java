@@ -211,7 +211,8 @@ public class AppUpdateChecker {
                 String apkSha256 = findApkAssetSha256(release);
                 UpdateInfo info = new UpdateInfo(remoteVersion, buildLabel, apkUrl, remoteCode,
                         minimumSupportedCode > 0 && localCode < minimumSupportedCode,
-                        formatPublishedDate(release.optString("published_at", "")), apkSha256);
+                        formatPublishedDate(release.optString("published_at", "")), apkSha256,
+                        release.optString("body", ""));
                 cacheUpdate(activity, info);
                 activity.runOnUiThread(() -> activity.onAppUpdateAvailable(info));
             } catch (Throwable t) {
@@ -452,9 +453,24 @@ public class AppUpdateChecker {
     }
 
     public static String fetchChangelogText(boolean english) {
+        return fetchChangelogText(english, null, null);
+    }
+
+    /** Loads notes for the exact APK build so an older entry is never shown as current. */
+    public static String fetchChangelogText(boolean english, String version, String buildLabel) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(CHANGELOG_URL).openConnection();
+            String buildTag = "";
+            String expectedVersion = "";
+            java.util.regex.Matcher buildMatcher = java.util.regex.Pattern
+                    .compile("(?i)build\\s*(\\d+)")
+                    .matcher(buildLabel == null ? "" : buildLabel);
+            if (version != null && !version.trim().isEmpty() && buildMatcher.find()) {
+                expectedVersion = "v" + version.trim() + "-build" + buildMatcher.group(1);
+                buildTag = "?version=" + java.net.URLEncoder.encode(
+                        expectedVersion, "UTF-8");
+            }
+            connection = (HttpURLConnection) new URL(CHANGELOG_URL + buildTag).openConnection();
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("User-Agent", "CodeHub-Android");
@@ -470,6 +486,12 @@ public class AppUpdateChecker {
 
             JSONArray entries = new JSONObject(response.toString()).optJSONArray("entries");
             if (entries == null || entries.length() == 0) return "";
+            if (!expectedVersion.isEmpty()) {
+                JSONObject exact = entries.optJSONObject(0);
+                if (exact == null || !expectedVersion.equalsIgnoreCase(exact.optString("version", "").trim())) {
+                    return "";
+                }
+            }
             StringBuilder out = new StringBuilder();
             int shown = 0;
             for (int i = 0; i < entries.length() && shown < 3; i++) {
@@ -513,6 +535,7 @@ public class AppUpdateChecker {
         public final boolean required;
         public final String publishedDate;
         public final String apkSha256;
+        public final String releaseNotes;
 
         UpdateInfo(String version, String buildLabel, String apkUrl, long versionCode) {
             this(version, buildLabel, apkUrl, versionCode, false);
@@ -528,6 +551,11 @@ public class AppUpdateChecker {
 
         UpdateInfo(String version, String buildLabel, String apkUrl, long versionCode,
                    boolean required, String publishedDate, String apkSha256) {
+            this(version, buildLabel, apkUrl, versionCode, required, publishedDate, apkSha256, "");
+        }
+
+        UpdateInfo(String version, String buildLabel, String apkUrl, long versionCode,
+                   boolean required, String publishedDate, String apkSha256, String releaseNotes) {
             this.version = version;
             this.buildLabel = buildLabel;
             this.apkUrl = apkUrl;
@@ -535,6 +563,7 @@ public class AppUpdateChecker {
             this.required = required;
             this.publishedDate = publishedDate == null ? "" : publishedDate;
             this.apkSha256 = apkSha256 == null ? "" : apkSha256;
+            this.releaseNotes = releaseNotes == null ? "" : releaseNotes;
         }
     }
 
@@ -544,6 +573,7 @@ public class AppUpdateChecker {
                 .putString(PREF_AVAILABLE_BUILD, info.buildLabel)
                 .putString(PREF_AVAILABLE_URL, info.apkUrl)
                 .putString(PREF_AVAILABLE_SHA256, info.apkSha256)
+                .putString("app_update_available_notes", info.releaseNotes)
                 .putString("app_update_available_date", info.publishedDate)
                 .putLong(PREF_AVAILABLE_CODE, info.versionCode)
                 .putBoolean("app_update_required", info.required)
@@ -556,6 +586,7 @@ public class AppUpdateChecker {
                 .remove(PREF_AVAILABLE_BUILD)
                 .remove(PREF_AVAILABLE_URL)
                 .remove(PREF_AVAILABLE_SHA256)
+                .remove("app_update_available_notes")
                 .remove("app_update_available_date")
                 .remove(PREF_AVAILABLE_CODE)
                 .remove("app_update_required")
@@ -583,7 +614,8 @@ public class AppUpdateChecker {
         }
         UpdateInfo info = new UpdateInfo(version, build, url, code, required,
                 prefs.getString("app_update_available_date", ""),
-                prefs.getString(PREF_AVAILABLE_SHA256, ""));
+                prefs.getString(PREF_AVAILABLE_SHA256, ""),
+                prefs.getString("app_update_available_notes", ""));
         activity.runOnUiThread(() -> activity.onAppUpdateAvailable(info));
     }
 

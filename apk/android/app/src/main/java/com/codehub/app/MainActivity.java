@@ -365,7 +365,10 @@ public class MainActivity extends Activity {
         }
         changelogLoadedFor = key;
         new Thread(() -> {
-            final String changelog = AppUpdateChecker.fetchChangelogText(isEnglishDevice());
+            String remoteNotes = AppUpdateChecker.fetchChangelogText(
+                    isEnglishDevice(), info.version, info.buildLabel);
+            final String changelog = remoteNotes.trim().isEmpty()
+                    ? releaseNotesForDialog(info.releaseNotes, isEnglishDevice()) : remoteNotes;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || pendingAppUpdate != info) return;
                 lastChangelogText = changelog;
@@ -512,6 +515,24 @@ public class MainActivity extends Activity {
             formatted.append(item);
         }
         return formatted.toString();
+    }
+
+    /** Respaldo desde el cuerpo de la release, útil si Render aún no publicó el changelog. */
+    private String releaseNotesForDialog(String body, boolean english) {
+        if (body == null || body.trim().isEmpty()) return "";
+        String heading = english ? "### What's new" : "### Novedades";
+        StringBuilder section = new StringBuilder();
+        boolean inside = false;
+        for (String line : body.replace("\r", "").split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.equalsIgnoreCase(heading)) { inside = true; continue; }
+            if (inside && trimmed.startsWith("### ")) break;
+            if (inside && !trimmed.isEmpty()) {
+                if (section.length() > 0) section.append('\n');
+                section.append(trimmed);
+            }
+        }
+        return section.toString();
     }
 
     private void updateDialogNotes(String changelog) {

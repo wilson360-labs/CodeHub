@@ -10,6 +10,9 @@ on:
       - 'index.html'
       - 'css/**'
       - 'js/**'
+      - 'backend/server.js'
+      - 'scripts/build-changelog-entry.js'
+      - 'scripts/update-apk-config.js'
       - 'scripts/build-cache.sh'
       - 'scripts/package-source-zips.py'
       - '.github/workflows/build-apk.yml'
@@ -601,25 +604,71 @@ jobs:
             apk/android/app-release-x86.apk
           retention-days: 7
 
+      - name: Generar entrada de changelog del build
+        if: env.HAS_RELEASE_SECRETS == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ env.VERSION }}
+          BUILD_NUMBER: ${{ env.BUILD_SEQ }}
+          BUILD_SHA: ${{ env.SHORT_SHA }}
+          PREV_RELEASE_TAG: ${{ env.PREV_TAG }}
+        run: |
+          set -euo pipefail
+          # GitHub Compare genera notas por los commits desde la release previa.
+          # En workflow_dispatch se usa el subject real del SHA compilado.
+          MSG="$(git log -1 --format=%s "$GITHUB_SHA")"
+          MSG="${MSG:-Actualización de CodeHub ${APP_VERSION}}"
+          node scripts/build-changelog-entry.js \
+            --version "$APP_VERSION" \
+            --build "$BUILD_NUMBER" \
+            --sha "$BUILD_SHA" \
+            --prev-tag "$PREV_RELEASE_TAG" \
+            --fallback "$MSG" \
+            --output "$RUNNER_TEMP/changelog-entry.json"
+          {
+            echo "## CodeHub APK — App nativa Android"
+            echo "**Versión:** ${APP_VERSION}"
+            echo "**Build:** ${BUILD_NUMBER}/5 · ${BUILD_SHA}"
+            echo "**CodeHub-Version-Code:** ${{ steps.version.outputs.version_code }}"
+            echo
+            echo "### Novedades"
+            jq -r '.changes[] | "- " + .' "$RUNNER_TEMP/changelog-entry.json"
+            echo
+            echo "### What's new"
+            jq -r '.changes_en[] | "- " + .' "$RUNNER_TEMP/changelog-entry.json"
+            echo
+            echo "### Instalación"
+            echo "Descarga el APK de la arquitectura de tu dispositivo e instala la actualización."
+            echo
+            echo "### Código fuente"
+            echo "- CodeHub-Android-source-${BUILD_SHA}.zip: proyecto Android nativo."
+            echo "- CodeHub-Web-source-${BUILD_SHA}.zip: frontend y backend web."
+          } > "$RUNNER_TEMP/codehub-release-body.md"
+          echo "✔ Changelog del build $BUILD_NUMBER generado desde commits." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar config de actualización del APK
+        if: env.HAS_RELEASE_SECRETS == 'true'
+        shell: bash
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          APK_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          MSG="$(git log -1 --format=%s "$GITHUB_SHA")"
+          MSG="${MSG:-Actualización de CodeHub ${VERSION}}"
+          EXTRA_ARGS=()
+          test -s "$RUNNER_TEMP/changelog-entry.json"
+          EXTRA_ARGS+=(--changelog-entry-file "$RUNNER_TEMP/changelog-entry.json")
+          node scripts/update-apk-config.js --version-code "$APK_VERSION_CODE" --fallback "$MSG" "${EXTRA_ARGS[@]}"
+
       - name: Create Release
         if: env.HAS_RELEASE_SECRETS == 'true'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           tag_name: apk-codehub-v${{ steps.version.outputs.version }}-build${{ steps.version.outputs.build_seq }}-${{ steps.version.outputs.sha }}
           name: "📱 CodeHub APK ${{ steps.version.outputs.version }} · build ${{ steps.version.outputs.build_seq }}/5 · ${{ steps.version.outputs.sha }}"
-          body: |
-            ## CodeHub APK — App Nativa Android
-            **Versión:** ${{ steps.version.outputs.version }}
-            **Build:** ${{ steps.version.outputs.build_seq }}/5 · `${{ steps.version.outputs.sha }}`
-            **CodeHub-Version-Code:** ${{ steps.version.outputs.version_code }}
-            ### Instalación
-            1. Descarga el APK
-            2. Abre en tu Android
-            3. Acepta fuentes desconocidas
-            4. ¡Listo!
-            ### Código fuente
-            - **CodeHub-Android-source-${{ steps.version.outputs.sha }}.zip** contiene el proyecto nativo Android (`apk/android`).
-            - **CodeHub-Web-source-${{ steps.version.outputs.sha }}.zip** contiene el frontend y backend web; excluye la app Android.
+          body_path: ${{ runner.temp }}/codehub-release-body.md
           files: |
             ${{ steps.find-apk.outputs.path }}
             ${{ steps.find-apk.outputs.arm64_path }}
@@ -629,58 +678,9 @@ jobs:
             ${{ steps.source-zips.outputs.android_zip }}
             ${{ steps.source-zips.outputs.web_zip }}
           make_latest: true
-          generate_release_notes: true
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generar entrada de changelog del build
-        if: env.HAS_RELEASE_SECRETS == 'true'
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_VERSION: ${{ env.VERSION }}
-          BUILD_NUMBER: ${{ env.BUILD_SEQ }}
-          BUILD_SHA: ${{ env.SHORT_SHA }}
-          PREV_RELEASE_TAG: ${{ env.PREV_TAG }}
-          CH_MSG: ${{ github.event.head_commit.message || '' }}
-        run: |
-          set -euo pipefail
-          # Los commits entre la última release y este build alimentan
-          # /api/changelog. Si GitHub no responde, el generador usa el subject
-          # del commit como fallback y el release sigue adelante.
-          MSG="${CH_MSG%%$'\n'*}"
-          MSG="${MSG:-Nueva versión de CodeHub con mejoras y correcciones}"
-          node scripts/build-changelog-entry.js \
-            --version "$APP_VERSION" \
-            --build "$BUILD_NUMBER" \
-            --sha "$BUILD_SHA" \
-            --prev-tag "$PREV_RELEASE_TAG" \
-            --fallback "$MSG" \
-            --output "$RUNNER_TEMP/changelog-entry.json"
-          echo "✔ Changelog del build $BUILD_NUMBER generado desde commits." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Publicar config de actualización del APK
-        if: env.HAS_RELEASE_SECRETS == 'true'
-        continue-on-error: true
-        shell: bash
-        env:
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-          CH_MSG: ${{ github.event.head_commit.message || '' }}
-          APK_VERSION_CODE: ${{ steps.version.outputs.version_code }}
-        run: |
-          # Activa el diálogo "Actualización disponible" del APK publicando
-          # apkLatestVersion + apkUpdateNotes en /api/admin/config (Render).
-          # Se usa --fallback con el mensaje del commit para que el CI nunca
-          # publique vacío: solo el SUBJECT (primera línea), nunca el body —
-          # ese texto lo leen usuarios finales en el diálogo de la app.
-          MSG="${CH_MSG%%$'\n'*}"
-          MSG="${MSG:-Nueva versión de CodeHub con mejoras y correcciones}"
-          EXTRA_ARGS=()
-          if [ -f "$RUNNER_TEMP/changelog-entry.json" ]; then
-            EXTRA_ARGS+=(--changelog-entry-file "$RUNNER_TEMP/changelog-entry.json")
-          fi
-          node scripts/update-apk-config.js --version-code "$APK_VERSION_CODE" --fallback "$MSG" "${EXTRA_ARGS[@]}"
 
       - name: Limpiar keystore local del runner
         if: always()

@@ -50,6 +50,7 @@ object CodeSuWirelessAdb {
     // ADB corre en el mismo dispositivo; la librería recomienda loopback.
     private const val HOST = "127.0.0.1"
     private const val SERVER_MAIN = "rikka.shizuku.server.ShizukuService"
+    private const val SERVER_LAUNCH_MARKER = "__CODESU_SERVER_LAUNCHED__"
     private const val PREFS = "codesu_wireless_adb"
     private const val PREF_PAIRED = "paired"
 
@@ -334,7 +335,7 @@ object CodeSuWirelessAdb {
         if (Shizuku.pingBinder()) return
         val apk = shellQuote(context.applicationInfo.sourceDir)
         val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
-        val marker = "__CODESU_SERVER_LAUNCHED__"
+        val marker = SERVER_LAUNCH_MARKER
         val command = "CLASSPATH=$apk /system/bin/app_process -Dshizuku.library.path=$nativeDir " +
             "/system/bin $SERVER_MAIN >/data/local/tmp/codesu-server.log 2>&1 </dev/null & echo $marker"
         executeShell(context, adb, command, marker)
@@ -379,7 +380,19 @@ object CodeSuWirelessAdb {
                 }
             } catch (error: IOException) {
                 if (!error.isPeerClosedStream() || attempt == 2) throw error
-                if (Shizuku.pingBinder() || (completionMarker != null && awaitBinder(1_500L))) return ""
+                if (Shizuku.pingBinder()) return ""
+                // app_process can outlive the ADB shell and close its stream
+                // before the server publishes the Binder. Give this single
+                // launch the full startup window; relaunching on each retry
+                // races multiple ShizukuService processes and loses the Binder.
+                if (completionMarker == SERVER_LAUNCH_MARKER) {
+                    if (awaitBinder(20_000L)) return ""
+                    throw IOException(
+                        "El canal de lanzamiento ADB se cerró y el Binder no apareció en 20 s.",
+                        error
+                    )
+                }
+                if (completionMarker != null && awaitBinder(1_500L)) return ""
                 lastError = error
                 runCatching { adb.disconnect() }
                 Thread.sleep(300L)
@@ -403,10 +416,10 @@ object CodeSuWirelessAdb {
     private fun awaitBinder(timeoutMs: Long): Boolean {
         val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            if (runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)) return true
+            if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) return true
             Thread.sleep(250L)
         }
-        return runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        return runCatching { Shizuku.pingBinder() }.getOrDefault(false)
     }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
