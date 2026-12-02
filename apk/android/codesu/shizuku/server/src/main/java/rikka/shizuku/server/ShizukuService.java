@@ -155,8 +155,21 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         mainHandler.post(() -> {
             sendBinderToClient();
-            sendBinderToManager();
+            deliverBinderToManager(0);
         });
+    }
+
+    /**
+     * Entrega el Binder a CodeHub con reintentos. Justo después del emparejamiento ADB el
+     * proceso de CodeHub puede estar arrancando o congelado y el provider aún no responde;
+     * un único intento dejaba al servidor vivo pero sin que la app recibiera nunca el Binder.
+     */
+    private void deliverBinderToManager(int attempt) {
+        if (sendBinderToManager(this) || attempt >= 10) {
+            return;
+        }
+        LOGGER.w("Binder delivery to manager failed (attempt %d); retrying in 2s", attempt + 1);
+        mainHandler.postDelayed(() -> deliverBinderToManager(attempt + 1), 2000);
     }
 
     @Override
@@ -542,13 +555,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         sendBinderToManager(this);
     }
 
-    private static void sendBinderToManager(Binder binder) {
+    private static boolean sendBinderToManager(Binder binder) {
+        boolean anySuccess = false;
         for (int userId : UserManagerApis.getUserIdsNoThrow()) {
-            sendBinderToManager(binder, userId);
+            anySuccess |= sendBinderToManager(binder, userId);
         }
+        return anySuccess;
     }
 
-    static void sendBinderToManager(Binder binder, int userId) {
+    static boolean sendBinderToManager(Binder binder, int userId) {
         boolean success = sendBinderToUserApp(binder, MANAGER_APPLICATION_ID, userId);
         if (!success) {
             // CodeHub is both the embedded server's manager and its client.
@@ -556,6 +571,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             // doing so would close the host app while its own service starts.
             LOGGER.w("Binder delivery to manager %s in user %d failed; leaving the app alive", MANAGER_APPLICATION_ID, userId);
         }
+        return success;
     }
 
     static boolean sendBinderToUserApp(Binder binder, String packageName, int userId) {

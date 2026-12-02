@@ -51,6 +51,8 @@ object CodeSuWirelessAdb {
     private const val HOST = "127.0.0.1"
     private const val SERVER_MAIN = "rikka.shizuku.server.ShizukuService"
     private const val SERVER_LAUNCH_MARKER = "__CODESU_SERVER_LAUNCHED__"
+    private const val SERVER_LOG = "/data/local/tmp/codesu-server.log"
+    private const val SERVER_PROCESS_NAME = "codehub_codesu_server"
     private const val PREFS = "codesu_wireless_adb"
     private const val PREF_PAIRED = "paired"
 
@@ -269,15 +271,22 @@ object CodeSuWirelessAdb {
             progress("Esperando confirmación Binder y permisos de CodeSu…")
             if (!awaitBinder(20_000L)) {
                 val logMarker = "__CODESU_LOG_END__"
+                // El servidor escribe con android.util.Log (logcat), no en stdout; por eso
+                // el archivo suele estar vacío. Se consulta también si el proceso sigue
+                // vivo y las líneas relevantes de logcat para saber por qué murió.
+                val diagCommand = "echo \"proceso: \$(pidof $SERVER_PROCESS_NAME 2>/dev/null || echo NO-VIVO)\"; " +
+                    "cat $SERVER_LOG 2>/dev/null | tail -n 15; " +
+                    "logcat -d -t 600 2>/dev/null | grep -iE 'Shizuku|codesu|AndroidRuntime|BinderSender|FATAL' | tail -n 20; " +
+                    "echo $logMarker"
                 val serverLog = runCatching {
-                    executeShell(app, adb, "cat /data/local/tmp/codesu-server.log 2>/dev/null; echo $logMarker", logMarker)
+                    executeShell(app, adb, diagCommand, logMarker)
                         .substringBefore(logMarker)
                         .trim()
-                        .takeLast(1_000)
+                        .takeLast(1_200)
                 }.getOrNull()?.takeIf { it.isNotBlank() }
                 val detail = listOfNotNull(
                     startError?.message?.let { "ADB: $it" },
-                    serverLog?.let { "Registro del servidor: $it" }
+                    serverLog?.let { "Diagnóstico del servidor: $it" }
                 ).joinToString(" · ").takeIf { it.isNotBlank() }?.let { " Detalle: $it" }.orEmpty()
                 throw IllegalStateException("ADB quedó emparejado, pero no llegó el Binder de CodeSu. El emparejamiento se conserva; prueba Conectar tareas.$detail")
             }
@@ -286,8 +295,10 @@ object CodeSuWirelessAdb {
             }
         } catch (error: Exception) {
             if (pairingCompleted) {
+                val reason = error.message ?: error.javaClass.simpleName
                 throw PairedServerStartException(
-                    "ADB quedó emparejado, pero CodeSu no pudo iniciar el Binder: ${error.message ?: error.javaClass.simpleName}",
+                    if (reason.startsWith("ADB quedó emparejado")) reason
+                    else "ADB quedó emparejado, pero CodeSu no pudo iniciar el Binder: $reason",
                     error
                 )
             }
@@ -309,7 +320,8 @@ object CodeSuWirelessAdb {
             val endpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 12_000) ?: return false
             if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) return false
             runCatching { startEmbeddedServer(app, adb) }
-            return awaitBinder(15_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                .onFailure { progress("No se pudo lanzar el servidor: ${it.message ?: it.javaClass.simpleName}") }
+            return awaitBinder(20_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } finally {
             runCatching { adb.disconnect() }
         }
@@ -336,9 +348,19 @@ object CodeSuWirelessAdb {
         val apk = shellQuote(context.applicationInfo.sourceDir)
         val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
         val marker = SERVER_LAUNCH_MARKER
-        val command = "CLASSPATH=$apk /system/bin/app_process -Djava.class.path=$apk " +
-            "-Dshizuku.library.path=$nativeDir /system/bin --nice-name=codehub_codesu_server " +
-            "$SERVER_MAIN >/data/local/tmp/codesu-server.log 2>&1 </dev/null & echo $marker"
+        // El servidor DEBE sobrevivir al cierre del shell de ADB. Antes se lanzaba
+        // solo con "&": al terminar "echo", adbd cerraba el stream, enviaba SIGHUP
+        // al grupo de procesos y mataba el servidor antes de entregar el Binder
+        // (log vacío, sin error). Ahora:
+        //  - se elimina cualquier servidor anterior que haya quedado a medias,
+        //  - se ignora SIGHUP (trap) y se crea una sesión nueva (setsid) si existe,
+        //  - todo corre en un subshell en segundo plano con stdin/stdout/stderr
+        //    desconectados del stream de ADB.
+        val command = "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; " +
+            "S=; command -v setsid >/dev/null 2>&1 && S=setsid; " +
+            "(trap '' HUP; CLASSPATH=$apk \$S /system/bin/app_process -Djava.class.path=$apk " +
+            "-Dshizuku.library.path=$nativeDir /system/bin --nice-name=$SERVER_PROCESS_NAME " +
+            "$SERVER_MAIN >$SERVER_LOG 2>&1 </dev/null &); echo $marker"
         executeShell(context, adb, command, marker)
     }
 
