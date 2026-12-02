@@ -59,9 +59,10 @@ public final class CodeSuEmbeddedServer {
     private static String serverCommand(Context context, boolean detached) {
         String apk = quote(context.getApplicationInfo().sourceDir);
         String nativeDir = quote(context.getApplicationInfo().nativeLibraryDir);
-        return "CLASSPATH=" + apk + " app_process -Dshizuku.library.path=" + nativeDir
-                + " /system/bin " + SERVER_MAIN
-                + (detached ? " >/dev/null 2>&1 </dev/null &" : "");
+        return "CLASSPATH=" + apk + " app_process -Djava.class.path=" + apk
+                + " -Dshizuku.library.path=" + nativeDir
+                + " /system/bin --nice-name=codehub_codesu_server " + SERVER_MAIN
+                + (detached ? " >/data/local/tmp/codesu-server-root.log 2>&1 </dev/null &" : "");
     }
 
     private static boolean awaitBinder() throws InterruptedException {

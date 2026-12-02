@@ -336,8 +336,9 @@ object CodeSuWirelessAdb {
         val apk = shellQuote(context.applicationInfo.sourceDir)
         val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
         val marker = SERVER_LAUNCH_MARKER
-        val command = "CLASSPATH=$apk /system/bin/app_process -Dshizuku.library.path=$nativeDir " +
-            "/system/bin $SERVER_MAIN >/data/local/tmp/codesu-server.log 2>&1 </dev/null & echo $marker"
+        val command = "CLASSPATH=$apk /system/bin/app_process -Djava.class.path=$apk " +
+            "-Dshizuku.library.path=$nativeDir /system/bin --nice-name=codehub_codesu_server " +
+            "$SERVER_MAIN >/data/local/tmp/codesu-server.log 2>&1 </dev/null & echo $marker"
         executeShell(context, adb, command, marker)
     }
 
