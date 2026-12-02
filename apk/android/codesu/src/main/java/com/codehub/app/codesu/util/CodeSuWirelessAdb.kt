@@ -297,7 +297,7 @@ object CodeSuWirelessAdb {
         val endpoint = java.util.concurrent.atomic.AtomicReference<AdbEndpoint?>(null)
         val discovered = CountDownLatch(1)
         val mdns = AdbMdns(context, type) { _, foundPort ->
-            if (host != null && foundPort in 1..65535 && endpoint.compareAndSet(null, AdbEndpoint(foundPort))) {
+            if (foundPort in 1..65535 && endpoint.compareAndSet(null, AdbEndpoint(foundPort))) {
                 discovered.countDown()
             }
         }
