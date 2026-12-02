@@ -120,13 +120,16 @@ object CodeSuWirelessAdb {
         return connection ?: AdbManager(app).also { connection = it }
     }
 
+    @JvmStatic
     fun isPaired(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getBoolean(PREF_PAIRED, false)
 
+    @JvmStatic
     fun notificationsAllowed(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
+    @JvmStatic
     fun beginPairing(context: Context, openSettings: Boolean) {
         ensureChannel(context)
         showCodeEntry(context, "CodeSu listo · abre «Emparejar dispositivo con código» en Depuración inalámbrica.")
@@ -147,6 +150,7 @@ object CodeSuWirelessAdb {
         }
     }
 
+    @JvmStatic
     @SuppressLint("MissingPermission")
     fun showCodeEntry(context: Context, message: String) {
         ensureChannel(context)
@@ -271,6 +275,7 @@ object CodeSuWirelessAdb {
     }
 
     /** Reconnects using Android's saved ADB identity and current mDNS port. */
+    @JvmStatic
     fun reconnectAndStartServer(context: Context, progress: (String) -> Unit): Boolean {
         if (Shizuku.pingBinder()) return true
         if (!isPaired(context)) return false

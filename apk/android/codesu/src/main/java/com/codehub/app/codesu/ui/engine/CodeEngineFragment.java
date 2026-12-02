@@ -150,7 +150,8 @@ public class CodeEngineFragment extends Fragment {
             boolean serverReady = CodeSuEmbeddedServer.isConnected();
             if (!serverReady && CodeSuWirelessAdb.isPaired(appContext)) {
                 try {
-                    serverReady = CodeSuWirelessAdb.reconnectAndStartServer(appContext, ignored -> { });
+                    serverReady = CodeSuWirelessAdb.reconnectAndStartServer(
+                            appContext, ignored -> kotlin.Unit.INSTANCE);
                 } catch (Exception ignored) {
                     serverReady = false;
                 }
