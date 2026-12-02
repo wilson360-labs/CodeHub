@@ -25,6 +25,15 @@ android {
         aidl true
     }
 
+    // El servidor integrado de CodeSu arranca con app_process (uid shell) usando el
+    // APK como CLASSPATH y carga librish.so desde nativeLibraryDir. Con AGP 9 las
+    // librerías quedan sin extraer por defecto y esa carpeta está vacía.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         applicationId "com.codehub.app"
         minSdk 24
@@ -36,8 +45,8 @@ android {
         multiDexKeepProguard file('codesu-main-dex.pro')
         // Valores locales de respaldo. CI inyecta versionName/versionCode
         // usando la secuencia de releases publicadas (cinco builds por versión).
-        versionCode 9
-        versionName "7.17"
+        versionCode 700834
+        versionName "7.83"
     }
 
     lint {
