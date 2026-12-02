@@ -584,7 +584,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
-                    android:text="CodeEngine · detección automática"
+                    android:text="Ahorro de batería"
                     android:textColor="@color/codesu_accent_text"
                     android:textSize="20sp" />
 
@@ -592,7 +592,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="Los perfiles se eligen en CodeEngine. Aquí solo se activa la detección: batería al 5% y juego en primer plano."
+                    android:text="La detección de batería puede restaurar tu perfil de ahorro. Las sesiones de juego ahora se preparan manualmente en CodeSu, sin perfiles ni cierres automáticos."
                     android:textSize="14sp" />
 
                 <CheckBox
@@ -602,11 +602,13 @@
                     android:text="Batería al 5% · Ultra ahorro automático"
                     android:textSize="14sp" />
 
-                <CheckBox
-                    android:id="@+id/power_game_mode"
+                <TextView
+                    android:id="@+id/power_game_mode_note"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Juego en primer plano · rendimiento automático"
+                    android:layout_marginTop="8dp"
+                    android:text="Preparación de juego manual · pestaña ADB / juegos"
+                    android:textColor="@color/codesu_accent_text"
                     android:textSize="14sp" />
 
                 <TextView

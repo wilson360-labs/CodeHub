@@ -186,7 +186,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:duplicateParentState="true"
-                android:text="Motor"
+                android:text="ADB · Juego"
                 android:textColor="@color/codesu_nav_foreground"
                 android:textSize="10sp" />
         </LinearLayout>

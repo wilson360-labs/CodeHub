@@ -31,7 +31,6 @@ import com.codehub.app.codesu.databinding.FragmentSettingsBinding;
 import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.BackupManager;
 import com.codehub.app.codesu.util.CapsuleToast;
-import com.codehub.app.codesu.util.CodeEngine;
 import rikka.shizuku.Shizuku;
 
 public class SettingsFragment extends Fragment {
@@ -261,21 +260,12 @@ public class SettingsFragment extends Fragment {
             binding.powerBatterySaver.setChecked(aBoolean);
             refreshPowerModeStatus();
         });
-        settingsViewModel.getPowerGameMode().observe(getViewLifecycleOwner(), aBoolean -> {
-            binding.powerGameMode.setChecked(aBoolean);
-            refreshPowerModeStatus();
-        });
     }
 
-    /** Muestra el perfil real calculado por CodeEngine. */
+    /** Explica que los juegos ya no activan acciones automáticas del sistema. */
     private void refreshPowerModeStatus() {
         if (binding == null || !isAdded()) return;
-        String mode = CodeEngine.currentProfile(requireContext());
-        String origin = CodeEngine.overrideReason(requireContext());
-        String detail = origin.isEmpty() ? "" : " · " + origin;
-        binding.powerModeStatus.setText("Perfil actual: "
-                + CodeEngine.label(mode) + detail
-                + " · base: " + CodeEngine.label(CodeEngine.baseProfile(requireContext())));
+        binding.powerModeStatus.setText("Las sesiones de juego requieren una acción manual en ADB / juegos. No se aplican perfiles ni se cierran apps al detectar un juego.");
     }
 
     private void setListeners() {
@@ -472,8 +462,6 @@ public class SettingsFragment extends Fragment {
 
         binding.powerBatterySaver.setOnClickListener(v ->
                 settingsViewModel.setPowerBatterySaver(binding.powerBatterySaver.isChecked()));
-        binding.powerGameMode.setOnClickListener(v ->
-                settingsViewModel.setPowerGameMode(binding.powerGameMode.isChecked()));
 
         binding.backupButton.setOnClickListener(new View.OnClickListener() {
             @Override

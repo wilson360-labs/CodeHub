@@ -4,7 +4,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true"
     android:overScrollMode="never"
+    android:paddingBottom="20dp"
     android:scrollbars="none"
     tools:context=".ui.engine.CodeEngineFragment">
 
@@ -12,247 +15,169 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="16dp">
 
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="8dp"
-            app:cardCornerRadius="14dp"
+            android:layout_marginBottom="12dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="CodeEngine"
+                    android:text="Conexión ADB avanzada"
                     android:textColor="@color/codesu_text_primary"
-                    android:textSize="18sp" />
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/engine_mode_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Sin perfiles gaming separados: al detectar un juego, Code Engine hace una sola limpieza de hasta 12 apps recientes de usuario con Shizuku. Protege el juego y los servicios del sistema; no borra datos ni sesiones."
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/engine_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Perfil actual: Equilibrado"
-                    android:textSize="14sp" />
-
-                <RadioGroup
-                    android:id="@+id/engine_profiles"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp">
-
-                    <RadioButton
-                        android:id="@+id/engine_profile_ultra"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Ultra ahorro"
-                        android:textSize="14sp" />
-
-                    <RadioButton
-                        android:id="@+id/engine_profile_saver"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Ahorro de batería"
-                        android:textSize="14sp" />
-
-                    <RadioButton
-                        android:id="@+id/engine_profile_adaptive"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Batería adaptable"
-                        android:textSize="14sp" />
-
-                    <RadioButton
-                        android:id="@+id/engine_profile_balanced"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Equilibrado"
-                        android:textSize="14sp" />
-
-                    <RadioButton
-                        android:id="@+id/engine_profile_performance"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Rendimiento"
-                        android:textSize="14sp" />
-                </RadioGroup>
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginVertical="8dp"
-            app:cardCornerRadius="14dp"
-            app:cardElevation="2dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Detección automática"
-                    android:textColor="@color/codesu_text_primary"
-                    android:textSize="18sp"
-                    android:drawablePadding="8dp"
-                    app:drawableStartCompat="@drawable/codesu_status_dot" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Con la batería al 5% entra Ultra ahorro; al cargar o subir al 10% vuelve al perfil elegido. Al abrir un juego reconocido, prepara el sistema una vez y al salir restaura el perfil anterior."
-                    android:textSize="14sp" />
-
-                <CheckBox
-                    android:id="@+id/engine_auto"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Activar cambios automáticos por uso"
-                    android:textSize="14sp" />
-
-                <CheckBox
-                    android:id="@+id/engine_doze"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Doze forzado solo en Ultra ahorro (según ROM)"
-                    android:textSize="14sp" />
-
-                <CheckBox
-                    android:id="@+id/engine_dnd"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="No molestar mientras juegas"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/engine_dnd_permission"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Permitir no molestar" />
+                    android:layout_marginTop="10dp"
+                    android:text="Motor de acciones: comprobando"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/engine_shizuku_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Shizuku: comprobando"
+                    android:layout_marginTop="10dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="Comprobando Shizuku…"
                     android:textSize="14sp" />
 
                 <TextView
-                    android:id="@+id/engine_result"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Última aplicación: ninguna"
+                    android:layout_marginTop="10dp"
+                    android:text="CodeSu usa la API de Shizuku y su UserService; no suplanta el servicio ADB. Para emparejar por Wi‑Fi, completa el código temporal en Android/Shizuku. Root se configura desde Ajustes y nunca se activa desde aquí."
                     android:textSize="14sp" />
 
                 <Button
-                    android:id="@+id/engine_apply_button"
+                    android:id="@+id/engine_wireless_pair"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Aplicar perfil ahora" />
+                    android:layout_marginTop="14dp"
+                    android:text="Configurar depuración inalámbrica" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/engine_shizuku_open"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Abrir Shizuku" />
+
+                    <Button
+                        android:id="@+id/engine_shizuku_permission"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Comprobar acceso" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/engine_connection_refresh"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Actualizar estado" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginVertical="8dp"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="20dp"
             app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Lista de juegos · perfiles por app"
+                    android:text="Preparar sesión de juego"
                     android:textColor="@color/codesu_text_primary"
-                    android:textSize="18sp" />
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Solo estos paquetes activan Rendimiento y se excluyen del cierre. Free Fire ya está incluido."
+                    android:text="Acción manual de una sola vez. Intenta cerrar apps elegibles en segundo plano con el motor elegido en Ajustes. Protege CodeHub, Shizuku, servicios críticos y los juegos reconocidos. No cambia CPU, GPU, brillo, animaciones ni perfiles del sistema; Android sigue administrando la memoria."
                     android:textSize="14sp" />
 
-                <TextView
-                    android:id="@+id/engine_games_list"
+                <Spinner
+                    android:id="@+id/engine_game_spinner"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textSize="12sp"
-                    android:textIsSelectable="true" />
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:contentDescription="Juego instalado para preparar" />
 
-                <EditText
-                    android:id="@+id/engine_game_input"
+                <Button
+                    android:id="@+id/engine_game_refresh"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="com.dts.freefiremax"
-                    android:importantForAutofill="no"
-                    android:inputType="text"
-                    android:singleLine="true"
-                    android:textSize="14sp" />
+                    android:text="Actualizar juegos instalados" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
                     <Button
-                        android:id="@+id/engine_game_add"
+                        android:id="@+id/engine_game_prepare"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Agregar" />
+                        android:text="Preparar sesión" />
 
                     <Button
-                        android:id="@+id/engine_game_remove"
+                        android:id="@+id/engine_game_launch"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Quitar" />
+                        android:text="Abrir juego" />
                 </LinearLayout>
 
-                <Button
-                    android:id="@+id/engine_game_reset"
+                <ProgressBar
+                    android:id="@+id/engine_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="10dp"
+                    android:indeterminate="true"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/engine_result"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Restablecer lista" />
+                    android:layout_marginTop="10dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="No hay tareas ejecutándose."
+                    android:textSize="14sp" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
     </LinearLayout>

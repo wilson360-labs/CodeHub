@@ -1,6 +1,6 @@
 <resources>
     <string name="codesu_app_name">CodeSu</string>
-    <string name="codesu_app_version">CodeSu 1.6 · CodeEngine</string>
+    <string name="codesu_app_version">CodeSu 1.6 · ADB y juegos</string>
     <string name="title_home">Apps en segundo plano</string>
     <string name="title_selection">Selección</string>
     <string name="title_settings">Ajustes</string>

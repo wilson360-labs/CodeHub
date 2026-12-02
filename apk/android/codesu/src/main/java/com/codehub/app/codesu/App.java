@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import com.codehub.app.codesu.data.Database;
 import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.PowerGuard;
+import com.codehub.app.codesu.util.CodeEngine;
 
 /**
  * CodeSu vive dentro de CodeHub (com.codehub.app): ya no es una Application
@@ -69,6 +70,7 @@ public class App {
         isFirstRun = settings.getBoolean("isFirstRun", true);
         if (isFirstRun)
             settings.edit().putBoolean("isFirstRun", false).apply();
+        CodeEngine.disableLegacyGameAutomation(context);
         initAutoKillServices();
         PowerGuard.initialize(context);
     }

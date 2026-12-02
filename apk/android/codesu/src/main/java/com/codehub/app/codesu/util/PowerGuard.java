@@ -7,7 +7,6 @@ import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 
 import androidx.core.content.ContextCompat;
 import androidx.work.Constraints;
@@ -16,21 +15,13 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
 import com.codehub.app.codesu.App;
-import com.codehub.app.codesu.model.AppInfo;
 import com.codehub.app.codesu.worker.PowerCheckWorker;
 
-import java.util.Iterator;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Puente dejado por compatibilidad: decide cuándo evaluar batería y primer plano,
- * pero los perfiles y sus reglas viven en {@link CodeEngine}.
- *
- * <p>Los cierres siguen pasando por la lista filtrada de CodeSu (KillMyApps),
- * que excluye CodeHub, Shizuku, la shell, los providers de WebView y la propia
- * app en primer plano cuando se pasa su paquete.</p>
+ * Puente de compatibilidad para las comprobaciones de batería y las acciones
+ * manuales de cierre. No sondea juegos ni ejecuta cierres automáticos.
  */
 public final class PowerGuard {
 
@@ -45,17 +36,11 @@ public final class PowerGuard {
     public static final String ACTION_RUN_KILL = "com.codehub.app.codesu.action.POWER_RUN_KILL";
 
     private static final String WORK_NAME = "codesu_power_check";
-    private static final long GAME_POLL_MS = 6_000L;
-    /** UsageStats puede ir con retraso en Android 16: no sueltes el juego a la primera lectura. */
-    private static final long GAME_GRACE_MS = 45_000L;
 
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static final Object LOCK = new Object();
-    private static final AtomicBoolean GAME_CHECK_IN_FLIGHT = new AtomicBoolean();
     private static int clients;
     private static volatile boolean registered;
-    private static volatile String lastGamePackage;
-    private static volatile long lastGameSeenAt;
 
     private static final BroadcastReceiver BATTERY_RECEIVER = new BroadcastReceiver() {
         @Override
@@ -67,27 +52,6 @@ public final class PowerGuard {
                     || ACTION_CHECK_NOW.equals(action)) {
                 evaluateBattery(context, intent);
             }
-        }
-    };
-
-    private static final Runnable GAME_POLL = new Runnable() {
-        @Override
-        public void run() {
-            if (!registered || App.context == null) return;
-            if (GAME_CHECK_IN_FLIGHT.compareAndSet(false, true)) {
-                Runnable check = () -> {
-                    try {
-                        evaluateGame(App.context);
-                    } catch (RuntimeException ignored) {
-                        // Una ROM puede devolver estadísticas incompletas: reintentamos luego.
-                    } finally {
-                        GAME_CHECK_IN_FLIGHT.set(false);
-                    }
-                };
-                if (App.executorService != null) App.executorService.execute(check);
-                else new Thread(check, "codesu-game-poll").start();
-            }
-            HANDLER.postDelayed(this, GAME_POLL_MS);
         }
     };
 
@@ -141,8 +105,6 @@ public final class PowerGuard {
             } catch (RuntimeException ignored) {
                 registered = false;
             }
-            HANDLER.removeCallbacks(GAME_POLL);
-            HANDLER.post(GAME_POLL);
         }
         evaluateBattery(context.getApplicationContext(), null);
     }
@@ -152,7 +114,6 @@ public final class PowerGuard {
             clients = Math.max(0, clients - 1);
             if (clients > 0 || !registered) return;
             registered = false;
-            HANDLER.removeCallbacks(GAME_POLL);
             if (context != null) {
                 try {
                     context.getApplicationContext().unregisterReceiver(BATTERY_RECEIVER);
@@ -163,14 +124,10 @@ public final class PowerGuard {
         }
     }
 
-    /** Pasada completa (batería + juego) para el Worker y el receiver de arranque. */
+    /** Compatibilidad para Worker y receiver de arranque; solo evalúa batería. */
     public static void evaluateNow(Context context) {
         if (context == null) return;
         evaluateBattery(context.getApplicationContext(), null);
-        try {
-            evaluateGame(context.getApplicationContext());
-        } catch (RuntimeException ignored) {
-        }
     }
 
     /** Evalúa batería con el Intent sticky o, si no hay, con BatteryManager directo. */
@@ -191,23 +148,6 @@ public final class PowerGuard {
         }
         if (level < 0) return;
         CodeEngine.onBattery(context.getApplicationContext(), level, charging);
-    }
-
-    /** El primer plano lo decide CodeEngine; aquí solo se detecta la app. */
-    private static void evaluateGame(Context context) {
-        if (context == null) return;
-        String game = CodeEngine.foregroundGamePackage(context.getApplicationContext());
-        long now = SystemClock.elapsedRealtime();
-        if (game != null) {
-            lastGamePackage = game;
-            lastGameSeenAt = now;
-        } else if (lastGamePackage != null && now - lastGameSeenAt < GAME_GRACE_MS) {
-            // Mantén el perfil de juego aunque UsageStats omita una lectura.
-            game = lastGamePackage;
-        } else {
-            lastGamePackage = null;
-        }
-        CodeEngine.onForegroundApp(context.getApplicationContext(), game);
     }
 
     /** Acción explícita del receiver; mantiene la preferencia de engine del usuario. */

@@ -1,35 +1,49 @@
 package com.codehub.app.codesu.ui.engine;
 
 import android.content.Intent;
-import android.os.Bundle;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.RadioGroup;
+import android.widget.ArrayAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
+import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
-import com.codehub.app.codesu.util.CapsuleToast;
-import com.codehub.app.codesu.util.CodeEngine;
 import com.codehub.app.codesu.util.GameList;
-import com.codehub.app.codesu.util.ShizukuPlusUtils;
+import com.codehub.app.codesu.util.PowerGuard;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Panel de los cinco perfiles de CodeEngine y su detección automática. */
+import rikka.shizuku.Shizuku;
+
+/** Conexión ADB guiada y preparación manual, acotada, de una sesión de juego. */
 public class CodeEngineFragment extends Fragment {
 
+    private static final int SHIZUKU_PERMISSION_REQUEST = 7654;
     private FragmentCodeEngineBinding binding;
-    private boolean updating;
+    private final List<String> gamePackages = new ArrayList<>();
+    private boolean taskRunning;
+
+    private final Shizuku.OnRequestPermissionResultListener permissionListener =
+            (requestCode, grantResult) -> {
+                if (requestCode != SHIZUKU_PERMISSION_REQUEST || !isAdded() || binding == null) return;
+                refreshConnection();
+                showResult(grantResult == PackageManager.PERMISSION_GRANTED
+                        ? "CodeHub quedó autorizado en Shizuku."
+                        : "No se concedió el permiso de Shizuku.");
+            };
 
     @Nullable
     @Override
@@ -42,197 +56,221 @@ public class CodeEngineFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        binding.engineProfiles.setOnCheckedChangeListener((group, checkedId) -> {
-            if (updating) return;
-            String profile = profileFor(checkedId);
-            if (profile == null) return;
-            CodeEngine.setBaseProfile(requireContext(), profile);
-            refresh();
-            CapsuleToast.showInfo(requireActivity(),
-                    "CodeEngine · " + CodeEngine.label(profile));
-        });
-        binding.engineAuto.setOnCheckedChangeListener((button, checked) -> {
-            if (updating) return;
-            CodeEngine.setAuto(requireContext(), checked);
-            refresh();
-        });
-        binding.engineDoze.setOnCheckedChangeListener((button, checked) -> {
-            if (updating) return;
-            CodeEngine.setDozeAllowed(requireContext(), checked);
-            refresh();
-        });
-        binding.engineDnd.setOnCheckedChangeListener((button, checked) -> {
-            if (updating) return;
-            if (checked && !CodeEngine.hasDndAccess(requireContext())) {
-                updating = true;
-                binding.engineDnd.setChecked(false);
-                updating = false;
-                openDndSettings();
-                return;
-            }
-            CodeEngine.setDndAllowed(requireContext(), checked);
-            refresh();
-        });
-        binding.engineDndPermission.setOnClickListener(v -> openDndSettings());
-        binding.engineShizukuStatus.setOnClickListener(v -> openUsageAccessSettings());
-        binding.engineApplyButton.setOnClickListener(v -> {
-            String profile = CodeEngine.currentProfile(requireContext());
-            String keep = CodeEngine.REASON_GAME.equals(CodeEngine.overrideReason(requireContext()))
-                    ? CodeEngine.foregroundGamePackage(requireContext()) : null;
-            CodeEngine.apply(requireContext(), profile, "aplicación manual", keep);
-            refresh();
-            CapsuleToast.showInfo(requireActivity(), "Perfil reaplicado");
-        });
-        binding.engineGameAdd.setOnClickListener(v -> {
-            String input = binding.engineGameInput.getText() == null ? ""
-                    : binding.engineGameInput.getText().toString();
-            String pkg = input.trim();
-            if (GameList.isGame(requireContext(), pkg)) {
-                binding.engineGameInput.setText("");
-                CapsuleToast.showInfo(requireActivity(), "Ya está en la lista: " + pkg);
-            } else if (GameList.add(requireContext(), pkg)) {
-                binding.engineGameInput.setText("");
-                refreshGames();
-                CapsuleToast.showInfo(requireActivity(), "Juego agregado: " + pkg);
-            } else {
-                CapsuleToast.showInfo(requireActivity(), "Paquete no válido: " + pkg);
-            }
-        });
-        binding.engineGameRemove.setOnClickListener(v -> {
-            String input = binding.engineGameInput.getText() == null ? ""
-                    : binding.engineGameInput.getText().toString();
-            String pkg = input.trim();
-            binding.engineGameInput.setText("");
-            if (GameList.remove(requireContext(), pkg)) {
-                refreshGames();
-                CapsuleToast.showInfo(requireActivity(), "Juego quitado: " + pkg);
-            } else {
-                CapsuleToast.showInfo(requireActivity(), "No estaba en la lista");
-            }
-        });
-        binding.engineGameReset.setOnClickListener(v -> {
-            GameList.reset(requireContext());
-            refreshGames();
-            CapsuleToast.showInfo(requireActivity(), "Lista de Uperf restaurada");
-        });
-        refresh();
+        binding.engineWirelessPair.setOnClickListener(v -> explainWirelessPairing());
+        binding.engineShizukuOpen.setOnClickListener(v -> openShizuku());
+        binding.engineShizukuPermission.setOnClickListener(v -> requestShizukuPermission());
+        binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
+        binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
+        binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
+        binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
+        refreshConnection();
+        refreshGames();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        Shizuku.addRequestPermissionResultListener(permissionListener);
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        refresh();
+        refreshConnection();
+        refreshGames();
+    }
+
+    @Override
+    public void onStop() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
+        super.onStop();
     }
 
     @Override
     public void onDestroyView() {
         binding = null;
+        gamePackages.clear();
         super.onDestroyView();
     }
 
-    private void refresh() {
+    private void refreshConnection() {
         if (binding == null || !isAdded()) return;
-        updating = true;
-        String active = CodeEngine.currentProfile(requireContext());
-        binding.engineStatus.setText("Perfil base: "
-                + CodeEngine.label(CodeEngine.baseProfile(requireContext()))
-                + " · activo: " + CodeEngine.label(active));
-        checkProfile(active);
-        binding.engineAuto.setChecked(CodeEngine.isAuto(requireContext()));
-        binding.engineDoze.setChecked(CodeEngine.isDozeAllowed(requireContext()));
-        binding.engineDnd.setChecked(CodeEngine.isDndAllowed(requireContext()));
-        binding.engineDndPermission.setVisibility(
-                CodeEngine.hasDndAccess(requireContext()) ? View.GONE : View.VISIBLE);
-        boolean usageAccess = com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(requireContext());
-        boolean shizukuReady = ShizukuPlusUtils.checkShizuku();
-        boolean notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || ContextCompat.checkSelfPermission(requireContext(),
-                android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if (!usageAccess) {
-            binding.engineShizukuStatus.setText("Falta Acceso de uso para detectar juegos automáticamente · toca aquí para configurarlo");
-        } else if (!notificationsAllowed) {
-            binding.engineShizukuStatus.setText("Permite notificaciones para mantener la detección de juegos en segundo plano · toca aquí para configurarlo");
-        } else if (!shizukuReady) {
-            binding.engineShizukuStatus.setText("Acceso de uso activo · Shizuku necesita estar iniciado y autorizado para preparar el juego");
-        } else {
-            binding.engineShizukuStatus.setText("Code Engine listo · Acceso de uso y Shizuku autorizados");
+        int selectedMotor = App.settings == null ? 1 : App.settings.getInt(App.KILLER_MODE, 1);
+        String motorName = selectedMotor == 1 ? "Root"
+                : selectedMotor == 2 ? "Shizuku" : "Shizuku+";
+        binding.engineModeStatus.setText("Motor elegido en Ajustes: " + motorName
+                + (selectedMotor == 1 ? " · se valida al ejecutar" : ""));
+        boolean alive = false;
+        boolean authorized = false;
+        try {
+            alive = Shizuku.pingBinder();
+            authorized = alive && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (RuntimeException ignored) {
+            // El binder puede reiniciarse entre la consulta y la lectura del permiso.
         }
-        String result = CodeEngine.lastResult(requireContext());
-        long at = CodeEngine.lastAppliedAt(requireContext());
-        String when = at > 0L ? new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-                .format(new Date(at)) : "—";
-        String reason = CodeEngine.overrideReason(requireContext());
-        String detail = reason.isEmpty() ? "" : " · origen: " + reason;
-        binding.engineResult.setText("Última aplicación: " + when + detail
-                + (result == null || result.isEmpty() ? "" : "\n" + result));
-        refreshGames();
-        updating = false;
+        if (!alive) {
+            binding.engineShizukuStatus.setText("Shizuku desconectado · inicia el servicio y vuelve a esta pantalla.");
+            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_secondary));
+            binding.engineShizukuPermission.setText("Solicitar permiso");
+            return;
+        }
+        if (authorized) {
+            binding.engineShizukuStatus.setText("● Shizuku conectado y autorizado · CodeSu puede usar el motor configurado.");
+            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
+            binding.engineShizukuPermission.setText("Permiso concedido");
+        } else {
+            binding.engineShizukuStatus.setText("Shizuku activo · falta autorizar CodeHub en el diálogo de Shizuku.");
+            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+            binding.engineShizukuPermission.setText("Solicitar permiso");
+        }
+    }
+
+    private void requestShizukuPermission() {
+        try {
+            if (!Shizuku.pingBinder()) {
+                openShizuku();
+                showResult("Inicia Shizuku; después vuelve aquí y solicita el permiso.");
+                return;
+            }
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                refreshConnection();
+                return;
+            }
+            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST);
+        } catch (RuntimeException error) {
+            showResult("No se pudo solicitar el permiso. Revisa que Shizuku siga conectado.");
+        }
+    }
+
+    private void explainWirelessPairing() {
+        if (!isAdded()) return;
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Emparejar por depuración inalámbrica")
+                .setMessage("En Android 11 o posterior: abre Shizuku e inicia “Emparejamiento”; luego activa Depuración inalámbrica en Opciones de desarrollador y toca “Emparejar dispositivo con código”. Ingresa el código temporal en la notificación o pantalla de emparejamiento de Shizuku. Cuando Shizuku indique que está iniciado, vuelve a CodeSu, actualiza el estado y autoriza CodeHub.\n\nAndroid/Shizuku administra el código temporal. CodeHub no lo almacena ni se conecta por fuera de Shizuku.")
+                .setNegativeButton("Cancelar", null)
+                .setNeutralButton("Abrir Shizuku", (dialog, which) -> openShizuku())
+                .setPositiveButton("Abrir ajustes", (dialog, which) -> openWirelessSettings())
+                .show();
+    }
+
+    private void openWirelessSettings() {
+        Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? new Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+                : new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        try {
+            startActivity(intent);
+        } catch (RuntimeException firstError) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+            } catch (RuntimeException ignored) {
+                showResult("No se pudieron abrir los ajustes. Ve a Ajustes > Opciones de desarrollador > Depuración inalámbrica.");
+            }
+        }
+    }
+
+    private void openShizuku() {
+        if (!isAdded()) return;
+        try {
+            Intent launch = requireContext().getPackageManager()
+                    .getLaunchIntentForPackage("moe.shizuku.privileged.api");
+            if (launch == null) {
+                showResult("Instala Shizuku desde su fuente oficial y luego vuelve a CodeSu.");
+                return;
+            }
+            startActivity(launch);
+        } catch (RuntimeException error) {
+            showResult("No se pudo abrir Shizuku.");
+        }
     }
 
     private void refreshGames() {
         if (binding == null || !isAdded()) return;
-        java.util.List<String> games = GameList.sorted(requireContext());
-        StringBuilder text = new StringBuilder();
-        for (String game : games) {
-            if (text.length() > 0) text.append('\n');
-            text.append(game);
-        }
-        binding.engineGamesList.setText(games.isEmpty()
-                ? "Lista vacía · agrega el paquete de tu juego."
-                : text.toString() + "\n\n" + games.size() + " juegos en la lista.");
-    }
-
-    private void checkProfile(String profile) {
-        int id;
-        if (CodeEngine.PROFILE_ULTRA.equals(profile))
-            id = R.id.engine_profile_ultra;
-        else if (CodeEngine.PROFILE_SAVER.equals(profile))
-            id = R.id.engine_profile_saver;
-        else if (CodeEngine.PROFILE_ADAPTIVE.equals(profile))
-            id = R.id.engine_profile_adaptive;
-        else if (CodeEngine.PROFILE_PERFORMANCE.equals(profile))
-            id = R.id.engine_profile_performance;
-        else
-            id = R.id.engine_profile_balanced;
-        binding.engineProfiles.check(id);
-    }
-
-    private void openDndSettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
-        } catch (RuntimeException ignored) {
-            CapsuleToast.showInfo(requireActivity(), "Este dispositivo no permite cambiar no molestar");
-        }
-    }
-
-    private void openUsageAccessSettings() {
-        try {
-            if (!com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(requireContext())) {
-                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    && ContextCompat.checkSelfPermission(requireContext(),
-                    android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName());
-                startActivity(intent);
-            } else if (!ShizukuPlusUtils.checkShizuku()) {
-                Intent shizuku = requireContext().getPackageManager()
-                        .getLaunchIntentForPackage("moe.shizuku.privileged.api");
-                if (shizuku != null) startActivity(shizuku);
-                else CapsuleToast.showInfo(requireActivity(), "Inicia Shizuku y autoriza CodeHub desde Shizuku");
+        gamePackages.clear();
+        List<String> labels = new ArrayList<>();
+        PackageManager pm = requireContext().getPackageManager();
+        for (String pkg : GameList.sorted(requireContext())) {
+            Intent launch = pm.getLaunchIntentForPackage(pkg);
+            if (launch == null) continue;
+            try {
+                ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+                gamePackages.add(pkg);
+                labels.add(pm.getApplicationLabel(info) + " · " + pkg);
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // La lista guardada puede contener juegos que ya se desinstalaron.
             }
-        } catch (Exception ignored) {
-            CapsuleToast.showInfo(requireActivity(), "Revisa Acceso de uso, notificaciones y autorización de Shizuku");
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_spinner_item, labels.isEmpty()
+                        ? java.util.Collections.singletonList("No se detectaron juegos compatibles") : labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        binding.engineGameSpinner.setAdapter(adapter);
+        boolean available = !gamePackages.isEmpty();
+        binding.engineGameSpinner.setEnabled(available && !taskRunning);
+        binding.engineGamePrepare.setEnabled(available && !taskRunning);
+        binding.engineGameLaunch.setEnabled(available && !taskRunning);
+        if (!available) showResult("Instala un juego reconocido o agrega su paquete a la lista de CodeSu.");
+    }
+
+    private String selectedGamePackage() {
+        if (binding == null) return null;
+        int position = binding.engineGameSpinner.getSelectedItemPosition();
+        return position >= 0 && position < gamePackages.size() ? gamePackages.get(position) : null;
+    }
+
+    private void confirmPrepareGame() {
+        String game = selectedGamePackage();
+        if (game == null) {
+            showResult("No hay un juego compatible seleccionado.");
+            return;
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Preparar sesión")
+                .setMessage("CodeSu intentará cerrar las apps elegibles según tu selección y nivel de cierre. Mantendrá el juego elegido, otros juegos reconocidos, CodeHub y paquetes críticos. Android puede volver a iniciar procesos y no se garantiza liberar una cantidad concreta de RAM.\n\n¿Ejecutar una vez ahora?")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Preparar", (dialog, which) -> runPreparation(game))
+                .show();
+    }
+
+    private void runPreparation(String gamePackage) {
+        if (binding == null || taskRunning) return;
+        taskRunning = true;
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineGamePrepare.setEnabled(false);
+        binding.engineGameLaunch.setEnabled(false);
+        binding.engineGameSpinner.setEnabled(false);
+        showResult("Enviando tarea al motor configurado…");
+        PowerGuard.killBackgroundApps(requireContext().getApplicationContext(), gamePackage,
+                "preparación manual de juego", success -> {
+                    if (binding == null || !isAdded()) return;
+                    taskRunning = false;
+                    binding.engineProgress.setVisibility(View.GONE);
+                    refreshGames();
+                    showResult(success
+                            ? "Solicitud completada por el motor. Android decide qué procesos terminarán y si vuelven a iniciarse."
+                            : "No se confirmó la operación. Comprueba el motor Root/Shizuku y sus permisos en Ajustes.");
+                });
+    }
+
+    private void launchSelectedGame() {
+        String pkg = selectedGamePackage();
+        if (pkg == null) {
+            showResult("No hay un juego compatible seleccionado.");
+            return;
+        }
+        Intent launch = requireContext().getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) {
+            refreshGames();
+            showResult("El juego ya no está disponible. Actualiza la lista.");
+            return;
+        }
+        try {
+            startActivity(launch);
+        } catch (RuntimeException error) {
+            showResult("No se pudo abrir el juego.");
         }
     }
 
-    private static String profileFor(int id) {
-        if (id == R.id.engine_profile_ultra) return CodeEngine.PROFILE_ULTRA;
-        if (id == R.id.engine_profile_saver) return CodeEngine.PROFILE_SAVER;
-        if (id == R.id.engine_profile_adaptive) return CodeEngine.PROFILE_ADAPTIVE;
-        if (id == R.id.engine_profile_balanced) return CodeEngine.PROFILE_BALANCED;
-        if (id == R.id.engine_profile_performance) return CodeEngine.PROFILE_PERFORMANCE;
-        return null;
+    private void showResult(String message) {
+        if (binding != null) binding.engineResult.setText(message);
     }
 }

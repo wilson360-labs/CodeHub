@@ -21,7 +21,7 @@ public class SettingsViewModel extends ViewModel {
     private final MutableLiveData<Boolean> hideKillMyApps, hideDefaultLauncher, hideDefaultAlarm,
             hideDefaultKeyboard, hideDefaultDialer, hideDefaultSMS, hideCriticalSystemApps,
             showAppsPkgName, clickToAppInfo, longClickToMenu, showScrollAnimation,
-            screenOffAutoKill, scheduledAutoKill, powerBatterySaver, powerGameMode;
+            screenOffAutoKill, scheduledAutoKill, powerBatterySaver;
 
     public SettingsViewModel() {
         themeMode = new MutableLiveData<>();
@@ -45,7 +45,6 @@ public class SettingsViewModel extends ViewModel {
         scheduledAutoKill = new MutableLiveData<>();
         scheduledAutoKillTime = new MutableLiveData<>();
         powerBatterySaver = new MutableLiveData<>();
-        powerGameMode = new MutableLiveData<>();
         loadSettings();
     }
 
@@ -70,7 +69,6 @@ public class SettingsViewModel extends ViewModel {
         screenOffAutoKillDelay.setValue(App.settings.getInt(App.SCREEN_OFF_AUTO_KILL_DELAY, 0));
         scheduledAutoKill.setValue(App.settings.getBoolean(App.SCHEDULED_AUTO_KILL, false));
         powerBatterySaver.setValue(App.settings.getBoolean(PowerGuard.PREF_BATTERY_SAVER, false));
-        powerGameMode.setValue(App.settings.getBoolean(PowerGuard.PREF_GAME_MODE, false));
 
         int hour = App.settings.getInt(App.SCHEDULED_AUTO_KILL_HOUR, 3);
         int minute = App.settings.getInt(App.SCHEDULED_AUTO_KILL_MINUTE, 30);
@@ -196,13 +194,6 @@ public class SettingsViewModel extends ViewModel {
         PowerGuard.evaluateNow(App.context);
     }
 
-    public void setPowerGameMode(boolean enabled) {
-        CodeEngine.setGameDetectionEnabled(App.context, enabled);
-        powerGameMode.setValue(enabled);
-        AutoKillHelper.syncServiceState();
-        PowerGuard.evaluateNow(App.context);
-    }
-
     public void setScheduledAutoKillTime(int time) {
         int hour = time / 2;
         int minute = (time % 2 == 0) ? 0 : 30;
@@ -299,7 +290,4 @@ public class SettingsViewModel extends ViewModel {
         return powerBatterySaver;
     }
 
-    public MutableLiveData<Boolean> getPowerGameMode() {
-        return powerGameMode;
-    }
 }

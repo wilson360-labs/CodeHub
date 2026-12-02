@@ -11,13 +11,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lista blanca de juegos para CodeEngine.
+ * Lista de juegos reconocidos y protegidos por las tareas de CodeSu.
  *
  * <p>Patrón tomado de Uperf Game Turbo ({@code magisk/config/perapp_powermode.txt}):
- * solo los paquetes listados reciben perfil de rendimiento y solo ellos se
- * excluyen del cierre en segundo plano. A diferencia de Uperf no se tocan
- * CPU/GPU ni sysfs: aquí la lista decide únicamente qué app dispara el perfil
- * y cuál debe sobrevivir al cierre con Shizuku.</p>
+ * Los juegos de esta lista nunca se incluyen en cierres de apps. La preparación
+ * es manual; no aplica perfiles de rendimiento ni escribe parámetros del sistema.</p>
  */
 public final class GameList {
 
