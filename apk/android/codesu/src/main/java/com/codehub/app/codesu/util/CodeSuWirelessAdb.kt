@@ -196,6 +196,12 @@ object CodeSuWirelessAdb {
         NotificationManagerCompat.from(context).notify(NOTIFICATION_PAIR, notification)
     }
 
+    /** Removes the inline pairing prompt after Android accepts the pairing code. */
+    @JvmStatic
+    fun dismissCodeEntry(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_PAIR)
+    }
+
     fun progressNotification(context: Context, message: String): Notification {
         ensureChannel(context)
         return NotificationCompat.Builder(context, CHANNEL)
@@ -255,6 +261,7 @@ object CodeSuWirelessAdb {
             progress("Validando el código y creando la identidad ADB de CodeSu…")
             adb.pair(HOST, pairingEndpoint.port, code)
             pairingCompleted = true
+            dismissCodeEntry(app)
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PAIRED, true).apply()
 
             progress("Conectando con el servicio ADB inalámbrico del teléfono…")
@@ -302,12 +309,15 @@ object CodeSuWirelessAdb {
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 throw IllegalStateException("El Binder respondió, pero CodeHub no quedó autorizado como cliente del servidor.")
             }
+            if (!ShizukuPlusUtils.startCodeSuService()) {
+                throw IllegalStateException("El Binder está autorizado, pero CodeService no pudo enlazar su servicio AIDL.")
+            }
         } catch (error: Exception) {
             if (pairingCompleted) {
                 val reason = error.message ?: error.javaClass.simpleName
                 throw PairedServerStartException(
                     if (reason.startsWith("ADB quedó emparejado")) reason
-                    else "ADB quedó emparejado, pero CodeSu no pudo iniciar el Binder: $reason",
+                    else "ADB quedó emparejado, pero CodeSu no pudo preparar CodeService: $reason",
                     error
                 )
             }

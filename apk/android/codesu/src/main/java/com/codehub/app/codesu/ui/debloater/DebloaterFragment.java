@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.CodesuFragmentDebloaterBinding;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -151,20 +152,16 @@ public final class DebloaterFragment extends Fragment {
     }
 
     private boolean hasShizuku() {
-        try {
-            return Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return CodeSuEmbeddedServer.isAuthorized();
     }
 
     private void updateShizukuState() {
         if (binding == null) return;
         boolean running;
-        try { running = Shizuku.pingBinder(); } catch (RuntimeException e) { running = false; }
+        running = CodeSuEmbeddedServer.isConnected();
         boolean authorized = hasShizuku();
-        binding.codesuDebloaterShizukuState.setText(!running ? "Servidor CodeSu detenido"
-                : authorized ? "Servidor CodeSu conectado" : "Binder conectado · acceso no disponible");
+        binding.codesuDebloaterShizukuState.setText(!running ? "CodeService detenido"
+                : authorized ? "CodeService activo" : "CodeService detectado · falta autorización");
         binding.codesuDebloaterShizukuState.setTextColor(ContextCompat.getColor(requireContext(),
                 authorized ? R.color.codesu_badge_recommended : R.color.codesu_badge_advanced));
         binding.codesuDebloaterConnect.setText(!running ? "Iniciar servidor CodeSu"
@@ -173,14 +170,14 @@ public final class DebloaterFragment extends Fragment {
 
     private void connectShizuku() {
         boolean running;
-        try { running = Shizuku.pingBinder(); } catch (RuntimeException e) { running = false; }
+        running = CodeSuEmbeddedServer.isConnected();
         if (!running) {
             Toast.makeText(requireContext(), "Inicia el servidor integrado en Motor CodeSu con Root o ADB.", Toast.LENGTH_LONG).show();
             androidx.navigation.Navigation.findNavController(requireView()).navigate(R.id.navigation_code_engine);
             return;
         }
         if (hasShizuku()) {
-            Toast.makeText(requireContext(), "Shizuku ya está autorizado.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "CodeService ya está autorizado.", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -197,7 +194,7 @@ public final class DebloaterFragment extends Fragment {
         if (!hasShizuku()) {
             allApps.clear();
             applyFilters();
-            Toast.makeText(requireContext(), "Shizuku no está activo o CodeSu no tiene permiso.",
+            Toast.makeText(requireContext(), "CodeService no está activo o CodeHub no tiene autorización.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -337,7 +334,7 @@ public final class DebloaterFragment extends Fragment {
 
     private void requestBatch(int action) {
         if (!hasShizuku()) {
-            Toast.makeText(requireContext(), "Shizuku no está disponible. No se hizo ningún cambio.",
+            Toast.makeText(requireContext(), "CodeService no está disponible. No se hizo ningún cambio.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -348,7 +345,7 @@ public final class DebloaterFragment extends Fragment {
 
     private void confirmAction(int action, List<DebloaterAppInfo> targets) {
         if (!hasShizuku()) {
-            Toast.makeText(requireContext(), "Shizuku no está disponible. No se hizo ningún cambio.",
+            Toast.makeText(requireContext(), "CodeService no está disponible. No se hizo ningún cambio.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -474,7 +471,7 @@ public final class DebloaterFragment extends Fragment {
                         + "EXPERTA: puede afectar funciones importantes. Revisa antes de aplicar.\n\n"
                         + "RETIRADA: desinstalada solo para este usuario; se puede restaurar.\n\n"
                         + "Las sugerencias son locales y orientativas. CodeHub no deshabilita nada automáticamente: "
-                        + "cada acción se confirma y pasa por las protecciones del servicio Shizuku.")
+                        + "cada acción se confirma y pasa por las protecciones de CodeService.")
                 .setPositiveButton("Entendido", null)
                 .show();
     }

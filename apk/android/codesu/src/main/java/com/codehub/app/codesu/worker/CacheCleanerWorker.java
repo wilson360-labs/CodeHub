@@ -75,7 +75,7 @@ public final class CacheCleanerWorker extends Worker {
             SharedPreferences livePrefs = context.getSharedPreferences(
                     CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE);
             livePrefs.edit().putString(CacheCleanerAccessibilityService.KEY_RESULTS, "[]").apply();
-            publish(5, "Turbo Shizuku", "Usando la medición visible", 0, eligible, 0L, 0L);
+            publish(5, "CodeService", "Usando la medición visible", 0, eligible, 0L, 0L);
             CacheCleaner.ClearResult result = CacheCleaner.clearEligibleCaches(context, apps,
                     (completed, total, packageName, finished, accepted, freed, unmeasured) -> {
                         int percent = total == 0 ? 95 : 5 + (int) (completed * 90L / total);
@@ -111,7 +111,7 @@ public final class CacheCleanerWorker extends Worker {
                     .putInt("success_rate", successRate)
                     .putInt("space_rate", spaceRate)
                     .putString(KEY_ERROR, result.failureSummary.isEmpty()
-                            ? (result.cleared == 0 ? "Shizuku no confirmó la limpieza de ninguna app." : "")
+                            ? (result.cleared == 0 ? "CodeService no confirmó la limpieza de ninguna app." : "")
                             : result.failureSummary)
                     .build();
             publish(100, result.failed == 0 ? "Limpieza completada" : "Tanda detenida tras un error",

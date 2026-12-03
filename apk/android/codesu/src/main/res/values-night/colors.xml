@@ -17,6 +17,7 @@
     <color name="codesu_error">#FFE39A8C</color>
     <color name="codesu_badge_system">#FFE39A8C</color>
     <color name="codesu_badge_recommended">#FF9DB99E</color>
+    <color name="codesu_service_active">#FF52D486</color>
     <color name="codesu_badge_advanced">#FFD98A67</color>
     <color name="codesu_badge_expert">#FFE0B392</color>
     <color name="codesu_badge_disabled">#FF94836F</color>

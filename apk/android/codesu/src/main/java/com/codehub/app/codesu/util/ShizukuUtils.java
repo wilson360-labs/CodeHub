@@ -1,7 +1,5 @@
 package com.codehub.app.codesu.util;
 
-import android.content.pm.PackageManager;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
@@ -15,12 +13,7 @@ public class ShizukuUtils {
     private static Process process = null;
 
     public static boolean checkShizuku() {
-        try {
-            return Shizuku.pingBinder()
-                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (Exception e) {
-            return false;
-        }
+        return CodeSuEmbeddedServer.isAuthorized();
     }
 
     public static boolean killApp(String pkgName, int level) {

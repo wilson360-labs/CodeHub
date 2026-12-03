@@ -8,6 +8,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,6 +42,7 @@ public class CodeEngineFragment extends Fragment {
     private FragmentCodeEngineBinding binding;
     private final List<String> gamePackages = new ArrayList<>();
     private boolean taskRunning;
+    private ObjectAnimator serviceDotAnimator;
 
     @Nullable
     @Override
@@ -78,6 +82,7 @@ public class CodeEngineFragment extends Fragment {
 
     @Override
     public void onStop() {
+        stopServiceDotAnimation();
         Shizuku.removeBinderReceivedListener(binderListener);
         super.onStop();
     }
@@ -86,6 +91,7 @@ public class CodeEngineFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        stopServiceDotAnimation();
         binding = null;
         gamePackages.clear();
         super.onDestroyView();
@@ -94,33 +100,60 @@ public class CodeEngineFragment extends Fragment {
     private void refreshConnection() {
         if (binding == null || !isAdded()) return;
         binding.engineModeStatus.setText("CodeSu · servidor integrado · Root o ADB inalámbrico con código");
-        boolean alive = false;
-        boolean authorized = false;
-        try {
-            alive = Shizuku.pingBinder();
-            authorized = alive && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (RuntimeException ignored) {
-            // El binder puede reiniciarse entre la consulta y la lectura del permiso.
-        }
+        boolean alive = CodeSuEmbeddedServer.isConnected();
+        boolean authorized = CodeSuEmbeddedServer.isAuthorized();
         if (!alive) {
             binding.engineShizukuStatus.setText(CodeSuWirelessAdb.isPaired(requireContext())
-                    ? "● Hay un emparejamiento ADB guardado · toca Conectar tareas para comprobarlo y recuperar el Binder."
-                    : "● Servidor CodeSu desconectado · inicia con Root o empareja ADB inalámbrico.");
+                    ? "CodeService desconectado · hay ADB guardado; toca Conectar tareas para recuperarlo."
+                    : "CodeService desconectado · inicia con Root o empareja ADB inalámbrico.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_secondary));
+            setServiceDot(false, false);
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("Empareja una vez desde Depuración inalámbrica. CodeSu recibe el código de seis dígitos en una notificación, crea la identidad ADB local y arranca su servidor Binder como shell. Android puede revocar la sesión si el usuario desactiva u olvida el emparejamiento.");
             return;
         }
         if (authorized) {
-            binding.engineShizukuStatus.setText("● Servidor CodeSu conectado · " + CodeSuEmbeddedServer.backend() + " · Binder activo.");
-            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
             binding.engineShizukuPermission.setText("Volver a emparejar ADB");
-            binding.engineAccessMatrix.setText("Servidor Binder activo · cliente CodeHub autorizado · modo " + CodeSuEmbeddedServer.backend() + ". CodeSu ya puede ejecutar sus tareas permitidas por Android.");
+            if (ShizukuPlusUtils.isCodeServiceConnected()) {
+                binding.engineShizukuStatus.setText("CodeService activo · " + CodeSuEmbeddedServer.backend() + " · CodeHub autorizado.");
+                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
+                setServiceDot(true, true);
+                binding.engineAccessMatrix.setText("CodeService activo · Binder y servicio AIDL verificados · modo " + CodeSuEmbeddedServer.backend() + ". Cache Cleaner, KillMyApps y tareas permitidas usan el mismo servicio local.");
+            } else {
+                binding.engineShizukuStatus.setText("CodeService autorizado · falta iniciar el servicio de tareas.");
+                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+                setServiceDot(true, false);
+                binding.engineAccessMatrix.setText("El Binder y el permiso están listos. Toca «Conectar tareas CodeSu» para enlazar el servicio AIDL antes de mostrar el estado activo.");
+            }
         } else {
-            binding.engineShizukuStatus.setText("Binder detectado, pero CodeHub aún no tiene acceso al servicio.");
+            binding.engineShizukuStatus.setText("CodeService detectado · falta autorización de CodeHub.");
             binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+            setServiceDot(true, false);
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("El Binder respondió sin permiso de cliente. Actualiza CodeHub a un APK que declare API_V23 y vuelve a iniciar el servidor desde CodeSu.");
+        }
+    }
+
+    private void setServiceDot(boolean connected, boolean authorized) {
+        if (binding == null || !isAdded()) return;
+        stopServiceDotAnimation();
+        int color = ContextCompat.getColor(requireContext(), authorized
+                ? R.color.codesu_service_active
+                : connected ? android.R.color.holo_orange_dark : R.color.codesu_text_secondary);
+        binding.engineServiceStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
+        binding.engineServiceStatusDot.setAlpha(1f);
+        if (authorized) {
+            serviceDotAnimator = ObjectAnimator.ofFloat(binding.engineServiceStatusDot, View.ALPHA, 1f, 0.3f, 1f);
+            serviceDotAnimator.setDuration(1000L);
+            serviceDotAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            serviceDotAnimator.start();
+        }
+    }
+
+    private void stopServiceDotAnimation() {
+        if (serviceDotAnimator != null) {
+            serviceDotAnimator.cancel();
+            serviceDotAnimator = null;
         }
     }
 

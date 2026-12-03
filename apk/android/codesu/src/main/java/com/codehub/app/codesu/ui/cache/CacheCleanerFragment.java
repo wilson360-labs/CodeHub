@@ -39,6 +39,7 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.CodesuCacheCleanerBinding;
 import com.codehub.app.codesu.model.CacheAppInfo;
 import com.codehub.app.codesu.util.CacheCleaner;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.service.CacheCleanerAccessibilityService;
 import com.codehub.app.codesu.worker.CacheCleanerWorker;
 import com.google.android.material.card.MaterialCardView;
@@ -151,15 +152,11 @@ public class CacheCleanerFragment extends Fragment {
     }
 
     private boolean isShizukuRunning() {
-        try { return Shizuku.pingBinder(); }
-        catch (RuntimeException e) { return false; }
+        return CodeSuEmbeddedServer.isConnected();
     }
 
     private boolean isShizukuAuthorized() {
-        try {
-            return Shizuku.pingBinder()
-                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (RuntimeException e) { return false; }
+        return CacheCleaner.isShizukuReady();
     }
 
     private void refreshEngineUi() {
@@ -168,17 +165,17 @@ public class CacheCleanerFragment extends Fragment {
         boolean shizukuAuthorized = isShizukuAuthorized();
         boolean accessibilityEnabled = CacheCleanerAccessibilityService.isEnabled(requireContext());
 
-        binding.codesuCacheEngineShizukuStatus.setText(!shizukuRunning ? "Servicio detenido"
-                : shizukuAuthorized ? "Conectado · autorizado" : "Activo · falta permiso");
+        binding.codesuCacheEngineShizukuStatus.setText(!shizukuRunning ? "CodeService detenido"
+                : shizukuAuthorized ? "CodeService activo · autorizado" : "CodeService activo · falta permiso");
         binding.codesuCacheEngineAccessibilityStatus.setText(accessibilityEnabled
                 ? "Servicio autorizado" : "Requiere activación en Android");
-        int readyColor = ContextCompat.getColor(requireContext(), R.color.codesu_accent_text);
+        int readyColor = ContextCompat.getColor(requireContext(), R.color.codesu_service_active);
         int waitingColor = Color.parseColor("#C77722");
         binding.codesuCacheEngineShizukuStatus.setTextColor(shizukuAuthorized ? readyColor : waitingColor);
         binding.codesuCacheEngineAccessibilityStatus.setTextColor(accessibilityEnabled ? readyColor : waitingColor);
         setEngineCardSelected(binding.codesuCacheEngineShizuku, shizukuAuthorized);
         setEngineCardSelected(binding.codesuCacheEngineAccessibility, accessibilityEnabled);
-        binding.codesuCacheEngineSummary.setText("En cada limpieza eliges cómo ejecutarla: Shizuku en segundo plano o Turbo Tasker por Accesibilidad app por app.");
+        binding.codesuCacheEngineSummary.setText("En cada limpieza eliges cómo ejecutarla: CodeService en segundo plano o Turbo Tasker por Accesibilidad app por app.");
         binding.codesuCacheKeepScreenOn.setVisibility(View.VISIBLE);
         binding.codesuCacheScreenHint.setVisibility(View.VISIBLE);
         binding.codesuCacheEngineAction.setText("Configurar motores");
@@ -207,7 +204,7 @@ public class CacheCleanerFragment extends Fragment {
     private void showEngineSetupChooser() {
         if (binding == null || cleaning) return;
         new AlertDialog.Builder(requireContext()).setTitle("Configurar motor")
-                .setItems(new String[]{"Shizuku", "Accesibilidad · Turbo Tasker"}, (dialog, which) ->
+        .setItems(new String[]{"CodeService", "Accesibilidad · Turbo Tasker"}, (dialog, which) ->
                         configureEngine(which == 0 ? ENGINE_SHIZUKU : ENGINE_ACCESSIBILITY))
                 .setNegativeButton("Cancelar", null).show();
     }
@@ -229,7 +226,7 @@ public class CacheCleanerFragment extends Fragment {
         }
         try { Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST); }
         catch (RuntimeException e) {
-            Toast.makeText(requireContext(), "No se pudo solicitar el permiso de Shizuku.", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "No se pudo solicitar autorización para CodeService.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -358,7 +355,7 @@ public class CacheCleanerFragment extends Fragment {
                     binding.codesuCacheCleanButton.setVisibility(appsWithCache > 0 ? View.VISIBLE : View.GONE);
                     binding.codesuCacheCleanButton.setEnabled(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R);
                     binding.codesuCacheSafetyNote.setText(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                            ? "Turbo Shizuku · limpieza secuencial estable. Recomendable: caché >1 MB; no recomendable: servicios protegidos. No desinstala apps ni borra datos o sesiones."
+                            ? "CodeService · limpieza secuencial. Recomendable: caché >1 MB; protegemos servicios críticos. No desinstala apps ni borra datos o sesiones."
                             : "La limpieza selectiva con exclusión de apps protegidas requiere Android 11+. Puedes consultar los tamaños.");
                     if (Build.VERSION.SDK_INT >= 36)
                         binding.codesuCacheSafetyNote.append(" En Android 16 se excluyen las apps del sistema para proteger la interfaz y servicios OEM.");
@@ -450,7 +447,7 @@ public class CacheCleanerFragment extends Fragment {
     private void showCleanupEngineChooser(List<CacheAppInfo> targets, long estimate) {
         if (binding == null || cleaning) return;
         new AlertDialog.Builder(requireContext()).setTitle("¿Cómo quieres ejecutar esta limpieza?")
-                .setItems(new String[]{"Shizuku · limpieza directa", "Accesibilidad · Turbo Tasker"}, (dialog, which) -> {
+                .setItems(new String[]{"CodeService · limpieza directa", "Accesibilidad · Turbo Tasker"}, (dialog, which) -> {
                     if (which == 0) {
                         if (!CacheCleaner.isShizukuReady()) {
                             configureEngine(ENGINE_SHIZUKU);
@@ -471,12 +468,12 @@ public class CacheCleanerFragment extends Fragment {
     private void confirmShizukuCleaner(List<CacheAppInfo> targets, long estimate) {
         if (!CacheCleaner.isShizukuReady()) {
             refreshEngineUi();
-            Toast.makeText(requireContext(), "Shizuku dejó de estar autorizado. Comprueba el motor y vuelve a intentar.", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "CodeService dejó de estar autorizado. Comprueba el motor y vuelve a intentar.", Toast.LENGTH_LONG).show();
             return;
         }
-        String message = "Turbo Shizuku limpiará las " + targets.size() + " apps seguras sobre 1 MB usando la medición visible ("
+        String message = "CodeService limpiará las " + targets.size() + " apps seguras sobre 1 MB usando la medición visible ("
                 + CacheAppAdapter.formatBytes(estimate) + "). El borrado se ejecuta en segundo plano. No se volverá a medir antes del borrado; los datos y sesiones se conservan.";
-        new AlertDialog.Builder(requireContext()).setTitle("Turbo Shizuku")
+        new AlertDialog.Builder(requireContext()).setTitle("CodeService")
                 .setMessage(message).setNegativeButton("Cancelar", null)
                 .setPositiveButton("Limpiar ahora", (dialog, which) -> runGlobalCacheClear(targets))
                 .show();
@@ -500,11 +497,11 @@ public class CacheCleanerFragment extends Fragment {
         if (binding == null || cleaning) return;
         if (!CacheCleaner.isShizukuReady()) {
             refreshEngineUi();
-            Toast.makeText(requireContext(), "Shizuku no está disponible. La limpieza no se inició.", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "CodeService no está disponible. La limpieza no se inició.", Toast.LENGTH_LONG).show();
             return;
         }
         cleaning = true;
-        setCleanupUi("Turbo Shizuku · usando medición visible", 0);
+        setCleanupUi("CodeService · usando medición visible", 0);
         String snapshotId = null;
         try {
             snapshotId = CacheCleaner.saveCleanupSnapshot(requireContext(), targets);
@@ -518,7 +515,7 @@ public class CacheCleanerFragment extends Fragment {
         } catch (Exception e) {
             if (snapshotId != null) CacheCleaner.removeCleanupSnapshot(requireContext(), snapshotId);
             resetCleanupUi();
-            Toast.makeText(requireContext(), "No se pudo iniciar Turbo Shizuku: "
+            Toast.makeText(requireContext(), "No se pudo iniciar CodeService: "
                     + (e.getMessage() == null ? "error del sistema" : e.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
@@ -804,7 +801,7 @@ public class CacheCleanerFragment extends Fragment {
                 : state == WorkInfo.State.SUCCEEDED
                 ? "Limpieza parcial · " + cleared + " órdenes aceptadas · " + CacheAppAdapter.formatBytes(freed) + " liberados verificados"
                 : state == WorkInfo.State.CANCELLED ? "Limpieza cancelada por el usuario"
-                : "Limpieza no completada · " + (error == null ? "Shizuku no confirmó el borrado." : error);
+                : "Limpieza no completada · " + (error == null ? "CodeService no confirmó el borrado." : error);
         binding.codesuCacheProgress.setProgress(state == WorkInfo.State.SUCCEEDED ? 100 : 0);
         binding.codesuCacheProgressText.setText(state == WorkInfo.State.SUCCEEDED ? "100% · Tarea finalizada" : "Limpieza detenida");
         binding.codesuCacheResult.setText(result + (failed > 0 ? " · " + failed + " órdenes rechazadas" : "")

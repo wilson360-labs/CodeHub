@@ -31,9 +31,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import com.codehub.app.codesu.model.CacheAppInfo;
-import rikka.shizuku.Shizuku;
 
-/** Shizuku cache operations. It never invokes app-data clearing commands. */
+/** CodeService cache operations. It never invokes app-data clearing commands. */
 public final class CacheCleaner {
 
     public static final long DEEP_CLEAN_MIN_CACHE_BYTES = 1024L * 1024L;
@@ -275,12 +274,7 @@ public final class CacheCleaner {
     }
 
     public static boolean isShizukuReady() {
-        try {
-            return Shizuku.pingBinder()
-                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return CodeSuEmbeddedServer.isAuthorized();
     }
 
     /** Limpieza estilo Cache Cleaner (zip): global (freeStorage/binder + trim-caches) y/o per-app con verificación. */
@@ -294,7 +288,9 @@ public final class CacheCleaner {
                                                     CancellationCheck cancellation) throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
             throw new IllegalStateException("La limpieza selectiva con protección de apps requiere Android 11 o posterior.");
-        if (!isShizukuReady()) throw new SecurityException("Shizuku no está activo o CodeSu no tiene autorización.");
+        if (!isShizukuReady()) throw new SecurityException("CodeService no está activo o CodeHub no tiene autorización.");
+        if (!ShizukuPlusUtils.startCodeSuService())
+            throw new IllegalStateException("CodeService no pudo iniciar su servicio AIDL de tareas.");
 
         List<CacheAppInfo> targets = new ArrayList<>();
         Set<String> protectedPackages = getProtectedPackages(context);
@@ -313,20 +309,10 @@ public final class CacheCleaner {
         int unmeasured = 0;
         List<String> failures = new ArrayList<>();
 
-        long beforeTotal = sumCacheBytesSafe(context, targets);
-        // Ruta global primero en lotes grandes (como zip): binder freeStorageAndNotify + fallback trim-caches.
-        // No borra datos/sesiones; solo recorte de caché. Se omite si no hay candidatos o lote pequeño.
-        if (targets.size() >= 10 && targetBytes > 50L * 1024L * 1024L) {
-            if (listener != null) listener.onProgress(0, targets.size(), "Limpieza global", false, false, 0L, 0);
-            runGlobalTrim(context, targets, beforeTotal, listener, cancellation);
-            if (cancellation != null && cancellation.isCancelled())
-                throw new InterruptedException("Limpieza cancelada por el usuario.");
-        }
-
-        // Per-app estilo zip: binder deleteAsUser -> pm clear --cache-only --user 0 -> --user current -> combinado
+        // CodeService procesa cada paquete por su AIDL. No ejecutar primero el
+        // recorte global: añade hasta 36 s de espera y vuelve a tocar las mismas apps.
         long[] freedRef = new long[]{0L};
         int[] unmeasuredRef = new int[]{0};
-        int consecutiveFailures = 0;
         for (int index = 0; index < targets.size(); index++) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
@@ -341,10 +327,8 @@ public final class CacheCleaner {
             }
             if (cleared) {
                 success++;
-                consecutiveFailures = 0;
             } else {
                 failure++;
-                consecutiveFailures++;
                 if (failures.size() < 5) failures.add(target.label + " (" + target.packageName + "): sin efecto confirmado");
                 if (listener != null) listener.onProgress(index + 1, targets.size(), target.packageName,
                         true, false, freedRef[0], unmeasuredRef[0]);
@@ -352,58 +336,14 @@ public final class CacheCleaner {
             if (index + 1 < targets.size()) {
                 if (cancellation != null && cancellation.isCancelled())
                     throw new InterruptedException("Limpieza cancelada por el usuario.");
-                long pause = cleared ? 700L : 2000L;
-                if (consecutiveFailures >= 2) pause = Math.max(pause, 3500L);
+                long pause = 150L;
                 try { Thread.sleep(pause); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw ie; }
             }
         }
         long verifiedFreed = freedRef[0];
         unmeasured = unmeasuredRef[0];
-        if (verifiedFreed <= 0L) {
-            long afterTotal = sumCacheBytesSafe(context, targets);
-            verifiedFreed = Math.max(0L, beforeTotal - afterTotal);
-        }
         String failureSummary = android.text.TextUtils.join("\n", failures);
         return new ClearResult(success, failure, verifiedFreed, unmeasured, targetBytes, failureSummary);
-    }
-
-    /** Recorte global estilo zip: binder freeStorageAndNotify (espera/poll) y fallback trim-caches. */
-    public static long runGlobalTrim(Context context, List<CacheAppInfo> targets, long beforeBytes,
-                                     ProgressListener listener, CancellationCheck cancellation) {
-        if (cancellation != null && cancellation.isCancelled()) return -1L;
-        String freeRes = ShizukuPlusUtils.freeStorageAndNotify();
-        if (looksEffective(freeRes)) {
-            for (int i = 0; i < 12; i++) {
-                if (cancellation != null && cancellation.isCancelled()) return -1L;
-                try { Thread.sleep(3000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return -1L; }
-                long now = sumCacheBytesSafe(context, targets);
-                long freed = Math.max(0L, beforeBytes - now);
-                if (freed >= Math.max(2L * 1024L * 1024L, beforeBytes / 10L) || (beforeBytes > 0 && now * 5L <= beforeBytes)) {
-                    return freed;
-                }
-                if (listener != null) listener.onProgress(0, targets.size(), "Limpieza global", false, false, freed, 0);
-            }
-        }
-        if (cancellation != null && cancellation.isCancelled()) return -1L;
-        String trimRes = ShizukuPlusUtils.trimCaches(0L);
-        if (looksEffective(trimRes) || trimRes == null || trimRes.trim().isEmpty()) {
-            try { Thread.sleep(1500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return -1L; }
-            long now = sumCacheBytesSafe(context, targets);
-            return Math.max(0L, beforeBytes - now);
-        }
-        try { Thread.sleep(1500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return -1L; }
-        long now = sumCacheBytesSafe(context, targets);
-        long freed = Math.max(0L, beforeBytes - now);
-        return freed > 0 ? freed : -1L;
-    }
-
-    public static long sumCacheBytesSafe(Context context, List<CacheAppInfo> apps) {
-        long total = 0L;
-        for (CacheAppInfo app : apps) {
-            try { total += queryCacheBytes(context, app.packageName); }
-            catch (Exception ignored) { total += Math.max(0L, app.cacheBytes); }
-        }
-        return total;
     }
 
     private static boolean clearOneAppZipStyle(Context context, CacheAppInfo target, ProgressListener listener,
@@ -411,51 +351,28 @@ public final class CacheCleaner {
                                                CancellationCheck cancellation) throws InterruptedException {
         if (cancellation != null && cancellation.isCancelled())
             throw new InterruptedException("Limpieza cancelada por el usuario.");
-        long start = target.cacheBytes;
-        try { start = Math.max(start, queryCacheBytes(context, target.packageName)); } catch (Exception ignored) { }
+        // Reutiliza el escaneo ya mostrado en pantalla.
+        long start = Math.max(0L, target.cacheBytes);
         if (listener != null) listener.onProgress(index, total, target.packageName, false, false, verifiedFreedRef[0], unmeasuredRef[0]);
-
-        // 1) binder directo (deleteApplicationCacheFilesAsUser)
-        ShizukuPlusUtils.clearAppCacheBinder(target.packageName);
+        // Una llamada al servicio protegido agrupa Binder y el fallback PackageManager.
+        String detail = ShizukuPlusUtils.clearAppCacheDetailed(target.packageName, target.cacheBytes);
         if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-        if (awaitAndVerifyDrop(context, target.packageName, start, cancellation)) {
+        boolean measuredDrop = awaitAndVerifyDrop(context, target.packageName, start, cancellation);
+        if (measuredDrop || looksEffective(detail)) {
             recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
             if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
             return true;
         }
-        // 2) pm clear --cache-only --user 0
-        ShizukuPlusUtils.clearAppCacheShell(target.packageName, "0", target.cacheBytes);
-        if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-        if (awaitAndVerifyDrop(context, target.packageName, start, cancellation)) {
-            recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
-            return true;
-        }
-        // 3) pm clear --cache-only --user current
-        String d = ShizukuPlusUtils.clearAppCacheShell(target.packageName, "current", target.cacheBytes);
-        if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-        if (awaitAndVerifyDrop(context, target.packageName, start, cancellation) || looksEffective(d)) {
-            recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
-            return true;
-        }
-        // 4) combinado/compat
-        d = ShizukuPlusUtils.clearAppCacheDetailed(target.packageName, target.cacheBytes);
-        if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-        if (awaitAndVerifyDrop(context, target.packageName, start, cancellation) || looksEffective(d)) {
-            recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
-            return true;
-        }
+        if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
         return false;
     }
 
     private static boolean awaitAndVerifyDrop(Context context, String pkg, long start,
                                               CancellationCheck cancellation) throws InterruptedException {
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 4; i++) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
-            try { Thread.sleep(1000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
+            try { Thread.sleep(500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
             try {
                 long now = queryCacheBytes(context, pkg);
                 if (start <= 0L) return true;
@@ -471,19 +388,10 @@ public final class CacheCleaner {
         try {
             long now = queryCacheBytes(context, target.packageName);
             long freed = Math.max(0L, start - now);
-            if (freed == 0L && start > 0L) freed = Math.min(start, target.cacheBytes);
             verifiedFreedRef[0] += freed;
         } catch (Exception ignored) {
             unmeasuredRef[0]++;
-            if (start > 0L) verifiedFreedRef[0] += Math.min(start, target.cacheBytes);
         }
-    }
-
-    /** Compat: trim-caches directo. Flujo principal usa runGlobalTrim/clearEligibleCaches. */
-    public static String runTrimCachesCommand(CancellationCheck cancellation) {
-        String res = ShizukuPlusUtils.trimCaches(0L);
-        if (cancellation != null && cancellation.isCancelled()) return "Limpieza cancelada por el usuario.";
-        return res == null ? "" : res;
     }
 
     public static boolean isDeepCleanCandidate(CacheAppInfo app) {

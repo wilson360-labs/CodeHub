@@ -1,6 +1,7 @@
 package com.codehub.app.codesu.util;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -18,6 +19,14 @@ public final class CodeSuEmbeddedServer {
     public static boolean isConnected() {
         try { return Shizuku.pingBinder(); }
         catch (RuntimeException ignored) { return false; }
+    }
+
+    /** True only when CodeHub can use the Binder for its CodeService operations. */
+    public static boolean isAuthorized() {
+        try {
+            return Shizuku.pingBinder()
+                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (RuntimeException ignored) { return false; }
     }
 
     /** Describes the actual UID backing the connected server. */

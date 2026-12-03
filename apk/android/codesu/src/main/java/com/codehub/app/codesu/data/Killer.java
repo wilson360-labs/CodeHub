@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.model.AppInfo;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 import com.codehub.app.codesu.util.ShizukuUtils;
 import com.codehub.app.codesu.util.SuUtils;
@@ -19,6 +20,12 @@ public class Killer {
     private static boolean checkAccess(int levelOverride) {
         killerMode = App.settings.getInt(App.KILLER_MODE, 1);
         killLevel = levelOverride >= 0 ? levelOverride : App.settings.getInt(App.KILLER_LEVEL, 1);
+        // CodeSu exposes an authorized Shizuku-compatible Binder, not a local `su` binary.
+        // Prefer the CodeService AIDL route whenever that embedded Binder is ready.
+        if (CodeSuEmbeddedServer.isAuthorized()) {
+            killerMode = 3;
+            return true;
+        }
         if (killerMode == 1)
             return SuUtils.checkSU();
         if (killerMode == 2)

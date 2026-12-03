@@ -31,6 +31,7 @@ import com.codehub.app.codesu.databinding.FragmentSettingsBinding;
 import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.BackupManager;
 import com.codehub.app.codesu.util.CapsuleToast;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import rikka.shizuku.Shizuku;
 
 public class SettingsFragment extends Fragment {
@@ -80,41 +81,41 @@ public class SettingsFragment extends Fragment {
         boolean available = false;
         boolean granted = false;
         try {
-            available = Shizuku.pingBinder();
-            granted = available && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+            available = CodeSuEmbeddedServer.isConnected();
+            granted = CodeSuEmbeddedServer.isAuthorized();
         } catch (RuntimeException ignored) {
-            // Shizuku can become unavailable between pingBinder and permission check.
+            // El Binder puede reiniciarse entre disponibilidad y autorización.
         }
         if (!available) {
             binding.shizukuStatus.setText("Servidor CodeSu detenido. Inícialo desde Motor CodeSu con Root o ADB.");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
             binding.shizukuPermissionButton.setText("Abrir Motor CodeSu");
         } else if (granted) {
-            binding.shizukuStatus.setText("Servicio activo · permiso concedido");
-            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
+            binding.shizukuStatus.setText("CodeService Binder activo · autorización concedida");
+            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
             binding.shizukuPermissionButton.setText("Autorizado");
         } else {
-            binding.shizukuStatus.setText("Servicio activo · permiso pendiente");
+            binding.shizukuStatus.setText("CodeService activo · autorización pendiente");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
             binding.shizukuPermissionButton.setText("Conceder acceso");
         }
     }
 
     private void requestShizukuAccess() {
-        if (!Shizuku.pingBinder()) {
+        if (!CodeSuEmbeddedServer.isConnected()) {
             androidx.navigation.Navigation.findNavController(requireView())
                     .navigate(R.id.navigation_code_engine);
             updateShizukuStatus();
             return;
         }
         try {
-            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+            if (CodeSuEmbeddedServer.isAuthorized()) {
                 updateShizukuStatus();
                 return;
             }
             CapsuleToast.showInfo(requireActivity(), "Inicia el servidor integrado desde Motor CodeSu y vuelve a comprobar el estado.");
         } catch (RuntimeException e) {
-            binding.shizukuStatus.setText("No se pudo pedir el permiso. Reinicia Shizuku y reintenta.");
+            binding.shizukuStatus.setText("No se pudo pedir autorización para CodeService. Reinicia el servidor integrado y reintenta.");
         }
     }
 

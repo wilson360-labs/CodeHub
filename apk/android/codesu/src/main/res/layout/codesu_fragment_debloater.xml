@@ -62,7 +62,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minWidth="0dp"
-                            android:text="Conecta Shizuku para cargar las apps del sistema."
+                            android:text="Conecta CodeService para cargar las apps del sistema."
                             android:textColor="@color/codesu_text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -77,7 +77,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="8dp"
                         android:paddingBottom="4dp"
-                        android:text="Shizuku"
+                        android:text="CodeService"
                         android:textColor="@color/codesu_accent_text"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -217,7 +217,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="36dp"
-                        android:text="Conectar Shizuku"
+                android:text="Conectar CodeService"
                         android:textSize="12sp"
                         app:cornerRadius="10dp" />
 

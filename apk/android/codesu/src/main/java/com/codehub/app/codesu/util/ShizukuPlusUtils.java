@@ -2,7 +2,6 @@ package com.codehub.app.codesu.util;
 
 import android.content.ComponentName;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.os.IBinder;
 
 import java.util.ArrayList;
@@ -46,12 +45,12 @@ public class ShizukuPlusUtils {
     }
 
     public static boolean checkShizuku() {
-        try {
-            return Shizuku.pingBinder()
-                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (Exception e) {
-            return false;
-        }
+        return CodeSuEmbeddedServer.isAuthorized();
+    }
+
+    /** Whether the restricted CodeService AIDL process is already bound and ready. */
+    public static boolean isCodeServiceConnected() {
+        return checkShizuku() && killAppService != null;
     }
 
     /** Starts CodeSu's restricted AIDL UserService after Shizuku has authorized this app. */
@@ -131,7 +130,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String manageSystemApp(String packageName, int action) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.manageSystemApp(packageName, action);
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -142,7 +141,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String clearAppCacheDetailed(String packageName, long estimatedCacheBytes) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheDetailedWithEstimate(packageName, estimatedCacheBytes);
             return result == null ? "Shizuku no devolvió el resultado de Package Manager." : result;
@@ -159,7 +158,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String clearAppCacheBinder(String packageName) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheBinder(packageName);
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -170,7 +169,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String clearAppCacheShell(String packageName, String user, long estimatedCacheBytes) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheShell(packageName, user, estimatedCacheBytes);
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -181,7 +180,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String freeStorageAndNotify() {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.freeStorageAndNotify();
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -192,7 +191,7 @@ public class ShizukuPlusUtils {
     }
 
     public static String trimCaches(long bytes) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.trimCaches(bytes);
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -204,7 +203,7 @@ public class ShizukuPlusUtils {
 
     /** CodeEngine: lectura acotada de ajustes del sistema. "" cuando no hay valor. */
     public static String getSystemSetting(String namespace, String key) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.getSystemSetting(namespace, key);
             return result == null ? "" : result;
@@ -216,7 +215,7 @@ public class ShizukuPlusUtils {
 
     /** CodeEngine: escritura acotada de ajustes del sistema. "" cuando funciona. */
     public static String setSystemSetting(String namespace, String key, String value) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.setSystemSetting(namespace, key, value);
             return result == null ? "Shizuku no devolvió resultado." : result;
@@ -228,7 +227,7 @@ public class ShizukuPlusUtils {
 
     /** CodeEngine: Doze forzado solo con permiso shell y siempre reversible. */
     public static String forceDeviceIdle(boolean force) {
-        if (!ensureServiceBound()) return "El servicio Shizuku de CodeSu no está conectado.";
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.forceDeviceIdle(force);
             return result == null ? "Shizuku no devolvió resultado." : result;
