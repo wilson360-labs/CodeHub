@@ -1,6 +1,6 @@
 # CODEHUB â€” Documento Estructural
 > **Para uso de IA asistente.** Lee este archivo ANTES de modificar cualquier archivo del proyecto.  
-> Ãšltima actualizaciÃ³n: Agosto 2026 Â· Autor: Wilson.E Â· wilson.e360labs@gmail.com
+> Última actualización: Diciembre 2026 · Autor: Wilson.E · wilson360-labs.vercel.app
 
 ---
 
@@ -592,10 +592,10 @@ Sitemap: https://wilson360-labs.vercel.app/sitemap.xml
 
 ## 13. Contacto y servicios
 
-- **Email:** wilson.e360labs@gmail.com
-- **WhatsApp:** +502 3513 1808
-- **LinkedIn / GitHub:** wilson.e360labs
-- **Servicios:** Desarrollo web, landing pages, tiendas online, bots IA, automatizaciÃ³n Python
+- **Formulario de contacto:** https://wilson360-labs.vercel.app/#contact-developer
+- **Web:** https://wilson360-labs.vercel.app
+- **GitHub:** wilson360-labs
+- **Servicios:** Desarrollo web, landing pages, tiendas online, bots IA, automatización Python
 
 ---
 

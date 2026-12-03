@@ -3,6 +3,7 @@ Allow: /
 Allow: /privacy
 Allow: /terms
 Allow: /guias
+Allow: /guias/
 
 Disallow: /backend/
 Disallow: /python/

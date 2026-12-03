@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var granted = false;
+      try { granted = localStorage.getItem('ch_consent') === 'accepted'; } catch (e) {}
+      gtag('consent', 'default', {
+        'ad_storage': granted ? 'granted' : 'denied',
+        'ad_user_data': granted ? 'granted' : 'denied',
+        'ad_personalization': granted ? 'granted' : 'denied',
+        'analytics_storage': granted ? 'granted' : 'denied',
+        'wait_for_update': 500
+      });
+    })();
+  </script>
+  <!-- Google AdSense — Auto Ads vía gtag (respeta Consent Mode v2; no se carga en WebView/APK) -->
+  <script>
+    (function () {
+      if (typeof window.CodeHubNative !== 'undefined' || window.__apkNative) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('config', 'ca-pub-3780093322926832');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Qué corre en tu navegador y qué no — Guías de CodeHub</title>
+  <meta name="description" content="Qué herramientas de CodeHub funcionan sin salir de tu pestaña y cuáles envían datos a un tercero. Cómo comprobarlo tú mismo.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://wilson360-labs.vercel.app/guias/herramientas-locales">
+  <meta name="author" content="Wilson.E">
+  <meta name="date" content="2026-10-18">
+  <meta itemprop="dateModified" content="2026-10-18">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Qué corre en tu navegador y qué no">
+  <meta property="og:description" content="Qué herramientas de CodeHub funcionan sin salir de tu pestaña y cuáles envían datos a un tercero. Cómo comprobarlo tú mismo.">
+  <meta property="og:url" content="https://wilson360-labs.vercel.app/guias/herramientas-locales">
+  <meta property="og:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <meta property="og:site_name" content="CodeHub by Wilson.E">
+  <meta property="og:locale" content="es_GT">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Qué corre en tu navegador y qué no">
+  <meta name="twitter:description" content="Qué herramientas de CodeHub funcionan sin salir de tu pestaña y cuáles envían datos a un tercero. Cómo comprobarlo tú mismo.">
+  <meta name="twitter:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <link rel="icon" type="image/png" href="../../splash/codehub.png">
+  <link rel="stylesheet" href="../../fonts/codehub-fonts.css?v=20260906">
+  <link rel="stylesheet" href="../../css/guias.css?v=20261203a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://wilson360-labs.vercel.app/guias/herramientas-locales#article",
+      "headline": "Qué corre en tu navegador y qué no",
+      "description": "Qué herramientas de CodeHub funcionan sin salir de tu pestaña y cuáles envían datos a un tercero. Cómo comprobarlo tú mismo.",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-10-18",
+      "inLanguage": "es-GT",
+      "articleSection": "Herramientas",
+      "image": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://wilson360-labs.vercel.app/guias/herramientas-locales"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/acerca",
+        "jobTitle": "Desarrollador Web Full Stack",
+        "sameAs": [
+          "https://github.com/wilson360-labs"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://wilson360-labs.vercel.app/splash/codehub.png"
+        }
+      },
+      "isPartOf": {
+        "@id": "https://wilson360-labs.vercel.app/guias#page"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://wilson360-labs.vercel.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guías",
+          "item": "https://wilson360-labs.vercel.app/guias"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Qué corre en tu navegador y qué no",
+          "item": "https://wilson360-labs.vercel.app/guias/herramientas-locales"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+<nav class="top-nav">
+  <a href="/">CodeHub</a>
+  <span class="sep">/</span>
+  <a href="/guias">Guías</a>
+  <span class="sep">/</span>
+  <span>Qué corre en tu navegador y qué no</span>
+</nav>
+
+<header class="article-hero">
+  <div class="hero-eyebrow">// guía · Herramientas</div>
+  <h1>Qué corre en tu navegador y qué no</h1>
+  <p>Qué herramientas de CodeHub funcionan sin salir de tu pestaña y cuáles envían datos a un tercero. Cómo comprobarlo tú mismo.</p>
+</header>
+
+<main class="page-wrap">
+<article id="herramientas-locales">
+<p class="meta">
+      <time datetime="2026-10-18">18 oct 2026</time>
+      <span class="sep">·</span> actualizado <span class="sep">·</span> /tools <span class="sep">·</span> lectura 4 min
+    </p>
+    
+    <p>La página de herramientas de CodeHub mezcla dos tipos de utilidades. Conviene saber cuál es cuál antes de pegar un secreto, y también antes de asumir que «es local» significa algo más de lo que significa.</p>
+    <h3>Locales: el cálculo nunca sale de la pestaña</h3>
+    <p>Generador y verificador de contraseñas, codificador y decodificador de Base64, generador de UUID, hashes SHA-256, formateador y validador de JSON, probador de expresiones regulares, temporizador pomodoro y conversor de unidades. En todos esos, el JavaScript se ejecuta en el hilo de la pestaña y no se hace ninguna petición de red con el dato que introduces.</p>
+    <p>Puedes comprobarlo tú mismo: abre las herramientas de red del navegador, marca «Preserve log», y ve el listado mientras escribes. En las herramientas locales no verás ninguna petición saliente con tu contenido. Esa verificación es la única razón por la que confío en ellas para un borrador.</p>
+    <h3>Con red: lo que viaja y quién lo recibe</h3>
+    <p>Clima, consulta de IP, resolución DNS, traducción, generación de imágenes y el chat JARVIS sí salen de la pestaña. Algunas van a APIs públicas y otras a nuestro backend. Traducir un texto implica que ese texto llegue a un tercero; generar una imagen implica que el prompt lo procese un modelo remoto.</p>
+    <p><strong>No pongas tokens de cliente, cookies de sesión, documentos privados ni credenciales en esos campos.</strong> No porque el sitio las robe, sino porque el proveedor de la función las ve por definición.</p>
+    <h3>Lo que «local» no garantiza</h3>
+    <p>No ofrezco privacidad absoluta. El navegador sigue siendo un entorno donde pueden estar instaladas extensiones, y una extensión con permisos de lectura en la página puede ver lo que escribes en un campo. Para un secreto de producción uso un gestor de contraseñas con bloqueo biométrico, no un generador web, aunque el mío sea local. La herramienta sirve para un borrador rápido o para enseñar cómo se ve una cadena aleatoria de veinte caracteres, no para custodiar una clave maestra.</p>
+    <p>Si una utilidad pide un permiso del sistema (ubicación para el clima, por ejemplo), es el navegador quien hace la pregunta y quien revoca. CodeHub no instala un servicio oculto ni guarda el resultado. El detalle de cookies y de terceros está en la <a href="/privacy">política de privacidad</a>, y la parte importante es la tabla de proveedores: cada uno con su finalidad y su duración.</p>
+</article>
+
+<div class="author-box">
+  <strong>Wilson.E</strong> — desarrollador web full stack en Ciudad de Guatemala. Escribo estas guías a partir del mantenimiento real de CodeHub, no de la documentación de terceros. <a href="/acerca">Más sobre el autor</a>.
+</div>
+
+<nav class="related" aria-label="Otras guías">
+  <h2>Seguir leyendo</h2>
+  <ul>
+      <li><a href="/guias/freelance-gt">Qué pido cuando cotizo un sitio en Guatemala</a></li>
+      <li><a href="/guias/android-foss">Cómo elijo apps Android de GitHub Releases</a></li>
+      <li><a href="/guias/passwords">Contraseñas que sí resisten un dump filtrado</a></li>
+  </ul>
+</nav>
+
+<nav class="article-nav">
+  <a href="/guias">← Todas las guías</a>
+  <a href="/#contact-developer">Contacto</a>
+</nav>
+</main>
+
+<footer>
+  <span>&copy; 2026 Wilson.E · CodeHub</span>
+  &nbsp;·&nbsp;
+  <a href="/guias">Guías</a>
+  &nbsp;·&nbsp;
+  <a href="/comunidad">Comunidad</a>
+  &nbsp;·&nbsp;
+  <a href="/acerca">Acerca de</a>
+  &nbsp;·&nbsp;
+  <a href="/privacy">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="/">Inicio</a>
+</footer>
+<script src="../../js/unity-ads.js?v=20261015c" defer></script>
+<script src="../../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../../js/connection-alert.js?v=20260810a" defer></script>
+<script src="../../js/sw-update.js?v=20261015a" defer></script>
+</body>
+</html>

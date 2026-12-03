@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var granted = false;
+      try { granted = localStorage.getItem('ch_consent') === 'accepted'; } catch (e) {}
+      gtag('consent', 'default', {
+        'ad_storage': granted ? 'granted' : 'denied',
+        'ad_user_data': granted ? 'granted' : 'denied',
+        'ad_personalization': granted ? 'granted' : 'denied',
+        'analytics_storage': granted ? 'granted' : 'denied',
+        'wait_for_update': 500
+      });
+    })();
+  </script>
+  <!-- Google AdSense — Auto Ads vía gtag (respeta Consent Mode v2; no se carga en WebView/APK) -->
+  <script>
+    (function () {
+      if (typeof window.CodeHubNative !== 'undefined' || window.__apkNative) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('config', 'ca-pub-3780093322926832');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comunidad viva: verificación, avisos y seguridad responsable — Guías de CodeHub</title>
+  <meta name="description" content="Qué significan los sellos Verificado, Revisado y Externo del catálogo, cómo se publican avisos y cómo reportar una vulnerabilidad.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://wilson360-labs.vercel.app/guias/comunidad-viva">
+  <meta name="author" content="Wilson.E">
+  <meta name="date" content="2026-10-18">
+  <meta itemprop="dateModified" content="2026-10-18">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Comunidad viva: verificación, avisos y seguridad responsable">
+  <meta property="og:description" content="Qué significan los sellos Verificado, Revisado y Externo del catálogo, cómo se publican avisos y cómo reportar una vulnerabilidad.">
+  <meta property="og:url" content="https://wilson360-labs.vercel.app/guias/comunidad-viva">
+  <meta property="og:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <meta property="og:site_name" content="CodeHub by Wilson.E">
+  <meta property="og:locale" content="es_GT">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Comunidad viva: verificación, avisos y seguridad responsable">
+  <meta name="twitter:description" content="Qué significan los sellos Verificado, Revisado y Externo del catálogo, cómo se publican avisos y cómo reportar una vulnerabilidad.">
+  <meta name="twitter:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <link rel="icon" type="image/png" href="../../splash/codehub.png">
+  <link rel="stylesheet" href="../../fonts/codehub-fonts.css?v=20260906">
+  <link rel="stylesheet" href="../../css/guias.css?v=20261203a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://wilson360-labs.vercel.app/guias/comunidad-viva#article",
+      "headline": "Comunidad viva: verificación, avisos y seguridad responsable",
+      "description": "Qué significan los sellos Verificado, Revisado y Externo del catálogo, cómo se publican avisos y cómo reportar una vulnerabilidad.",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-10-18",
+      "inLanguage": "es-GT",
+      "articleSection": "Comunidad",
+      "image": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://wilson360-labs.vercel.app/guias/comunidad-viva"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/acerca",
+        "jobTitle": "Desarrollador Web Full Stack",
+        "sameAs": [
+          "https://github.com/wilson360-labs"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://wilson360-labs.vercel.app/splash/codehub.png"
+        }
+      },
+      "isPartOf": {
+        "@id": "https://wilson360-labs.vercel.app/guias#page"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://wilson360-labs.vercel.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guías",
+          "item": "https://wilson360-labs.vercel.app/guias"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Comunidad viva: verificación, avisos y seguridad responsable",
+          "item": "https://wilson360-labs.vercel.app/guias/comunidad-viva"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+<nav class="top-nav">
+  <a href="/">CodeHub</a>
+  <span class="sep">/</span>
+  <a href="/guias">Guías</a>
+  <span class="sep">/</span>
+  <span>Comunidad viva: verificación, avisos y seguridad responsable</span>
+</nav>
+
+<header class="article-hero">
+  <div class="hero-eyebrow">// guía · Comunidad</div>
+  <h1>Comunidad viva: verificación, avisos y seguridad responsable</h1>
+  <p>Qué significan los sellos Verificado, Revisado y Externo del catálogo, cómo se publican avisos y cómo reportar una vulnerabilidad.</p>
+</header>
+
+<main class="page-wrap">
+<article id="comunidad">
+<p class="meta">
+      <time datetime="2026-10-18">18 oct 2026</time>
+      <span class="sep">·</span> actualizado <span class="sep">·</span> Comunidad CodeHub <span class="sep">·</span> lectura 4 min
+    </p>
+    
+    <p>CodeHub no busca una audiencia pasiva. Un catálogo de apps que nadie cuestiona es un catálogo en el que cualquiera puede colar algo. Esto es lo que significa tener un espacio comunitario útil sin inflarlo con ruido.</p>
+    <h3>Catálogo verificado: qué promete y qué no</h3>
+    <ul>
+      <li><strong>Verificado</strong>: la ficha apunta al repositorio oficial, la licencia está visible y el release está enlazado. Significa «comprobé hoy que el enlace, la licencia y el artefacto son del mismo proyecto».</li>
+      <li><strong>Revisado</strong>: el origen y el checksum parcial coinciden, pero todavía falta control manual. Puede cambiar de estado entre revisiones.</li>
+      <li><strong>Externo</strong>: el proyecto se lista por transparencia, y tú terminas la comprobación.</li>
+      <li>Ninguno de los tres sellos dice «segura para todo el mundo». Dicen qué pude comprobar y cuándo.</li>
+    </ul>
+    <p>La tabla completa de criterios y sus limitaciones está en <a href="/comunidad">Comunidad</a>. El punto que más insisto: el sello no sustituye una auditoría de seguridad del código, y quien instala un APK de terceros asume ese riesgo aunque el catálogo lo haya revisado.</p>
+    <h3>Avisos sin spam</h3>
+    <p>Las novedades relevantes se publican como releases. El ritmo recomendado es un anuncio por lanzamiento importante o una nota por incidente. La comunidad no espera cadencia diaria: espera señales de que el sitio sigue mantenida y de que los cambios tienen documentos detrás.</p>
+    <ul>
+      <li><strong>Prioridad alta</strong>: seguridad, descarga incorrecta, regresión de la PWA.</li>
+      <li><strong>Prioridad media</strong>: nueva guía, nueva app en el catálogo o mejora visual pública.</li>
+      <li><strong>Prioridad baja</strong>: cambios internos que no afectan a quien lee o instala.</li>
+    </ul>
+    <h3>Seguridad corresponsable</h3>
+    <p>Si encuentras una vulnerabilidad, envía el resumen, la página o endpoint afectado y el impacto real por el <a href="/#contact-developer">formulario de contacto</a>. No hará falta lanzar ataques ni automatizar escaneo masivo para validar el problema; con la reproducción mínima basta.</p>
+    <p>La respuesta no es inmediata porque el proyecto se mantiene junto con otros servicios, pero el reporte debe ser claro y humano: zona afectada, versión visible y pasos reproducibles. Un reporte sin eso obliga a adivinar, y adivinar cuesta días.</p>
+</article>
+
+<div class="author-box">
+  <strong>Wilson.E</strong> — desarrollador web full stack en Ciudad de Guatemala. Escribo estas guías a partir del mantenimiento real de CodeHub, no de la documentación de terceros. <a href="/acerca">Más sobre el autor</a>.
+</div>
+
+<nav class="related" aria-label="Otras guías">
+  <h2>Seguir leyendo</h2>
+  <ul>
+      <li><a href="/guias/flexbox">Flexbox: un eje, no un grid</a></li>
+      <li><a href="/guias/codebeat-url">Cómo instalar una extensión desde una URL en CodeBeat</a></li>
+      <li><a href="/guias/pwa">PWA: qué se instala de verdad en tu teléfono</a></li>
+  </ul>
+</nav>
+
+<nav class="article-nav">
+  <a href="/guias">← Todas las guías</a>
+  <a href="/#contact-developer">Contacto</a>
+</nav>
+</main>
+
+<footer>
+  <span>&copy; 2026 Wilson.E · CodeHub</span>
+  &nbsp;·&nbsp;
+  <a href="/guias">Guías</a>
+  &nbsp;·&nbsp;
+  <a href="/comunidad">Comunidad</a>
+  &nbsp;·&nbsp;
+  <a href="/acerca">Acerca de</a>
+  &nbsp;·&nbsp;
+  <a href="/privacy">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="/">Inicio</a>
+</footer>
+<script src="../../js/unity-ads.js?v=20261015c" defer></script>
+<script src="../../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../../js/connection-alert.js?v=20260810a" defer></script>
+<script src="../../js/sw-update.js?v=20261015a" defer></script>
+</body>
+</html>

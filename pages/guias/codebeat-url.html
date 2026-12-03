@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var granted = false;
+      try { granted = localStorage.getItem('ch_consent') === 'accepted'; } catch (e) {}
+      gtag('consent', 'default', {
+        'ad_storage': granted ? 'granted' : 'denied',
+        'ad_user_data': granted ? 'granted' : 'denied',
+        'ad_personalization': granted ? 'granted' : 'denied',
+        'analytics_storage': granted ? 'granted' : 'denied',
+        'wait_for_update': 500
+      });
+    })();
+  </script>
+  <!-- Google AdSense — Auto Ads vía gtag (respeta Consent Mode v2; no se carga en WebView/APK) -->
+  <script>
+    (function () {
+      if (typeof window.CodeHubNative !== 'undefined' || window.__apkNative) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('config', 'ca-pub-3780093322926832');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cómo instalar una extensión desde una URL en CodeBeat — Guías de CodeHub</title>
+  <meta name="description" content="Qué hace el botón Importar desde URL de CodeBeat, qué valida antes de instalar una extensión y por qué algunas fallan aunque el enlace sea válido.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://wilson360-labs.vercel.app/guias/codebeat-url">
+  <meta name="author" content="Wilson.E">
+  <meta name="date" content="2026-10-18">
+  <meta itemprop="dateModified" content="2026-10-18">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Cómo instalar una extensión desde una URL en CodeBeat">
+  <meta property="og:description" content="Qué hace el botón Importar desde URL de CodeBeat, qué valida antes de instalar una extensión y por qué algunas fallan aunque el enlace sea válido.">
+  <meta property="og:url" content="https://wilson360-labs.vercel.app/guias/codebeat-url">
+  <meta property="og:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <meta property="og:site_name" content="CodeHub by Wilson.E">
+  <meta property="og:locale" content="es_GT">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cómo instalar una extensión desde una URL en CodeBeat">
+  <meta name="twitter:description" content="Qué hace el botón Importar desde URL de CodeBeat, qué valida antes de instalar una extensión y por qué algunas fallan aunque el enlace sea válido.">
+  <meta name="twitter:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <link rel="icon" type="image/png" href="../../splash/codehub.png">
+  <link rel="stylesheet" href="../../fonts/codehub-fonts.css?v=20260906">
+  <link rel="stylesheet" href="../../css/guias.css?v=20261203a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://wilson360-labs.vercel.app/guias/codebeat-url#article",
+      "headline": "Cómo instalar una extensión desde una URL en CodeBeat",
+      "description": "Qué hace el botón Importar desde URL de CodeBeat, qué valida antes de instalar una extensión y por qué algunas fallan aunque el enlace sea válido.",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-10-18",
+      "inLanguage": "es-GT",
+      "articleSection": "CodeBeat",
+      "image": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://wilson360-labs.vercel.app/guias/codebeat-url"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/acerca",
+        "jobTitle": "Desarrollador Web Full Stack",
+        "sameAs": [
+          "https://github.com/wilson360-labs"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://wilson360-labs.vercel.app/splash/codehub.png"
+        }
+      },
+      "isPartOf": {
+        "@id": "https://wilson360-labs.vercel.app/guias#page"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://wilson360-labs.vercel.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guías",
+          "item": "https://wilson360-labs.vercel.app/guias"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Cómo instalar una extensión desde una URL en CodeBeat",
+          "item": "https://wilson360-labs.vercel.app/guias/codebeat-url"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+<nav class="top-nav">
+  <a href="/">CodeHub</a>
+  <span class="sep">/</span>
+  <a href="/guias">Guías</a>
+  <span class="sep">/</span>
+  <span>Cómo instalar una extensión desde una URL en CodeBeat</span>
+</nav>
+
+<header class="article-hero">
+  <div class="hero-eyebrow">// guía · CodeBeat</div>
+  <h1>Cómo instalar una extensión desde una URL en CodeBeat</h1>
+  <p>Qué hace el botón Importar desde URL de CodeBeat, qué valida antes de instalar una extensión y por qué algunas fallan aunque el enlace sea válido.</p>
+</header>
+
+<main class="page-wrap">
+<article id="codebeat-url">
+<p class="meta">
+      <time datetime="2026-10-18">18 oct 2026</time>
+      <span class="sep">·</span> publicado <span class="sep">·</span> CodeBeat <span class="sep">·</span> lectura 4 min
+    </p>
+    
+    <p>CodeBeat no es un catálogo cerrado. Cualquier persona puede escribir una extensión y otra puede instalarla sin que yo la revise antes. Ese es el punto, pero también es el riesgo, así que conviene saber exactamente qué hace el botón «Importar desde URL» antes de pulsarlo.</p>
+    <h3>Qué es realmente una extensión</h3>
+    <p>Una extensión de CodeBeat es un archivo JavaScript empaquetado (un <code>.js</code> de un solo módulo, con metadatos de nombre, versión y manifiesto). No es un APK y no tiene permisos de sistema: corre dentro del motor del reproductor, que expone un conjunto fijo de utilidades de red, de reproducción y de almacenamiento. Lo que la extensión <em>no</em> puede hacer es salirse de ese puente, así que la superficie de ataque es mucho menor que la de una app nativa, pero sigue existiendo: una extensión con acceso a red puede descargar lo que quiera y pedirte que lo instales.</p>
+    <h3>Qué mira el cliente antes de instalar</h3>
+    <ol>
+      <li>Descarga el archivo desde la URL que le diste y verifica que el manifiesto sea válido (nombre, versión, punto de entrada).</li>
+      <li>Lee la <strong>origen declarada</strong>: el catálogo de CodeHub publica solo extensiones cuyo código está en un repositorio público. Si la URL apunta a un archivo suelto sin repo detrás, el sello será «Externo».</li>
+      <li>Compara la versión local con la remota. Si la remota es <em>menor</em> que la instalada, no la sustituye: evitar el downgrade automático es una decisión deliberada.</li>
+    </ol>
+    <h3>Por qué a veces falla una extensión aunque el enlace sea válido</h3>
+    <p>El motivo más común es que el servicio que aloja el archivo bloquee la petición del cliente por no ser un navegador. Algunos proveedores de video responden <code>403</code> cuando detectan un agente de usuario desconocido o cuando exigen un token de reproducción. CodeBeat no disimula ese error: te devuelve la ruta exacta que falló y el código HTTP, para que sepas si el problema está en la extensión, en el origen o en tu conexión.</p>
+    <p>Hay extensiones que están marcadas como <strong>experimentales</strong> precisamente por eso: funcionan hoy con un cliente concreto de ese servicio y dejarán de funcionar cuando el servicio cambie su API privada. Instalar una de esas es una apuesta consciente, no un bug del reproductor.</p>
+    <h3>Cómo actualizar o desinstalar</h3>
+    <p>Cada extensión instalada muestra su versión y su canal de actualización. CodeBeat comprueba la fuente declarada y te avisa cuando aparece una versión nueva; también puedes forzar la comprobación desde los ajustes. La desinstalación borra la extensión y sus datos de sesión locales, pero no toca tus credenciales del navegador ni nada fuera de la app.</p>
+    <p>Si una extensión te pide iniciar sesión en un servicio de terceros, esa sesión vive en el almacenamiento local del dispositivo y se elimina al desinstalar. No la compartas: el almacenamiento de CodeBeat no está cifrado a nivel de archivo y un dispositivo desbloqueado con acceso físico puede leerlo.</p>
+</article>
+
+<div class="author-box">
+  <strong>Wilson.E</strong> — desarrollador web full stack en Ciudad de Guatemala. Escribo estas guías a partir del mantenimiento real de CodeHub, no de la documentación de terceros. <a href="/acerca">Más sobre el autor</a>.
+</div>
+
+<nav class="related" aria-label="Otras guías">
+  <h2>Seguir leyendo</h2>
+  <ul>
+      <li><a href="/guias/pwa">PWA: qué se instala de verdad en tu teléfono</a></li>
+      <li><a href="/guias/herramientas-locales">Qué corre en tu navegador y qué no</a></li>
+      <li><a href="/guias/freelance-gt">Qué pido cuando cotizo un sitio en Guatemala</a></li>
+  </ul>
+</nav>
+
+<nav class="article-nav">
+  <a href="/guias">← Todas las guías</a>
+  <a href="/#contact-developer">Contacto</a>
+</nav>
+</main>
+
+<footer>
+  <span>&copy; 2026 Wilson.E · CodeHub</span>
+  &nbsp;·&nbsp;
+  <a href="/guias">Guías</a>
+  &nbsp;·&nbsp;
+  <a href="/comunidad">Comunidad</a>
+  &nbsp;·&nbsp;
+  <a href="/acerca">Acerca de</a>
+  &nbsp;·&nbsp;
+  <a href="/privacy">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="/">Inicio</a>
+</footer>
+<script src="../../js/unity-ads.js?v=20261015c" defer></script>
+<script src="../../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../../js/connection-alert.js?v=20260810a" defer></script>
+<script src="../../js/sw-update.js?v=20261015a" defer></script>
+</body>
+</html>

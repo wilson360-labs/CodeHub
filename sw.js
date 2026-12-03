@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v7.89';
+const VERSION = 'codehub-v7.90';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -42,6 +42,7 @@ const PRECACHE = [
   '/css/index-responsive.css',
   '/css/site-tour.css',
   '/css/product.css',
+  '/css/guias.css',
   '/css/sys-tools.css',
   '/css/optimizer.css',
   '/css/native-feel.css',

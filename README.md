@@ -115,9 +115,9 @@ python python/codehub.py all       # todo en orden
 
 ## 📬 Contacto
 
-- **Email:** wilson.e360labs@gmail.com
-- **WhatsApp:** +502 3513 1808
+- **Formulario:** [wilson360-labs.vercel.app/#contact-developer](https://wilson360-labs.vercel.app/#contact-developer)
 - **Web:** [wilson360-labs.vercel.app](https://wilson360-labs.vercel.app)
+- **GitHub:** [wilson360-labs](https://github.com/wilson360-labs)
 
 ## 📄 Licencia
 

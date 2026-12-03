@@ -206,7 +206,9 @@
       '#weather-section',
       '#sismos-section',
       '#open-to-work .otw-info-card',
-      '#open-to-work .contact-form-wrap'
+      '#open-to-work .contact-form-wrap',
+      '#contact-developer .product-contact-copy',
+      '#contact-developer .contact-form-wrap'
     ].join(', '));
     if (!targets.length) return;
     anime.set(targets, { opacity: 0, translateY: 26 });

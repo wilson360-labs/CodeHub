@@ -236,6 +236,25 @@
       .cv-body { padding: 1.5rem; }
     }
 
+    /* Contenido indexable fuera del CV imprimible */
+    .cv-extra {
+      max-width: 900px; margin: 0 auto 3rem; padding: 0 1.25rem;
+      color: var(--text-secondary); line-height: 1.8;
+    }
+    .cv-extra h2 {
+      font-size: 1.3rem; color: var(--text); margin: 2rem 0 .75rem;
+      border-left: 3px solid var(--primary); padding-left: .85rem;
+    }
+    .cv-extra h3 { font-size: 1rem; color: var(--cyan); margin: 1.25rem 0 .4rem; }
+    .cv-extra p, .cv-extra li { font-size: .95rem; }
+    .cv-extra ul { padding-left: 1.25rem; }
+    .cv-extra a { color: var(--primary); }
+    .cv-extra .faq-item { border-top: 1px solid var(--border); padding-top: .85rem; }
+    @media (max-width: 480px) {
+      .cv-extra { padding: 0 1rem; }
+      .cv-extra h2 { font-size: 1.15rem; }
+    }
+
     /* Print styles */
     @media print {
       body { background: #fff; color: #000; }
@@ -256,7 +275,7 @@
   <meta property="og:image" content="https://i.ibb.co/r2sr0jG5/Pngtree-software-engineer-3d-icon-in-20173912.png">
   <meta property="og:locale" content="es_GT">
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"Wilson.E","jobTitle":"Desarrollador Web Full Stack","url":"https://wilson360-labs.vercel.app","email":"wilson.e360labs@gmail.com","telephone":"+50235131808","address":{"@type":"PostalAddress","addressCountry":"GT","addressLocality":"Ciudad de Guatemala"},"knowsAbout":["JavaScript","Node.js","Python","MongoDB","HTML5","CSS3","Express.js","REST APIs","PWA","WebSockets","Git"],"sameAs":["https://github.com/wilson360-labs"]}}
+  {"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"Wilson.E","jobTitle":"Desarrollador Web Full Stack","url":"https://wilson360-labs.vercel.app","address":{"@type":"PostalAddress","addressCountry":"GT","addressLocality":"Ciudad de Guatemala"},"knowsAbout":["JavaScript","Node.js","Python","MongoDB","HTML5","CSS3","Express.js","REST APIs","PWA","WebSockets","Git"],"sameAs":["https://github.com/wilson360-labs"]}}
   </script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://wilson360-labs.vercel.app/"},{"@type":"ListItem","position":2,"name":"CV","item":"https://wilson360-labs.vercel.app/cv"}]}
@@ -292,7 +311,7 @@
         <div class="cv-role">// FULL STACK DEVELOPER · GUATEMALA 🇬🇹</div>
         <div class="cv-location"><i class="fas fa-location-dot" style="color:var(--primary)"></i> Ciudad de Guatemala, GT · Remoto worldwide</div>
         <div class="cv-contacts">
-          <a href="mailto:wilson.e360labs@gmail.com" class="cv-contact-item"><i class="fas fa-envelope"></i> wilson.e360labs@gmail.com</a>
+          <a href="/#contact-developer" class="cv-contact-item"><i class="fas fa-envelope"></i> Formulario de contacto</a>
           <a href="https://wilson360-labs.vercel.app" target="_blank" class="cv-contact-item"><i class="fas fa-globe"></i> wilson360-labs.vercel.app</a>
           <a href="https://github.com/wilson360-labs" target="_blank" class="cv-contact-item"><i class="fab fa-github"></i> wilson360-labs</a>
         </div>
@@ -395,6 +414,42 @@
 
   </div>
 </div>
+
+<section class="cv-extra" aria-label="Sobre el trabajo de Wilson.E">
+  <h2>Qué tipo de proyectos desarrollo</h2>
+  <p>Trabajo principalmente con pequeños negocios y proyectos independientes que necesitan una presencia web clara, rápida y mantenible. Eso incluye landing pages para servicios, tiendas pequeñas con catálogo y cobro en línea, paneles internos para ordenar datos que hoy viven en hojas de cálculo, y aplicaciones web progresivas que deben funcionar con mala conexión. No vendo una plantilla con el logo cambiado: cada entrega parte del contenido real del negocio y de las decisiones que la persona puede sostener en el tiempo.</p>
+  <p>Mi experiencia técnica viene de construir y mantener CodeHub: un sitio con más de cuarenta herramientas, un catálogo de apps Android verificadas, un chatbot con varios modelos de IA y un backend en Node.js. Ese trabajo diario obliga a resolver problemas que no aparecen en un tutorial: presupuesto de rendimiento en móvil, caché de service worker, límites de APIs de terceros, accesibilidad y despliegues que no deben romper lo que ya funciona.</p>
+
+  <h2>Cómo trabajo una entrega</h2>
+  <ul>
+    <li><strong>Alcance antes que precio:</strong> defino qué entra y qué no, con una lista escrita. Sin eso, cualquier presupuesto es una adivinanza.</li>
+    <li><strong>Contenido primero:</strong> los textos y las imágenes se reúnen antes del diseño final. Cambiar el contenido a última hora cuesta más que escribirlo con calma.</li>
+    <li><strong>Entrega editable:</strong> el sitio queda con instrucciones claras para actualizar textos, imágenes y enlaces sin depender de mí para cada cambio menor.</li>
+    <li><strong>Soporte acotado:</strong> incluyo un periodo de ajustes posterior a la entrega. Un rediseño completo después no es soporte: es otro proyecto.</li>
+    <li><strong>Sin dependencias innecesarias:</strong> si una función se resuelve con HTML, CSS y JavaScript del navegador, no se añade una librería de cien kilobytes.</li>
+  </ul>
+
+  <h2>Proyectos y especialidades</h2>
+  <p>Mis proyectos públicos están en <a href="/">CodeHub</a> y en el <a href="https://github.com/wilson360-labs" target="_blank" rel="noopener">perfil de GitHub</a>. Los frentes donde tengo más experiencia son la construcción de interfaces móviles sin frameworks pesados, la integración de APIs REST y servicios de IA, la automatización de tareas repetitivas y la publicación de contenido técnico verificable. Para ver el detalle de paquetes y tiempos, visita <a href="/servicios">Servicios</a>; para leer cómo cotizo, la guía <a href="/guias/freelance-gt">Qué pido cuando cotizo un sitio en Guatemala</a>.</p>
+
+  <h2>Preguntas frecuentes</h2>
+  <div class="faq-item">
+    <h3>¿Trabajas solo de forma remota?</h3>
+    <p>Sí, con clientes de Latinoamérica y de otros husos horarios. Coordino las reuniones en horarios compatibles y dejo por escrito las decisiones para que no dependan de una llamada.</p>
+  </div>
+  <div class="faq-item">
+    <h3>¿Cuánto tarda un sitio web?</h3>
+    <p>Una landing con contenido listo suele tomar entre una y tres semanas. Una tienda o un panel interno depende del alcance: por eso la primera conversación es sobre funciones, no sobre diseño. Los plazos se acuerdan por escrito antes de empezar.</p>
+  </div>
+  <div class="faq-item">
+    <h3>¿Qué necesitas para darme un presupuesto?</h3>
+    <p>Tipo de sitio, si el contenido existe o hay que producirlo, quién aporta dominio y hospedaje, si hace falta cobro en línea y si hay una fecha límite real. Con esos cinco datos puedo dar un rango honesto y explicar qué lo mueve.</p>
+  </div>
+  <div class="faq-item">
+    <h3>¿Cómo te contacto?</h3>
+    <p>Por el <a href="/#contact-developer">formulario de contacto</a> del sitio. Es el canal único para propuestas, soporte y reportes de seguridad.</p>
+  </div>
+</section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

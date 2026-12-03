@@ -98,9 +98,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     </script>
     <!-- ✅ CSP corregida: incluye todos los dominios necesarios para Google AdSense -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://challenges.cloudflare.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://unpkg.com https://maps.googleapis.com https://maps.gstatic.com https://www.googleapis.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; media-src 'self' https: blob:; img-src 'self' https: data: blob:; connect-src 'self' https://challenges.cloudflare.com https://*.challenges.cloudflare.com https://codehub-98s6.onrender.com wss://codehub-98s6.onrender.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.openweathermap.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com https://www.google-analytics.com https://www.googletagmanager.com https://res.cloudinary.com https://*.supabase.co https://*.basemaps.cartocdn.com https://*.arcgisonline.com https://*.tile.openstreetmap.org https://api.maptiler.com https://mt0.google.com https://mt1.google.com https://api.ipify.org https://ipapi.co https://ipwho.is; frame-src https://challenges.cloudflare.com https://www.youtube.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <title>CodeHub — App Android y herramientas digitales</title>
-    <meta name="description" content="Conoce CodeHub, la app Android creada en Guatemala: sus funciones, su historia y las herramientas web para todos.">
-    <meta name="keywords" content="CodeHub Android, app Android Guatemala, CodeSu, CodeBeat, clima, herramientas en línea">
+    <title>CodeHub — App Android de herramientas, clima y música | Guatemala</title>
+    <meta name="description" content="CodeHub es una app Android creada en Guatemala con herramientas, clima, música, alertas y asistente propio. Descarga el APK, mira sus funciones y usa las utilidades web gratis.">
+    <meta name="keywords" content="CodeHub, CodeHub Android, descargar CodeHub APK, app Android Guatemala, herramientas online gratis, clima Guatemala, reproductor de música Android, CodeSu, CodeBeat">
     <meta name="author" content="Wilson.E">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#0b0c0e">
@@ -111,18 +111,20 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <!-- Open Graph (Facebook, WhatsApp, LinkedIn) -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://wilson360-labs.vercel.app/">
-    <meta property="og:title" content="CodeHub — App Android y herramientas digitales">
-    <meta property="og:description" content="Descubre cómo nació CodeHub, explora sus funciones Android y conoce las herramientas en línea.">
+    <meta property="og:title" content="CodeHub — App Android de herramientas, clima y música">
+    <meta property="og:description" content="App Android hecha en Guatemala: herramientas, clima, música, alertas y asistente propio. Descarga el APK y explora las utilidades web gratis.">
     <meta property="og:image" content="https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png">
+    <meta property="og:image:alt" content="CodeHub, app Android de herramientas y utilidades">
     <meta property="og:locale" content="es_GT">
     <meta property="og:site_name" content="CodeHub by Wilson.E">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://wilson360-labs.vercel.app/">
-    <meta name="twitter:title" content="CodeHub — App Android y herramientas digitales">
-    <meta name="twitter:description" content="Descubre la app CodeHub para Android, su historia, sus funciones y herramientas web.">
+    <meta name="twitter:title" content="CodeHub — App Android de herramientas, clima y música">
+    <meta name="twitter:description" content="App Android hecha en Guatemala: herramientas, clima, música, alertas y asistente propio. Descarga el APK y usa las utilidades web gratis.">
     <meta name="twitter:image" content="https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png">
+    <meta name="twitter:image:alt" content="CodeHub, app Android de herramientas y utilidades">
 
     <!-- PWA -->
     <!-- Favicon & App Icons — CodeHub -->
@@ -141,10 +143,29 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "CodeHub",
+      "alternateName": "CodeHub by Wilson.E",
       "applicationCategory": "UtilitiesApplication",
-      "operatingSystem": "Android",
-      "url": "https://wilson360-labs.vercel.app",
-      "author": { "@type": "Person", "name": "Wilson.E" },
+      "applicationSubCategory": "Herramientas todo en uno",
+      "operatingSystem": "Android 7.0 o superior",
+      "url": "https://wilson360-labs.vercel.app/",
+      "downloadUrl": "https://codehub-98s6.onrender.com/api/download/app-release-signed.apk",
+      "inLanguage": "es-GT",
+      "description": "App Android creada en Guatemala que reúne herramientas, clima, música, alertas y un asistente propio en un solo lugar.",
+      "featureList": [
+        "Herramientas Android CodeSu",
+        "Clima y alertas",
+        "Reproductor CodeBeat",
+        "Asistente JARVIS",
+        "Utilidades web gratuitas"
+      ],
+      "screenshot": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "author": { "@type": "Person", "name": "Wilson.E", "url": "https://wilson360-labs.vercel.app/acerca" },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": { "@type": "ImageObject", "url": "https://wilson360-labs.vercel.app/splash/codehub.png" }
+      },
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "sameAs": ["https://github.com/wilson360-labs"]
     }
@@ -154,9 +175,61 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       "@context": "https://schema.org",
       "@type": "WebSite",
       "name": "CodeHub by Wilson.E",
-      "url": "https://wilson360-labs.vercel.app",
+      "alternateName": "CodeHub Guatemala",
+      "url": "https://wilson360-labs.vercel.app/",
       "inLanguage": "es-GT",
-      "description": "Sitio oficial de CodeHub para Android: conoce la app, su historia, funciones y herramientas en línea."
+      "description": "Sitio oficial de CodeHub para Android: funciones, historia, descarga del APK y herramientas web gratuitas.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": { "@type": "ImageObject", "url": "https://wilson360-labs.vercel.app/splash/codehub.png" }
+      }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "@id": "https://wilson360-labs.vercel.app/#faq",
+      "inLanguage": "es-GT",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Qué es CodeHub?",
+          "acceptedAnswer": { "@type": "Answer", "text": "CodeHub es una app Android hecha en Guatemala que reúne herramientas, clima, música, alertas y un asistente propio. También incluye un sitio con utilidades web gratuitas, guías técnicas y un catálogo de apps de código abierto." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cómo descargo CodeHub en Android?",
+          "acceptedAnswer": { "@type": "Answer", "text": "El botón de descarga de la portada lleva al APK oficial alojado en el backend del proyecto. Android pedirá permiso para instalar apps de origen desconocido; es normal fuera de Play Store." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿CodeHub es gratis?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. La app y las herramientas web son gratuitas y no requieren registro. El sitio se financia con servicios de desarrollo web y publicidad no intrusiva." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué herramientas web puedo usar sin instalar nada?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Generador de contraseñas, Base64, UUID, hash SHA-256, JSON, expresiones regulares, temporizador, conversor de unidades y más. La mayoría procesa los datos en el navegador." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Funciona sin conexión?",
+          "acceptedAnswer": { "@type": "Answer", "text": "La app Android funciona con sus módulos locales. La versión web precachea el shell para abrir rápido, pero el clima, las noticias y las funciones que consultan una API necesitan red." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué permisos pide la app?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Solo los necesarios para las funciones que uses: ubicación para el clima, notificaciones para alertas y almacenamiento para descargas. Puedes revocarlos desde los ajustes de Android." }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Dónde reporto un error o una vulnerabilidad?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Por el formulario de contacto de la portada, indicando la versión visible, la pantalla afectada y los pasos para reproducirlo. Para seguridad, incluye el impacto real y evita pruebas destructivas." }
+        }
+      ]
     }
     </script>
     <!-- Analytics: GTM (GTM-PFVCPFJJ) + GA4 (G-205F26ETCC) ya configurados arriba -->
@@ -260,7 +333,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="stylesheet" href="css/index-responsive.css?v=20260809a">
     <link rel="stylesheet" href="css/site-tour.css?v=20261019a">
     <!-- Portada CodeHub Android — diseño propio (tokens + componentes) -->
-    <link rel="stylesheet" href="css/product.css?v=20261203c">
+    <link rel="stylesheet" href="css/product.css?v=20261203e">
     <!-- Widgets CodeHub (carpeta widgets/) — siempre entre site-tour y viewport-guard -->
     <!-- VIEWPORT GUARD — última capa CSS: red de seguridad de responsividad
          (evita roturas en 380–720px). SIEMPRE al final de la cadena. -->
@@ -394,14 +467,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 </span>
             </a>
 
-            <nav class="product-top-nav" aria-label="Navegación de CodeHub" data-i18n-title="productNavLabel">
-                <a href="#app-gallery" data-i18n="productNavApp">La app</a>
-                <a href="#app-features" data-i18n="productNavFeatures">Funciones</a>
-                <a href="#app-origin" data-i18n="productNavOrigin">Historia</a>
-                <a href="#online-tools" data-i18n="productNavTools">Herramientas</a>
-                <a href="#contact-developer" data-i18n="productNavContact">Contacto</a>
-            </nav>
-
             <!-- Acciones derecha -->
             <div class="header-actions">
 
@@ -411,12 +476,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
                 <button id="cfg-btn" aria-label="Configuración" title="Configuración del sitio" onclick="openCfg()">
                     <i class="ui-ico ui-ico-sliders" aria-hidden="true"></i>
-                </button>
-
-                <!-- Campana de notificaciones — visible en PC y móvil -->
-                <button id="notif-btn" aria-label="Notificaciones" title="Notificaciones" aria-haspopup="true" aria-expanded="false">
-                    <i class="ui-ico ui-ico-bell" aria-hidden="true"></i>
-                    <span id="notif-badge" style="display:none">0</span>
                 </button>
 
                 <!-- Burger button — solo visible en mobile -->
@@ -467,16 +526,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <button class="side-pref-btn" id="side-cfg-btn" aria-label="Configuración" title="Configuración del sitio" onclick="closeMobileNav();openCfg()">
                 <i class="ui-ico ui-ico-sliders" aria-hidden="true"></i><span data-i18n="sidePrefCfg">Configuración</span>
             </button>
-            <button class="side-pref-btn" id="side-account-btn" aria-label="Mi cuenta" title="Mi cuenta — Iniciar sesión" onclick="closeMobileNav();window.CodeHubAuth&&CodeHubAuth.openLogin()">
-                <i class="ui-ico ui-ico-user" aria-hidden="true"></i><span data-i18n="sidePrefAccount">Mi cuenta</span>
-            </button>
         </div>
 
-        <div class="side-foot">
-            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly93YS5tZS81MDI0MTQ2ODE4NQ=='),'_blank','noopener')" aria-label="WhatsApp"><i class="ui-ico ui-ico-whatsapp" aria-hidden="true"></i></a>
-            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly90Lm1lL2QzZXhnM2FleWFnMWtv'),'_blank','noopener')" aria-label="Telegram"><i class="ui-ico ui-ico-telegram" aria-hidden="true"></i></a>
-            <a href="https://www.youtube.com/@d3exg3aeyag1ko" target="_blank" rel="noopener" aria-label="YouTube"><i class="ui-ico ui-ico-youtube" aria-hidden="true"></i></a>
-        </div>
         <div class="side-copy">Desarrollado desde Guatemala 🇬🇹</div>
     </aside>
     <div id="side-scrim" onclick="closeMobileNav()" aria-hidden="true"></div>
@@ -833,14 +884,51 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </section>
       <section class="product-origin" id="app-origin" aria-labelledby="origin-title"><div class="product-shell product-origin-grid"><div><p class="product-eyebrow" data-i18n="productOriginEyebrow">El comienzo</p><h2 id="origin-title" data-i18n="productOriginTitle">Una idea local, construida paso a paso</h2></div><div class="product-origin-copy"><p data-i18n="productOriginStory">CodeHub nació como un proyecto personal para reunir herramientas digitales en un solo lugar. Al llevarlo al teléfono, la idea creció: una app Android propia, con funciones cotidianas y módulos que se desarrollan según lo que necesitan sus usuarios.</p><p class="product-origin-place"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="productOriginPlace">Diseñada y desarrollada desde San Luis Jilotepeque, Jalapa, Guatemala.</span></p></div></div></section>
       <section class="product-tools" id="online-tools" aria-labelledby="tools-title"><div class="product-shell product-tools-card"><div class="product-tools-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3z"/><path d="m14 4 6 6"/></svg></div><div class="product-tools-copy"><p class="product-eyebrow" data-i18n="productToolsEyebrow">TAMBIÉN EN LA WEB</p><h2 id="tools-title" data-i18n="productToolsTitle">¿Buscas una herramienta rápida?</h2><p data-i18n="productToolsDesc">CodeHub mantiene una colección de utilidades en línea para visitantes. Ábrelas cuando las necesites, sin salir de tu navegador.</p></div><a class="product-button product-button-secondary" href="/tools"><span data-i18n="productToolsCta">Explorar herramientas</span><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></a></div></section>
+      <section class="product-faq" id="faq" aria-labelledby="faq-title">
+        <div class="product-shell product-faq-grid">
+          <div>
+            <p class="product-eyebrow" data-i18n="faqEyebrow">PREGUNTAS FRECUENTES</p>
+            <h2 id="faq-title" data-i18n="faqTitle">Lo que conviene saber antes de instalar</h2>
+            <p data-i18n="faqIntro">Respuestas cortas sobre la app, la descarga, los permisos y las herramientas web.</p>
+          </div>
+          <div class="product-faq-list">
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ1">¿Qué es CodeHub?</summary>
+              <p data-i18n="faqA1">CodeHub es una app Android hecha en Guatemala que reúne herramientas, clima, música, alertas y un asistente propio. También incluye un sitio con utilidades web gratuitas, guías técnicas y un catálogo de apps de código abierto.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ2">¿Cómo descargo CodeHub en Android?</summary>
+              <p data-i18n="faqA2">El botón de descarga de esta página lleva al APK oficial alojado en el backend del proyecto. Android pedirá permiso para instalar apps de origen desconocido; es normal fuera de Play Store. Verifica siempre el origen antes de instalar.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ3">¿CodeHub es gratis?</summary>
+              <p data-i18n="faqA3">Sí. La app y las herramientas web son gratuitas y no requieren registro. El sitio se financia con servicios de desarrollo web y publicidad no intrusiva.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ4">¿Qué herramientas web puedo usar sin instalar nada?</summary>
+              <p data-i18n="faqA4">Generador de contraseñas, Base64, UUID, hash SHA-256, JSON, expresiones regulares, temporizador, conversor de unidades y más. La mayoría procesa los datos en tu navegador; las que usan una API externa lo indican en su tarjeta.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ5">¿Funciona sin conexión?</summary>
+              <p data-i18n="faqA5">La app Android funciona con sus módulos locales. La versión web precachea el shell para abrir rápido, pero el clima, las noticias y las funciones que consultan una API necesitan red y muestran un aviso cuando no hay conexión.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ6">¿Qué permisos pide la app?</summary>
+              <p data-i18n="faqA6">Solo los necesarios para las funciones que uses: ubicación para el clima, notificaciones para alertas y almacenamiento para descargas. Puedes revisarlos y revocarlos desde los ajustes de Android.</p>
+            </details>
+            <details class="product-faq-item">
+              <summary data-i18n="faqQ7">¿Dónde reporto un error o una vulnerabilidad?</summary>
+              <p data-i18n="faqA7">Usa el formulario de contacto de esta página con la versión visible, la pantalla afectada y los pasos para reproducirlo. Para reportes de seguridad, incluye el impacto real y evita pruebas destructivas.</p>
+            </details>
+          </div>
+        </div>
+      </section>
       <section class="product-contact" id="contact-developer" aria-labelledby="contact-title">
         <div class="product-shell product-contact-grid">
           <div class="product-contact-copy">
             <p class="product-eyebrow" data-i18n="productContactEyebrow">CONTACTO DIRECTO</p>
             <h2 id="contact-title" data-i18n="contactTitle">¿Tienes un proyecto en mente?</h2>
             <p data-i18n="contactSub">Escríbeme sobre CodeHub, una colaboración o una idea. Respondo personalmente.</p>
-            <button type="button" class="product-contact-email" id="contact-email-reveal" aria-expanded="false" aria-controls="contact-email-slot"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span data-i18n="contactShowEmail">Mostrar correo de contacto</span></button>
-            <span class="product-contact-email-slot" id="contact-email-slot" hidden></span>
           </div>
           <div class="contact-form-wrap">
             <form id="contact-form" onsubmit="sendEmail(event)" novalidate>
@@ -1080,10 +1168,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly90Lm1lL2QzZXhnM2FleWFnMWtv'),'_blank','noopener')" class="social-link social-tg" aria-label="Telegram">
                     <i class="fab fa-telegram"></i>
                     <span>Telegram</span>
-                </a>
-                <a href="mailto:wilson.e360labs@gmail.com" class="social-link social-em" aria-label="Email">
-                    <i class="fas fa-envelope"></i>
-                    <span>Email</span>
                 </a>
                 <a href="https://www.youtube.com/@d3exg3aeyag1ko" target="_blank" class="social-link social-yt" aria-label="YouTube">
                     <i class="fab fa-youtube"></i>
@@ -1641,9 +1725,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 if (command.includes('inicio')) {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else if (command.includes('contacto')) {
-                    document.getElementById('open-to-work').scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('contact-developer')?.scrollIntoView({ behavior: 'smooth' });
                 } else if (command.includes('habilidad')) {
-                    document.getElementById('skills').scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' });
                 }
             };
             
@@ -1723,12 +1807,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 ============================
 Fecha: ${now}
 
-CONTACTO:
-  Email    : wilson.e360labs@gmail.com
-  Telegram : @d3exg3aeyag1ko
-  WhatsApp : +502 3513 1808
-  Web      : https://wilson360-labs.vercel.app
-
 HABILIDADES:
   HTML5        : 90%
   CSS3         : 85%
@@ -1793,9 +1871,8 @@ DISPONIBILIDAD:
             { name: 'Ir a Sismos', icon: 'fa-house-crack', action: () => scrollToSection('sismos-section') },
             { name: 'Ir a Noticias', icon: 'fa-newspaper', action: () => { location.href = '/noticias'; } },
             { name: 'Ir a Operaciones', icon: 'fa-shield-halved', action: () => scrollToSection('security-section') },
-            { name: 'Ir a Contacto', icon: 'fa-envelope', action: () => scrollToSection('open-to-work') },
+            { name: 'Ir a Contacto', icon: 'fa-envelope', action: () => scrollToSection('contact-developer') },
             { name: 'Ir a Juegos', icon: 'fa-gamepad', action: () => scrollToSection('game') },
-            { name: 'Copiar Email', icon: 'fa-copy', action: copyEmail },
             { name: 'Jugar Snake', icon: 'fa-gamepad', action: () => openGameWindow('snake') },
             { name: 'Jugar Tetris', icon: 'fa-cubes', action: () => openGameWindow('tetris') },
             { name: 'Jugar Buscaminas', icon: 'fa-bomb', action: () => openGameWindow('mines') },
@@ -1893,26 +1970,6 @@ DISPONIBILIDAD:
         }, { passive: true });
         window.addEventListener('resize', updateScrollProgress, { passive: true });
         updateScrollProgress();
-
-        // Copy Email Function
-        function copyEmail(e) {
-            const email = 'wilson.e360labs@gmail.com';
-            navigator.clipboard.writeText(email).then(() => {
-                const btn = (e && e.target && e.target.closest) ? e.target.closest('.copy-email') : null;
-                if (!btn) {
-                    if (typeof toast === 'function') toast('✅ Email copiado', 'success', 1800);
-                    return;
-                }
-                const originalText = btn.innerHTML;
-                btn.innerHTML = '<i class="fas fa-check"></i> ¡Copiado!';
-                btn.style.background = 'linear-gradient(45deg, #00ff00, #00cc00)';
-
-                setTimeout(() => {
-                    btn.innerHTML = originalText;
-                    btn.style.background = '';
-                }, 2000);
-            });
-        }
 
         // Game and Menu Functions
         function openGameWindow(game) {
@@ -2152,22 +2209,6 @@ DISPONIBILIDAD:
 <!-- ══════════════════════════════════════════════════════
      CENTRO DE NOTIFICACIONES — panel flotante (PC + móvil)
      ══════════════════════════════════════════════════════ -->
-<div id="notif-panel" role="dialog" aria-modal="false" aria-label="Centro de notificaciones">
-  <div class="notif-panel-head">
-    <div class="notif-panel-title"><i class="fas fa-bell"></i> Notificaciones</div>
-    <button id="notif-clear" title="Limpiar notificaciones" aria-label="Limpiar notificaciones">
-      <i class="fas fa-trash-can"></i>
-    </button>
-  </div>
-  <div id="notif-list" class="notif-list"></div>
-  <div class="notif-panel-foot">
-    <span><i class="fas fa-circle-info"></i> Apps, clima y novedades de CodeHub</span>
-  </div>
-  <button class="notif-perms-btn" onclick="chShowAppPerms()" title="Ver permisos y sincronización de la app">
-    <i class="fas fa-shield-halved"></i> Permisos y sincronización
-  </button>
-</div>
-
 <script>
 // ACTIVIDAD LOG eliminado (código muerto)
 window.addEventListener('DOMContentLoaded', function() {
@@ -3048,6 +3089,8 @@ window.chShowAppPerms = chShowAppPerms;
    DIÁLOGO iOS NOTIFICACIONES — reemplaza banner
 ══════════════════════════════════════════════════ */
 function showIndexNotifBanner() {
+  // Campana y centro de notificaciones retirados: no se piden permisos.
+  return;
   // Mostrar el diálogo estilo iOS ya en el DOM
   var overlay = document.getElementById('ios-notif-overlay');
   if (!overlay || overlay.classList.contains('show')) return;
@@ -3180,43 +3223,6 @@ if (msgArea) {
         if (len > 500) msgArea.value = msgArea.value.slice(0, 500);
     });
 }
-
-// Correo de contacto: la dirección se arma al pulsar, no queda impresa en el HTML.
-(function () {
-    const reveal = document.getElementById('contact-email-reveal');
-    const slot = document.getElementById('contact-email-slot');
-    if (!reveal || !slot) return;
-
-    const buildAddress = () => ['wilson', 'e360labs'].join('.') + '@' + 'gmail' + '.com';
-
-    reveal.addEventListener('click', () => {
-        const dict = i18n[currentLang];
-        if (reveal.getAttribute('aria-expanded') === 'true') {
-            slot.hidden = true;
-            slot.innerHTML = '';
-            reveal.setAttribute('aria-expanded', 'false');
-            reveal.querySelector('span').textContent = dict.contactShowEmail;
-            return;
-        }
-        const address = buildAddress();
-        slot.innerHTML = '<a class="product-contact-mail" href="mailto:' + address + '">' + address + '</a>' +
-            '<button type="button" class="product-contact-copy" id="contact-copy-email" data-i18n="contactCopyEmail">' + dict.contactCopyEmail + '</button>';
-        slot.hidden = false;
-        reveal.setAttribute('aria-expanded', 'true');
-        reveal.querySelector('span').textContent = dict.contactShowEmail;
-
-        const copyBtn = document.getElementById('contact-copy-email');
-        copyBtn.addEventListener('click', () => {
-            const done = () => {
-                copyBtn.textContent = dict.contactCopied;
-                setTimeout(() => { copyBtn.textContent = dict.contactCopyEmail; }, 1800);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(address).then(done).catch(() => {});
-            }
-        });
-    });
-})();
 
 // Estado del botón de envío: idle -> loading -> sent | idle (error).
 function setSubmitState(state) {
@@ -4120,7 +4126,15 @@ const i18n = {
         cfNamePh: 'Tu nombre', cfEmailPh: 'tu@email.com',
         cfOpt1: 'Proyecto Web', cfOpt2: 'Automatización Python', cfOpt3: 'Consultoría', cfOpt4: 'Colaboración', cfOpt5: 'Otro',
         cfMsg: 'Mensaje', cfMsgPh: 'Cuéntame sobre tu proyecto o idea…', cfSubmit: 'Enviar mensaje', cfSending: 'Enviando…', cfSent: 'Enviado',
-        contactShowEmail: 'Mostrar correo de contacto', contactCopyEmail: 'Copiar', contactCopied: 'Correo copiado',
+        // FAQ
+        faqEyebrow: 'PREGUNTAS FRECUENTES', faqTitle: 'Lo que conviene saber antes de instalar', faqIntro: 'Respuestas cortas sobre la app, la descarga, los permisos y las herramientas web.',
+        faqQ1: '¿Qué es CodeHub?', faqA1: 'CodeHub es una app Android hecha en Guatemala que reúne herramientas, clima, música, alertas y un asistente propio. También incluye un sitio con utilidades web gratuitas, guías técnicas y un catálogo de apps de código abierto.',
+        faqQ2: '¿Cómo descargo CodeHub en Android?', faqA2: 'El botón de descarga de esta página lleva al APK oficial alojado en el backend del proyecto. Android pedirá permiso para instalar apps de origen desconocido; es normal fuera de Play Store. Verifica siempre el origen antes de instalar.',
+        faqQ3: '¿CodeHub es gratis?', faqA3: 'Sí. La app y las herramientas web son gratuitas y no requieren registro. El sitio se financia con servicios de desarrollo web y publicidad no intrusiva.',
+        faqQ4: '¿Qué herramientas web puedo usar sin instalar nada?', faqA4: 'Generador de contraseñas, Base64, UUID, hash SHA-256, JSON, expresiones regulares, temporizador, conversor de unidades y más. La mayoría procesa los datos en tu navegador; las que usan una API externa lo indican en su tarjeta.',
+        faqQ5: '¿Funciona sin conexión?', faqA5: 'La app Android funciona con sus módulos locales. La versión web precachea el shell para abrir rápido, pero el clima, las noticias y las funciones que consultan una API necesitan red y muestran un aviso cuando no hay conexión.',
+        faqQ6: '¿Qué permisos pide la app?', faqA6: 'Solo los necesarios para las funciones que uses: ubicación para el clima, notificaciones para alertas y almacenamiento para descargas. Puedes revisarlos y revocarlos desde los ajustes de Android.',
+        faqQ7: '¿Dónde reporto un error o una vulnerabilidad?', faqA7: 'Usa el formulario de contacto de esta página con la versión visible, la pantalla afectada y los pasos para reproducirlo. Para reportes de seguridad, incluye el impacto real y evita pruebas destructivas.',
         // Games
         gameTitle: '🎮 Juegos Interactivos',
         gameSub: 'Cinco minijuegos para jugar en una ventana nueva. ¿Cuál es tu récord?',
@@ -4250,7 +4264,15 @@ const i18n = {
         cfNamePh: 'Your name', cfEmailPh: 'you@email.com',
         cfOpt1: 'Web Project', cfOpt2: 'Python Automation', cfOpt3: 'Consulting', cfOpt4: 'Collaboration', cfOpt5: 'Other',
         cfMsg: 'Message', cfMsgPh: 'Tell me about your project or idea…', cfSubmit: 'Send message', cfSending: 'Sending…', cfSent: 'Sent',
-        contactShowEmail: 'Show contact email', contactCopyEmail: 'Copy', contactCopied: 'Email copied',
+        // FAQ
+        faqEyebrow: 'FREQUENT QUESTIONS', faqTitle: 'What to know before installing', faqIntro: 'Short answers about the app, the download, permissions and the web tools.',
+        faqQ1: 'What is CodeHub?', faqA1: 'CodeHub is an Android app built in Guatemala that brings together tools, weather, music, alerts and its own assistant. It also includes a site with free web utilities, technical guides and a catalog of open-source apps.',
+        faqQ2: 'How do I download CodeHub on Android?', faqA2: 'The download button on this page points to the official APK hosted on the project backend. Android will ask permission to install apps from unknown sources; that is normal outside Play Store. Always verify the source before installing.',
+        faqQ3: 'Is CodeHub free?', faqA3: 'Yes. The app and the web tools are free and require no account. The site is funded by web development services and non-intrusive advertising.',
+        faqQ4: 'Which web tools can I use without installing anything?', faqA4: 'Password generator, Base64, UUID, SHA-256 hash, JSON, regular expressions, timer, unit converter and more. Most process data in your browser; those using an external API say so on their card.',
+        faqQ5: 'Does it work offline?', faqA5: 'The Android app works with its local modules. The web version precaches the shell so it opens fast, but weather, news and API-based features need a connection and show a notice when offline.',
+        faqQ6: 'What permissions does the app request?', faqA6: 'Only those needed for the features you use: location for weather, notifications for alerts and storage for downloads. You can review and revoke them in Android settings.',
+        faqQ7: 'Where do I report a bug or vulnerability?', faqA7: 'Use the contact form on this page with the visible version, the affected screen and the steps to reproduce it. For security reports, include the real impact and avoid destructive testing.',
         // Games
         gameTitle: '🎮 Interactive Games',
         gameSub: 'Five mini-games to play in a new window. What is your high score?',

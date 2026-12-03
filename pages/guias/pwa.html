@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var granted = false;
+      try { granted = localStorage.getItem('ch_consent') === 'accepted'; } catch (e) {}
+      gtag('consent', 'default', {
+        'ad_storage': granted ? 'granted' : 'denied',
+        'ad_user_data': granted ? 'granted' : 'denied',
+        'ad_personalization': granted ? 'granted' : 'denied',
+        'analytics_storage': granted ? 'granted' : 'denied',
+        'wait_for_update': 500
+      });
+    })();
+  </script>
+  <!-- Google AdSense — Auto Ads vía gtag (respeta Consent Mode v2; no se carga en WebView/APK) -->
+  <script>
+    (function () {
+      if (typeof window.CodeHubNative !== 'undefined' || window.__apkNative) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('config', 'ca-pub-3780093322926832');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PWA: qué se instala de verdad en tu teléfono — Guías de CodeHub</title>
+  <meta name="description" content="Qué instala de verdad una PWA en Android: manifiesto, service worker, WebAPK y qué significa «funciona sin conexión».">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://wilson360-labs.vercel.app/guias/pwa">
+  <meta name="author" content="Wilson.E">
+  <meta name="date" content="2026-10-18">
+  <meta itemprop="dateModified" content="2026-10-18">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="PWA: qué se instala de verdad en tu teléfono">
+  <meta property="og:description" content="Qué instala de verdad una PWA en Android: manifiesto, service worker, WebAPK y qué significa «funciona sin conexión».">
+  <meta property="og:url" content="https://wilson360-labs.vercel.app/guias/pwa">
+  <meta property="og:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <meta property="og:site_name" content="CodeHub by Wilson.E">
+  <meta property="og:locale" content="es_GT">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PWA: qué se instala de verdad en tu teléfono">
+  <meta name="twitter:description" content="Qué instala de verdad una PWA en Android: manifiesto, service worker, WebAPK y qué significa «funciona sin conexión».">
+  <meta name="twitter:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <link rel="icon" type="image/png" href="../../splash/codehub.png">
+  <link rel="stylesheet" href="../../fonts/codehub-fonts.css?v=20260906">
+  <link rel="stylesheet" href="../../css/guias.css?v=20261203a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://wilson360-labs.vercel.app/guias/pwa#article",
+      "headline": "PWA: qué se instala de verdad en tu teléfono",
+      "description": "Qué instala de verdad una PWA en Android: manifiesto, service worker, WebAPK y qué significa «funciona sin conexión».",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-10-18",
+      "inLanguage": "es-GT",
+      "articleSection": "Web",
+      "image": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://wilson360-labs.vercel.app/guias/pwa"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/acerca",
+        "jobTitle": "Desarrollador Web Full Stack",
+        "sameAs": [
+          "https://github.com/wilson360-labs"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://wilson360-labs.vercel.app/splash/codehub.png"
+        }
+      },
+      "isPartOf": {
+        "@id": "https://wilson360-labs.vercel.app/guias#page"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://wilson360-labs.vercel.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guías",
+          "item": "https://wilson360-labs.vercel.app/guias"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "PWA: qué se instala de verdad en tu teléfono",
+          "item": "https://wilson360-labs.vercel.app/guias/pwa"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+<nav class="top-nav">
+  <a href="/">CodeHub</a>
+  <span class="sep">/</span>
+  <a href="/guias">Guías</a>
+  <span class="sep">/</span>
+  <span>PWA: qué se instala de verdad en tu teléfono</span>
+</nav>
+
+<header class="article-hero">
+  <div class="hero-eyebrow">// guía · Web</div>
+  <h1>PWA: qué se instala de verdad en tu teléfono</h1>
+  <p>Qué instala de verdad una PWA en Android: manifiesto, service worker, WebAPK y qué significa «funciona sin conexión».</p>
+</header>
+
+<main class="page-wrap">
+<article id="pwa">
+<p class="meta">
+      <time datetime="2026-10-18">18 oct 2026</time>
+      <span class="sep">·</span> publicado <span class="sep">·</span> Web <span class="sep">·</span> lectura 5 min
+    </p>
+    
+    <p>Cuando un sitio te ofrece «Agregar a pantalla de inicio» no te está instalando una app en el sentido de la Play Store. Es una Progressive Web App, y lo que ocurre por debajo depende del navegador y del sistema operativo. Vale la pena entenderlo, porque la diferencia decide qué esperar del comportamiento offline y de las notificaciones.</p>
+    <h3>El manifiesto y el service worker</h3>
+    <p>Una PWA necesita dos piezas. El <strong>manifiesto</strong> es un JSON con el nombre, los iconos y el modo de visualización. El <strong>service worker</strong> es un script que el navegador registra y que queda vivo en segundo plano: intercepta las peticiones de red y puede responder desde una caché cuando no hay conexión.</p>
+    <p>En Chrome sobre Android, si el sitio cumple los criterios de instalabilidad, el sistema crea una <strong>WebAPK</strong>: un APK generado localmente que se ve en el cajón de aplicaciones como cualquier otra app. No viene de la tienda, no tiene firma del desarrollador original y no pasa por Play Protect, pero se comporta casi igual: icono propio, pantalla completa, ventana independiente.</p>
+    <h3>Qué significa «funciona sin conexión»</h3>
+    <p>Es mentira y verdad a la vez. Lo que realmente pasa es esto:</p>
+    <ul>
+      <li><strong>Recursos precacheados</strong> (HTML, CSS, JS, iconos): sí se cargan sin red, porque el service worker los guardó al abrir el sitio por primera vez.</li>
+      <li><strong>Datos en vivo</strong> (clima, noticias, catálogo): no. Si son peticiones a una API, sin red no hay datos, y un service worker bien escrito debe mostrar un estado honesto de «sin conexión», no una página vieja fingiendo estar actualizada.</li>
+      <li><strong>Lo que el usuario ya tenía en caché</strong>: depende de la política del sitio. Purgar la caché del navegador borra el precache y la próxima visita vuelve a requerir red.</li>
+    </ul>
+    <h3>El error clásico: cachear una página que cambia</h3>
+    <p>El fallo más frecuente al escribir un service worker es cachear en modo <code>only-if-cached</code> o con una estrategia de caché primero para todo, incluidas respuestas que cambian a cada segundo. El resultado es que el usuario ve un precio viejo, un marcador viejo o un catálogo desactualizado, y no hay forma de distinguirlo a simple vista. La regla que uso: <strong>shell de la app en caché, datos siempre de red</strong>, y cuando no hay red, un aviso explícito.</p>
+    <p>CodeHub se instala como PWA y precachea su propio shell (CSS, JS e iconos), pero cualquier petición a su backend se resuelve contra la red y degrada a un mensaje de sin conexión en lugar de servir contenido viejo.</p>
+    <h3>Cómo desinstalarla por completo</h3>
+    <p>Arrastrar el icono a la papelera no siempre borra todo. En Android, además de quitar el acceso directo, conviene borrar el almacenamiento de la app desde los ajustes del sistema, porque la WebAPK conserva su propio perfil de almacenamiento local y de service worker. Desde el navegador, <code>chrome://serviceworker-internals</code> (o el panel de Aplicaciones en DevTools) deja ver y dar de baja los workers registrados.</p>
+</article>
+
+<div class="author-box">
+  <strong>Wilson.E</strong> — desarrollador web full stack en Ciudad de Guatemala. Escribo estas guías a partir del mantenimiento real de CodeHub, no de la documentación de terceros. <a href="/acerca">Más sobre el autor</a>.
+</div>
+
+<nav class="related" aria-label="Otras guías">
+  <h2>Seguir leyendo</h2>
+  <ul>
+      <li><a href="/guias/herramientas-locales">Qué corre en tu navegador y qué no</a></li>
+      <li><a href="/guias/freelance-gt">Qué pido cuando cotizo un sitio en Guatemala</a></li>
+      <li><a href="/guias/android-foss">Cómo elijo apps Android de GitHub Releases</a></li>
+  </ul>
+</nav>
+
+<nav class="article-nav">
+  <a href="/guias">← Todas las guías</a>
+  <a href="/#contact-developer">Contacto</a>
+</nav>
+</main>
+
+<footer>
+  <span>&copy; 2026 Wilson.E · CodeHub</span>
+  &nbsp;·&nbsp;
+  <a href="/guias">Guías</a>
+  &nbsp;·&nbsp;
+  <a href="/comunidad">Comunidad</a>
+  &nbsp;·&nbsp;
+  <a href="/acerca">Acerca de</a>
+  &nbsp;·&nbsp;
+  <a href="/privacy">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="/">Inicio</a>
+</footer>
+<script src="../../js/unity-ads.js?v=20261015c" defer></script>
+<script src="../../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../../js/connection-alert.js?v=20260810a" defer></script>
+<script src="../../js/sw-update.js?v=20261015a" defer></script>
+</body>
+</html>

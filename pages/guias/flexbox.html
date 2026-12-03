@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var granted = false;
+      try { granted = localStorage.getItem('ch_consent') === 'accepted'; } catch (e) {}
+      gtag('consent', 'default', {
+        'ad_storage': granted ? 'granted' : 'denied',
+        'ad_user_data': granted ? 'granted' : 'denied',
+        'ad_personalization': granted ? 'granted' : 'denied',
+        'analytics_storage': granted ? 'granted' : 'denied',
+        'wait_for_update': 500
+      });
+    })();
+  </script>
+  <!-- Google AdSense — Auto Ads vía gtag (respeta Consent Mode v2; no se carga en WebView/APK) -->
+  <script>
+    (function () {
+      if (typeof window.CodeHubNative !== 'undefined' || window.__apkNative) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('config', 'ca-pub-3780093322926832');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flexbox: un eje, no un grid — Guías de CodeHub</title>
+  <meta name="description" content="Cuándo usar flex y cuándo grid, y el error de min-width: 0 que provoca scroll horizontal en pantallas angostas.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://wilson360-labs.vercel.app/guias/flexbox">
+  <meta name="author" content="Wilson.E">
+  <meta name="date" content="2026-10-18">
+  <meta itemprop="dateModified" content="2026-10-18">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Flexbox: un eje, no un grid">
+  <meta property="og:description" content="Cuándo usar flex y cuándo grid, y el error de min-width: 0 que provoca scroll horizontal en pantallas angostas.">
+  <meta property="og:url" content="https://wilson360-labs.vercel.app/guias/flexbox">
+  <meta property="og:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <meta property="og:site_name" content="CodeHub by Wilson.E">
+  <meta property="og:locale" content="es_GT">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Flexbox: un eje, no un grid">
+  <meta name="twitter:description" content="Cuándo usar flex y cuándo grid, y el error de min-width: 0 que provoca scroll horizontal en pantallas angostas.">
+  <meta name="twitter:image" content="https://wilson360-labs.vercel.app/splash/codehub.png">
+  <link rel="icon" type="image/png" href="../../splash/codehub.png">
+  <link rel="stylesheet" href="../../fonts/codehub-fonts.css?v=20260906">
+  <link rel="stylesheet" href="../../css/guias.css?v=20261203a">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://wilson360-labs.vercel.app/guias/flexbox#article",
+      "headline": "Flexbox: un eje, no un grid",
+      "description": "Cuándo usar flex y cuándo grid, y el error de min-width: 0 que provoca scroll horizontal en pantallas angostas.",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-10-18",
+      "inLanguage": "es-GT",
+      "articleSection": "CSS",
+      "image": "https://wilson360-labs.vercel.app/splash/codehub.png",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://wilson360-labs.vercel.app/guias/flexbox"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/acerca",
+        "jobTitle": "Desarrollador Web Full Stack",
+        "sameAs": [
+          "https://github.com/wilson360-labs"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "CodeHub by Wilson.E",
+        "url": "https://wilson360-labs.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://wilson360-labs.vercel.app/splash/codehub.png"
+        }
+      },
+      "isPartOf": {
+        "@id": "https://wilson360-labs.vercel.app/guias#page"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://wilson360-labs.vercel.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guías",
+          "item": "https://wilson360-labs.vercel.app/guias"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Flexbox: un eje, no un grid",
+          "item": "https://wilson360-labs.vercel.app/guias/flexbox"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+<nav class="top-nav">
+  <a href="/">CodeHub</a>
+  <span class="sep">/</span>
+  <a href="/guias">Guías</a>
+  <span class="sep">/</span>
+  <span>Flexbox: un eje, no un grid</span>
+</nav>
+
+<header class="article-hero">
+  <div class="hero-eyebrow">// guía · CSS</div>
+  <h1>Flexbox: un eje, no un grid</h1>
+  <p>Cuándo usar flex y cuándo grid, y el error de min-width: 0 que provoca scroll horizontal en pantallas angostas.</p>
+</header>
+
+<main class="page-wrap">
+<article id="flexbox">
+<p class="meta">
+      <time datetime="2026-10-18">18 oct 2026</time>
+      <span class="sep">·</span> actualizado <span class="sep">·</span> CSS · /flexbox-labs <span class="sep">·</span> lectura 3 min
+    </p>
+    
+    <p>Flexbox alinea hijos en <strong>una fila o una columna</strong>, y esa es toda su fuerza: resuelve con poco código las barras de navegación, los chips, los grupos de botones y los centrados que en la tabla de propiedades antiguas costaban tres declaraciones y un comment de resignación.</p>
+    <h3>Cuándo flex y cuándo grid</h3>
+    <p>Cuando el diseño se piensa en un eje (empujar algo a la derecha, apilar en columna, repartir con el mismo hueco), flex. Cuando el diseño es una matriz de celdas (galería, un panel de doce columnas, cualquier cosa que describas como «n filas de m elementos»), grid ahorra anidaciones y evita que el HTML termine lleno de contenedores de relleno que no significan nada.</p>
+    <p>En CodeHub incrusto <a href="/flexbox-labs">Flexbox Labs</a> (MIT, prazzon) para que puedas mover sliders y ver el CSS generado. Ese playground no lo escribí yo: si el iframe no carga, usa el enlace de abrir en pestaña nueva. Lo que sí es mío es cuándo recomiendo cada uno — flex en el encabezado y en el menú, grid en el listado de tarjetas.</p>
+    <h3>El error que más veo: <code>min-width: 0</code></h3>
+    <p>Un hijo de flex o grid tiene <code>min-width: auto</code> por defecto, lo que significa que <strong>no puede encogerse por debajo de su contenido</strong>. Si dentro hay texto largo, una tabla, un <code>pre</code> o un <code>code</code> sin espacios, el elemento empuja el layout y aparece el scroll horizontal de toda la página.</p>
+    <pre><code>.card {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card &gt; * { min-width: 0; }</code></pre>
+    <p>Ese <code>minmax(0, 1fr)</code> y ese <code>min-width: 0</code> son la diferencia entre un grid que se adapta y uno que se desborda. Es la regla que sigo en todo el sitio, y es la razón por la que las tablas y los bloques de código no rompen la vista en pantallas angostas.</p>
+</article>
+
+<div class="author-box">
+  <strong>Wilson.E</strong> — desarrollador web full stack en Ciudad de Guatemala. Escribo estas guías a partir del mantenimiento real de CodeHub, no de la documentación de terceros. <a href="/acerca">Más sobre el autor</a>.
+</div>
+
+<nav class="related" aria-label="Otras guías">
+  <h2>Seguir leyendo</h2>
+  <ul>
+      <li><a href="/guias/codebeat-url">Cómo instalar una extensión desde una URL en CodeBeat</a></li>
+      <li><a href="/guias/pwa">PWA: qué se instala de verdad en tu teléfono</a></li>
+      <li><a href="/guias/herramientas-locales">Qué corre en tu navegador y qué no</a></li>
+  </ul>
+</nav>
+
+<nav class="article-nav">
+  <a href="/guias">← Todas las guías</a>
+  <a href="/#contact-developer">Contacto</a>
+</nav>
+</main>
+
+<footer>
+  <span>&copy; 2026 Wilson.E · CodeHub</span>
+  &nbsp;·&nbsp;
+  <a href="/guias">Guías</a>
+  &nbsp;·&nbsp;
+  <a href="/comunidad">Comunidad</a>
+  &nbsp;·&nbsp;
+  <a href="/acerca">Acerca de</a>
+  &nbsp;·&nbsp;
+  <a href="/privacy">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="/">Inicio</a>
+</footer>
+<script src="../../js/unity-ads.js?v=20261015c" defer></script>
+<script src="../../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../../js/connection-alert.js?v=20260810a" defer></script>
+<script src="../../js/sw-update.js?v=20261015a" defer></script>
+</body>
+</html>

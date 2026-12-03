@@ -210,6 +210,38 @@
       "destination": "/pages/guias.html"
     },
     {
+      "source": "/guias/codebeat-url",
+      "destination": "/pages/guias/codebeat-url.html"
+    },
+    {
+      "source": "/guias/pwa",
+      "destination": "/pages/guias/pwa.html"
+    },
+    {
+      "source": "/guias/herramientas-locales",
+      "destination": "/pages/guias/herramientas-locales.html"
+    },
+    {
+      "source": "/guias/freelance-gt",
+      "destination": "/pages/guias/freelance-gt.html"
+    },
+    {
+      "source": "/guias/android-foss",
+      "destination": "/pages/guias/android-foss.html"
+    },
+    {
+      "source": "/guias/passwords",
+      "destination": "/pages/guias/passwords.html"
+    },
+    {
+      "source": "/guias/comunidad-viva",
+      "destination": "/pages/guias/comunidad-viva.html"
+    },
+    {
+      "source": "/guias/flexbox",
+      "destination": "/pages/guias/flexbox.html"
+    },
+    {
       "source": "/tools",
       "destination": "/pages/tools.html"
     },
@@ -293,6 +325,46 @@
     {
       "source": "/pages/guias",
       "destination": "/guias",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/codebeat-url.html",
+      "destination": "/guias/codebeat-url",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/pwa.html",
+      "destination": "/guias/pwa",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/herramientas-locales.html",
+      "destination": "/guias/herramientas-locales",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/freelance-gt.html",
+      "destination": "/guias/freelance-gt",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/android-foss.html",
+      "destination": "/guias/android-foss",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/passwords.html",
+      "destination": "/guias/passwords",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/comunidad-viva.html",
+      "destination": "/guias/comunidad-viva",
+      "permanent": true
+    },
+    {
+      "source": "/pages/guias/flexbox.html",
+      "destination": "/guias/flexbox",
       "permanent": true
     },
     {

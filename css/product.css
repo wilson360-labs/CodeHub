@@ -420,29 +420,29 @@
 .product-tools h2 { font-size: clamp(1.4rem, 2.7vw, 2rem); }
 .product-tools-copy > p:last-child { margin: .65rem 0 0; color: var(--product-muted); line-height: 1.6; }
 
+/* ── Preguntas frecuentes ─────────────────────────────────────── */
+.product-faq { padding: clamp(4rem, 7vw, 6rem) 0; border-top: 1px solid var(--product-line); }
+.product-faq-grid { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: clamp(2rem, 6vw, 4.5rem); align-items: start; }
+.product-faq h2 { max-width: 430px; font-size: clamp(1.8rem, 3.4vw, 2.7rem); line-height: 1.08; letter-spacing: -.045em; }
+.product-faq-grid > div:first-child > p:last-child { margin-top: .8rem; color: var(--product-muted); line-height: 1.7; max-width: 380px; }
+.product-faq-list { display: grid; gap: .7rem; min-width: 0; }
+.product-faq-item { border: 1px solid var(--product-line); border-radius: 12px; background: var(--product-panel); overflow: hidden; }
+.product-faq-item summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .95rem 1.1rem; cursor: pointer; list-style: none;
+  color: var(--product-text); font-weight: 650; line-height: 1.4;
+}
+.product-faq-item summary::-webkit-details-marker { display: none; }
+.product-faq-item summary::after { content: '+'; flex: 0 0 auto; color: var(--product-accent); font-size: 1.15rem; font-weight: 700; }
+.product-faq-item[open] summary::after { content: '−'; }
+.product-faq-item summary:focus-visible { outline: 2px solid var(--product-blue); outline-offset: -2px; }
+.product-faq-item p { margin: 0; padding: 0 1.1rem 1rem; color: var(--product-muted); line-height: 1.7; }
+
 /* ── Contacto ─────────────────────────────────────────────────── */
 .product-contact { padding: clamp(4rem, 7vw, 6rem) 0; border-top: 1px solid var(--product-line); background: var(--product-ink-2); }
 .product-contact-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 5rem); align-items: start; }
 .product-contact-copy h2 { max-width: 480px; font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.06; letter-spacing: -.055em; }
 .product-contact-copy > p:not(.product-eyebrow) { max-width: 430px; color: var(--product-muted); line-height: 1.7; }
-.product-contact-email {
-  display: inline-flex; gap: .65rem; align-items: center;
-  margin-top: 1rem; padding: .55rem .8rem;
-  border: 1px dashed var(--product-line-2); border-radius: 10px;
-  background: transparent; color: var(--product-accent);
-  font: inherit; font-weight: 650; cursor: pointer; text-align: left;
-}
-.product-contact-email:hover { border-color: var(--product-accent); background: rgba(255, 255, 255, .04); }
-.product-contact-email:focus-visible { outline: 2px solid var(--product-blue); outline-offset: 3px; }
-.product-contact-email-slot { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .7rem; }
-.product-contact-email-slot[hidden] { display: none; }
-.product-contact-mail { color: var(--product-accent); font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
-.product-contact-mail:hover { text-decoration: underline; text-underline-offset: 4px; }
-.product-contact-copy {
-  padding: .3rem .6rem; border: 1px solid var(--product-line-2); border-radius: 8px;
-  background: transparent; color: var(--product-muted); font: inherit; font-size: .78rem; cursor: pointer;
-}
-.product-contact-copy:hover { border-color: var(--product-accent); color: var(--product-text); }
 .product-contact .contact-form-wrap { border: 1px solid var(--product-line); border-radius: 16px; background: var(--product-panel); }
 .product-contact .form-label { color: var(--product-text); }
 .product-contact .form-input { border-color: var(--product-line-2); background: #0c0d10; color: var(--product-text); }
@@ -655,6 +655,10 @@ html[data-anim="0"] .pm-motion .pm-reveal { opacity: 1; transform: none; filter:
   .product-origin-grid { grid-template-columns: 1fr; gap: 1rem; }
   .product-tools-card { grid-template-columns: 48px minmax(0, 1fr); }
   .product-tools-card > .product-button { grid-column: 2; justify-self: start; }
+  .product-faq { padding: 3.5rem 0; }
+  .product-faq-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+  .product-faq h2 { max-width: 640px; }
+  .product-faq-grid > div:first-child > p:last-child { max-width: 560px; }
 }
 @media (max-width: 720px) {
   .product-carousel { grid-template-columns: 36px minmax(0, 1fr) 36px; column-gap: .4rem; }
