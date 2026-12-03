@@ -91,11 +91,11 @@ public class SettingsFragment extends Fragment {
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
             binding.shizukuPermissionButton.setText("Abrir Motor CodeSu");
         } else if (granted) {
-            binding.shizukuStatus.setText("CodeService Binder activo · autorización concedida");
+            binding.shizukuStatus.setText("Servidor CodeSu autorizado · CodeService AIDL se enlaza al ejecutar tareas");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
             binding.shizukuPermissionButton.setText("Autorizado");
         } else {
-            binding.shizukuStatus.setText("CodeService activo · autorización pendiente");
+            binding.shizukuStatus.setText("Servidor CodeSu activo · autorización pendiente");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
             binding.shizukuPermissionButton.setText("Conceder acceso");
         }

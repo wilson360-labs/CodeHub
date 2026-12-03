@@ -99,7 +99,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Monitors screen state to terminate background apps upon screen off." />
+                android:value="Monitors opt-in game launches and configured screen-off tasks." />
         </service>
 
         <receiver

@@ -13,9 +13,9 @@ import java.util.Set;
 /**
  * Lista de juegos reconocidos y protegidos por las tareas de CodeSu.
  *
- * <p>Patrón tomado de Uperf Game Turbo ({@code magisk/config/perapp_powermode.txt}):
- * Los juegos de esta lista nunca se incluyen en cierres de apps. La preparación
- * es manual; no aplica perfiles de rendimiento ni escribe parámetros del sistema.</p>
+ * <p>Los juegos de esta lista nunca se incluyen en cierres de apps y se usan
+ * para detectar el juego en primer plano. La preparación no aplica perfiles de
+ * rendimiento ni escribe parámetros del sistema.</p>
  */
 public final class GameList {
 

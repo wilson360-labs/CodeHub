@@ -160,12 +160,15 @@ public final class DebloaterFragment extends Fragment {
         boolean running;
         running = CodeSuEmbeddedServer.isConnected();
         boolean authorized = hasShizuku();
+        boolean codeServiceConnected = ShizukuPlusUtils.isCodeServiceConnected();
         binding.codesuDebloaterShizukuState.setText(!running ? "CodeService detenido"
-                : authorized ? "CodeService activo" : "CodeService detectado · falta autorización");
+                : !authorized ? "CodeService detectado · falta autorización"
+                : codeServiceConnected ? "CodeService activo · AIDL verificado"
+                : "Servidor autorizado · AIDL se inicia al ejecutar");
         binding.codesuDebloaterShizukuState.setTextColor(ContextCompat.getColor(requireContext(),
-                authorized ? R.color.codesu_badge_recommended : R.color.codesu_badge_advanced));
+                codeServiceConnected ? R.color.codesu_badge_recommended : R.color.codesu_badge_advanced));
         binding.codesuDebloaterConnect.setText(!running ? "Iniciar servidor CodeSu"
-                : authorized ? "CodeSu listo" : "Revisar acceso");
+                : authorized ? (codeServiceConnected ? "CodeService listo" : "CodeSu autorizado") : "Revisar acceso");
     }
 
     private void connectShizuku() {

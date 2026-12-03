@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.res.ColorStateList;
@@ -26,6 +27,8 @@ import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.util.CodeSuWirelessAdb;
+import com.codehub.app.codesu.util.CacheCleaner;
+import com.codehub.app.codesu.util.CodeEngine;
 import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
@@ -38,10 +41,13 @@ import rikka.shizuku.Shizuku;
 public class CodeEngineFragment extends Fragment {
 
     private static final int REQUEST_ADB_NOTIFICATIONS = 7401;
+    private static final int REQUEST_GAME_NOTIFICATIONS = 7402;
 
     private FragmentCodeEngineBinding binding;
     private final List<String> gamePackages = new ArrayList<>();
     private boolean taskRunning;
+    private boolean updatingGameToggle;
+    private boolean awaitingUsagePermission;
     private ObjectAnimator serviceDotAnimator;
 
     @Nullable
@@ -63,6 +69,13 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
+        updatingGameToggle = true;
+        binding.engineGameAuto.setChecked(CodeEngine.isGameDetectionEnabled(requireContext()));
+        updatingGameToggle = false;
+        binding.engineGameAuto.setOnCheckedChangeListener((button, checked) -> {
+            if (!updatingGameToggle) onGameAutomationChanged(checked);
+        });
+        renderGameAutomationState();
         refreshConnection();
         refreshGames();
     }
@@ -78,6 +91,12 @@ public class CodeEngineFragment extends Fragment {
         super.onResume();
         refreshConnection();
         refreshGames();
+        renderGameAutomationState();
+        if (awaitingUsagePermission) {
+            awaitingUsagePermission = false;
+            if (CacheCleaner.hasUsageAccess(requireContext())) startGameAutomationAfterPermissions();
+            else showResult("El modo automático sigue apagado: permite Acceso de uso para detectar juegos.");
+        }
     }
 
     @Override
@@ -245,9 +264,101 @@ public class CodeEngineFragment extends Fragment {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != REQUEST_ADB_NOTIFICATIONS || !isAdded()) return;
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) beginWirelessPairing();
+        if (!isAdded()) return;
+        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQUEST_GAME_NOTIFICATIONS) {
+            if (granted) requestGameUsageAccess();
+            else showResult("El modo automático requiere notificaciones para informar el estado de la tarea.");
+            return;
+        }
+        if (requestCode != REQUEST_ADB_NOTIFICATIONS) return;
+        if (granted) beginWirelessPairing();
         else showResult("Sin permiso de notificaciones CodeSu no puede recibir el código mientras Android muestra el diálogo de emparejamiento.");
+    }
+
+    private void onGameAutomationChanged(boolean enabled) {
+        if (!enabled) {
+            CodeEngine.setGameDetectionEnabled(requireContext(), false);
+            renderGameAutomationState();
+            showResult("Detección automática de juegos desactivada.");
+            return;
+        }
+        setGameToggle(false);
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_GAME_NOTIFICATIONS);
+            return;
+        }
+        requestGameUsageAccess();
+    }
+
+    private void requestGameUsageAccess() {
+        if (!CacheCleaner.hasUsageAccess(requireContext())) {
+            awaitingUsagePermission = true;
+            try {
+                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+            } catch (RuntimeException error) {
+                awaitingUsagePermission = false;
+                showResult("Android no abrió Acceso de uso. Actívalo desde Ajustes · Acceso especial.");
+            }
+            return;
+        }
+        startGameAutomationAfterPermissions();
+    }
+
+    private void startGameAutomationAfterPermissions() {
+        if (binding == null || !isAdded()) return;
+        if (!CodeSuEmbeddedServer.isAuthorized()) {
+            renderGameAutomationState();
+            showResult("Inicia CodeService con Root o ADB y autoriza CodeHub antes de activar la preparación automática.");
+            return;
+        }
+        binding.engineGameAuto.setEnabled(false);
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineGameAutoStatus.setText("Conectando CodeService AIDL…");
+        android.content.Context appContext = requireContext().getApplicationContext();
+        new Thread(() -> {
+            boolean connected = ShizukuPlusUtils.startCodeSuService();
+            String error = ShizukuPlusUtils.getLastServiceError();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (binding == null || !isAdded()) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineGameAuto.setEnabled(true);
+                if (connected) {
+                    CodeEngine.setGameDetectionEnabled(appContext, true);
+                    setGameToggle(true);
+                    showResult("Modo automático activo. Al abrir un juego reconocido, CodeService preparará las apps seleccionadas en segundo plano.");
+                } else {
+                    setGameToggle(false);
+                    showResult(error == null || error.trim().isEmpty()
+                            ? "CodeService no conectó su AIDL; el modo automático quedó apagado."
+                            : "CodeService no conectó: " + error);
+                }
+                renderGameAutomationState();
+            });
+        }, "codesu-game-mode-connect").start();
+    }
+
+    private void setGameToggle(boolean checked) {
+        if (binding == null) return;
+        updatingGameToggle = true;
+        binding.engineGameAuto.setChecked(checked);
+        updatingGameToggle = false;
+        renderGameAutomationState();
+    }
+
+    private void renderGameAutomationState() {
+        if (binding == null || !isAdded()) return;
+        boolean enabled = CodeEngine.isGameDetectionEnabled(requireContext());
+        boolean usage = CacheCleaner.hasUsageAccess(requireContext());
+        boolean server = CodeSuEmbeddedServer.isAuthorized();
+        boolean service = ShizukuPlusUtils.isCodeServiceConnected();
+        binding.engineGameAutoStatus.setText(enabled
+                ? (!usage ? "Pausado · concede Acceso de uso en Ajustes."
+                    : !server ? "Pausado · inicia y autoriza el servidor CodeSu."
+                    : service ? "Activo · CodeService AIDL conectado · Selection y exclusiones respetadas."
+                    : "Activo · CodeService enlazará su AIDL al ejecutar la tarea.")
+                : "Desactivado · requiere Acceso de uso, notificaciones y CodeService autorizado.");
     }
 
     private void refreshGames() {

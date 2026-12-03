@@ -39,6 +39,7 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.CodesuCacheCleanerBinding;
 import com.codehub.app.codesu.model.CacheAppInfo;
 import com.codehub.app.codesu.util.CacheCleaner;
+import com.codehub.app.codesu.util.ShizukuPlusUtils;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.service.CacheCleanerAccessibilityService;
 import com.codehub.app.codesu.worker.CacheCleanerWorker;
@@ -163,15 +164,18 @@ public class CacheCleanerFragment extends Fragment {
         if (binding == null || !isAdded()) return;
         boolean shizukuRunning = isShizukuRunning();
         boolean shizukuAuthorized = isShizukuAuthorized();
+        boolean codeServiceConnected = ShizukuPlusUtils.isCodeServiceConnected();
         boolean accessibilityEnabled = CacheCleanerAccessibilityService.isEnabled(requireContext());
 
-        binding.codesuCacheEngineShizukuStatus.setText(!shizukuRunning ? "CodeService detenido"
-                : shizukuAuthorized ? "CodeService activo · autorizado" : "CodeService activo · falta permiso");
+        binding.codesuCacheEngineShizukuStatus.setText(!shizukuRunning ? "Servidor CodeSu detenido"
+                : !shizukuAuthorized ? "Servidor CodeSu · falta autorización"
+                : codeServiceConnected ? "CodeService activo · AIDL verificado"
+                : "Servidor autorizado · AIDL se inicia al ejecutar");
         binding.codesuCacheEngineAccessibilityStatus.setText(accessibilityEnabled
                 ? "Servicio autorizado" : "Requiere activación en Android");
         int readyColor = ContextCompat.getColor(requireContext(), R.color.codesu_service_active);
         int waitingColor = Color.parseColor("#C77722");
-        binding.codesuCacheEngineShizukuStatus.setTextColor(shizukuAuthorized ? readyColor : waitingColor);
+        binding.codesuCacheEngineShizukuStatus.setTextColor(codeServiceConnected ? readyColor : waitingColor);
         binding.codesuCacheEngineAccessibilityStatus.setTextColor(accessibilityEnabled ? readyColor : waitingColor);
         setEngineCardSelected(binding.codesuCacheEngineShizuku, shizukuAuthorized);
         setEngineCardSelected(binding.codesuCacheEngineAccessibility, accessibilityEnabled);

@@ -147,8 +147,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Acción manual de una sola vez. Intenta cerrar apps elegibles en segundo plano con el motor elegido en Ajustes. Protege CodeHub, Shizuku, servicios críticos y los juegos reconocidos. No cambia CPU, GPU, brillo, animaciones ni perfiles del sistema; Android sigue administrando la memoria."
+                    android:text="Preparación manual de una sola vez. Cierra solo apps permitidas por Selection y sus exclusiones. CodeHub, servicios críticos y todos los juegos reconocidos quedan protegidos."
                     android:textSize="14sp" />
+
+                <CheckBox
+                    android:id="@+id/engine_game_auto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Al detectar un juego, preparar con CodeService"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/engine_game_auto_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="Desactivado. Requiere Acceso de uso y CodeService conectado."
+                    android:textSize="13sp" />
 
                 <Spinner
                     android:id="@+id/engine_game_spinner"

@@ -20,12 +20,13 @@ public class Killer {
     private static boolean checkAccess(int levelOverride) {
         killerMode = App.settings.getInt(App.KILLER_MODE, 1);
         killLevel = levelOverride >= 0 ? levelOverride : App.settings.getInt(App.KILLER_LEVEL, 1);
-        // The embedded server provides shell access even if the optional AIDL
-        // UserService has not connected yet. Prefer AIDL when it is confirmed;
-        // otherwise keep KillMyApps functional through the same authorized server.
+        // CodeSu tasks always use the restricted CodeService AIDL when the
+        // embedded server is active. Do not silently fall back to a second
+        // shell path: that made KillMyApps look connected while bypassing the
+        // service that owns its protections and task reporting.
         if (CodeSuEmbeddedServer.isAuthorized()) {
-            killerMode = ShizukuPlusUtils.isCodeServiceConnected() ? 3 : 2;
-            return true;
+            killerMode = 3;
+            return ShizukuPlusUtils.startCodeSuService();
         }
         if (killerMode == 1)
             return SuUtils.checkSU();

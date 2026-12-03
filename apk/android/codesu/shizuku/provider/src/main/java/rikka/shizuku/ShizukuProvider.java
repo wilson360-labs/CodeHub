@@ -20,6 +20,9 @@ import androidx.core.content.ContextCompat;
 import moe.shizuku.api.BinderContainer;
 import rikka.sui.Sui;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 /**
  * <p>
  * This provider receives binder from Shizuku server. When app process starts,
@@ -69,6 +72,9 @@ public class ShizukuProvider extends ContentProvider {
 
     // For share Binder between processes
     public static final String METHOD_GET_BINDER = "getBinder";
+
+    // For registering a Shizuku UserService started by app_process
+    public static final String METHOD_SEND_USER_SERVICE = "sendUserService";
 
     public static final String ACTION_BINDER_RECEIVED = "moe.shizuku.api.action.BINDER_RECEIVED";
 
@@ -204,8 +210,79 @@ public class ShizukuProvider extends ContentProvider {
                 }
                 break;
             }
+            case METHOD_SEND_USER_SERVICE: {
+                if (!handleSendUserService(extras, reply)) {
+                    return null;
+                }
+                break;
+            }
         }
         return reply;
+    }
+
+    /**
+     * Receives the Binder of an app_process UserService, attaches it to the
+     * embedded Shizuku server, and returns the server Binder to the starter.
+     * Without this handshake the UserService process starts, but the server
+     * never associates its Binder with the start token and CodeService times out.
+     */
+    private boolean handleSendUserService(@NonNull Bundle extras, @NonNull Bundle reply) {
+        BinderContainer container = extras.getParcelable(EXTRA_BINDER);
+        String token = extras.getString(ShizukuApiConstants.USER_SERVICE_ARG_TOKEN);
+        if (container == null || container.binder == null || token == null || token.isEmpty()) {
+            Log.e(TAG, "sendUserService called without binder or token");
+            return false;
+        }
+
+        CountDownLatch binderReady = new CountDownLatch(1);
+        Bundle[] result = new Bundle[]{reply};
+        Shizuku.OnBinderReceivedListener listener = new Shizuku.OnBinderReceivedListener() {
+            @Override
+            public void onBinderReceived() {
+                try {
+                    IBinder serverBinder = Shizuku.getBinder();
+                    if (serverBinder == null || !serverBinder.pingBinder()) {
+                        throw new IllegalStateException("CodeService server Binder is not alive");
+                    }
+
+                    Bundle options = new Bundle();
+                    options.putString(ShizukuApiConstants.USER_SERVICE_ARG_TOKEN, token);
+                    Shizuku.attachUserService(container.binder, options);
+
+                    // The starter holds this Binder and exits automatically if the
+                    // privileged server dies, matching the Shizuku UserService lifecycle.
+                    result[0].putParcelable(EXTRA_BINDER, new BinderContainer(serverBinder));
+                    Log.i(TAG, "UserService Binder attached to CodeService");
+                } catch (Throwable tr) {
+                    Log.e(TAG, "Failed to attach UserService Binder to CodeService", tr);
+                    result[0] = null;
+                } finally {
+                    Shizuku.removeBinderReceivedListener(this);
+                    binderReady.countDown();
+                }
+            }
+        };
+
+        try {
+            // ADB can launch app_process before the manager's onBinderReceived
+            // callback arrives. Wait for that callback instead of dropping the
+            // service handshake during this startup race.
+            Shizuku.addBinderReceivedListenerSticky(listener);
+            if (!binderReady.await(5, TimeUnit.SECONDS)) {
+                Log.e(TAG, "Timed out waiting for CodeService server Binder");
+                return false;
+            }
+            return result[0] != null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            Log.e(TAG, "Interrupted while waiting for CodeService server Binder", e);
+            return false;
+        } catch (Throwable tr) {
+            Log.e(TAG, "Failed to register CodeService UserService Binder", tr);
+            return false;
+        } finally {
+            Shizuku.removeBinderReceivedListener(listener);
+        }
     }
 
     private void handleSendBinder(@NonNull Bundle extras) {

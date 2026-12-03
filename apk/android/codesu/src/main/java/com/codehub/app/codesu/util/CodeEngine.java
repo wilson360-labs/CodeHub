@@ -25,10 +25,9 @@ import java.util.List;
 /**
  * Mantiene la compatibilidad de los perfiles de ahorro de batería.
  *
- * <p>Cinco perfiles: ultra ahorro, ahorro, adaptable, equilibrado y rendimiento.
- * Los ajustes de ahorro se escriben con Shizuku y se restauran al salir del
- * perfil. Las sesiones de juego ya no cambian ajustes ni cierran apps en segundo
- * plano; la única preparación de juego es una acción manual de CodeSu.</p>
+ * <p>Cinco perfiles reversibles para ahorro. La preparación optativa de juego
+ * solo cierra apps permitidas por Selection mediante CodeService; no cambia
+ * CPU/GPU ni parámetros de rendimiento.</p>
  */
 public final class CodeEngine {
 
@@ -38,6 +37,7 @@ public final class CodeEngine {
     public static final String PREF_ALLOW_DOZE = "codeEngineAllowDoze";
     public static final String PREF_BATTERY_DETECTION = "powerBatterySaver";
     public static final String PREF_GAME_DETECTION = "powerGameMode";
+    private static final String PREF_GAME_AUTOMATION_MIGRATED = "powerGameAutomationMigrated";
     public static final String PREF_OVERRIDE = "codeEngineOverride";
     public static final String PREF_OVERRIDE_REASON = "codeEngineOverrideReason";
     public static final String PREF_OVERRIDE_KEEP = "codeEngineOverrideKeep";
@@ -146,14 +146,12 @@ public final class CodeEngine {
         else new Thread(task, "codeengine-dnd").start();
     }
 
-    /** Detección automática de juegos deshabilitada; el cierre requiere acción manual. */
     public static boolean isBatteryDetectionEnabled(Context context) {
         return context != null && prefs(context).getBoolean(PREF_BATTERY_DETECTION, false);
     }
 
     public static boolean isGameDetectionEnabled(Context context) {
-        // La detección automática de juegos queda retirada: la preparación ahora es manual.
-        return false;
+        return context != null && prefs(context).getBoolean(PREF_GAME_DETECTION, false);
     }
 
     public static String lastResult(Context context) {
@@ -191,16 +189,19 @@ public final class CodeEngine {
 
     public static void setGameDetectionEnabled(Context context, boolean enabled) {
         if (context == null) return;
-        prefs(context).edit().putBoolean(PREF_GAME_DETECTION, false).apply();
-        clearOverride(context, REASON_GAME);
+        prefs(context).edit().putBoolean(PREF_GAME_DETECTION, enabled).apply();
+        if (!enabled) clearOverride(context, REASON_GAME);
+        AutoKillHelper.syncServiceState();
     }
 
-    /** Apaga la automatización antigua y restaura el perfil base sin cerrar apps. */
+    /** Limpia una sola vez el estado de la automatización antigua. */
     public static void disableLegacyGameAutomation(Context context) {
         if (context == null) return;
         SharedPreferences prefs = prefs(context);
+        if (prefs.getBoolean(PREF_GAME_AUTOMATION_MIGRATED, false)) return;
         boolean hadGameOverride = REASON_GAME.equals(prefs.getString(PREF_OVERRIDE_REASON, ""));
-        prefs.edit().putBoolean(PREF_GAME_DETECTION, false).apply();
+        prefs.edit().putBoolean(PREF_GAME_DETECTION, false)
+                .putBoolean(PREF_GAME_AUTOMATION_MIGRATED, true).apply();
         if (hadGameOverride) clearOverride(context, REASON_GAME);
     }
 
@@ -250,7 +251,10 @@ public final class CodeEngine {
                     iterator.remove();
                 }
             }
-            return !apps.isEmpty() && Killer.killListOfApps(apps, level);
+            // An empty eligible list is a valid no-op: every candidate may be
+            // excluded, protected, or already stopped. Do not report that as an
+            // execution failure to the game monitor.
+            return apps.isEmpty() || Killer.killListOfApps(apps, level);
         } catch (RuntimeException ignored) {
             return false;
         }

@@ -5,6 +5,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -23,6 +25,8 @@ import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.MainActivity;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.util.AutoKillHelper;
+import com.codehub.app.codesu.util.CodeEngine;
+import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.PowerGuard;
 
 public class AutoKillService extends Service {
@@ -34,7 +38,12 @@ public class AutoKillService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable killRunnable;
+    private Runnable gameMonitorRunnable;
     private PowerManager.WakeLock currentWakeLock;
+    private long gameEventsFromMs;
+    private long lastRecognizedGameAtMs;
+    private String foregroundPackage = "";
+    private String preparedGamePackage = "";
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -72,11 +81,15 @@ public class AutoKillService extends Service {
         boolean screenOffEnabled = App.settings.getBoolean(App.SCREEN_OFF_AUTO_KILL, false);
         boolean scheduledEnabled = App.settings.getBoolean(App.SCHEDULED_AUTO_KILL, false);
         boolean powerGuardEnabled = PowerGuard.isAnyModeEnabled();
-        if (!screenOffEnabled && !scheduledEnabled && !powerGuardEnabled) {
+        boolean gameDetectionEnabled = CodeEngine.isGameDetectionEnabled(this);
+        if (!screenOffEnabled && !scheduledEnabled && !powerGuardEnabled && !gameDetectionEnabled) {
             cancelScreenOffCountdown();
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        if (gameDetectionEnabled) startGameMonitor();
+        else stopGameMonitor();
 
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_CANCEL_SCREEN_OFF_KILL.equals(action)) {
@@ -181,6 +194,100 @@ public class AutoKillService extends Service {
         AutoKillHelper.executeScheduledKillIfMissedToday();
     }
 
+    private void startGameMonitor() {
+        if (gameMonitorRunnable != null) return;
+        gameEventsFromMs = System.currentTimeMillis() - 10_000L;
+        gameMonitorRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!CodeEngine.isGameDetectionEnabled(AutoKillService.this)) {
+                    stopGameMonitor();
+                    return;
+                }
+                detectForegroundGame();
+                if (gameMonitorRunnable != null) handler.postDelayed(this, 1_200L);
+            }
+        };
+        handler.post(gameMonitorRunnable);
+    }
+
+    private void stopGameMonitor() {
+        if (gameMonitorRunnable != null) handler.removeCallbacks(gameMonitorRunnable);
+        gameMonitorRunnable = null;
+        foregroundPackage = "";
+        preparedGamePackage = "";
+        lastRecognizedGameAtMs = 0L;
+    }
+
+    /** Usage Events gives external launches a low-cost foreground signal without polling processes. */
+    private void detectForegroundGame() {
+        if (!com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(this)) {
+            App.settings.edit().putBoolean(CodeEngine.PREF_GAME_DETECTION, false).apply();
+            setForegroundStatus("Modo juego pausado · falta Acceso de uso");
+            stopGameMonitor();
+            AutoKillHelper.syncServiceState();
+            return;
+        }
+
+        UsageStatsManager manager = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+        if (manager == null) return;
+        long now = System.currentTimeMillis();
+        long from = Math.max(0L, gameEventsFromMs - 1_000L);
+        try {
+            UsageEvents events = manager.queryEvents(from, now);
+            UsageEvents.Event event = new UsageEvents.Event();
+            while (events != null && events.hasNextEvent()) {
+                events.getNextEvent(event);
+                String packageName = event.getPackageName();
+                if (packageName == null || packageName.isEmpty()) continue;
+                int type = event.getEventType();
+                if (type == UsageEvents.Event.MOVE_TO_FOREGROUND
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        && type == UsageEvents.Event.ACTIVITY_RESUMED)) {
+                    foregroundPackage = packageName;
+                } else if (type == UsageEvents.Event.MOVE_TO_BACKGROUND
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        && type == UsageEvents.Event.ACTIVITY_PAUSED)) {
+                    if (packageName.equals(foregroundPackage)) foregroundPackage = "";
+                }
+            }
+            gameEventsFromMs = now;
+        } catch (RuntimeException error) {
+            App.settings.edit().putBoolean(CodeEngine.PREF_GAME_DETECTION, false).apply();
+            setForegroundStatus("Modo juego desactivado · Android no permitió leer Acceso de uso");
+            stopGameMonitor();
+            AutoKillHelper.syncServiceState();
+            return;
+        }
+
+        if (GameList.isGame(this, foregroundPackage)) {
+            lastRecognizedGameAtMs = now;
+            if (!foregroundPackage.equals(preparedGamePackage)) {
+                preparedGamePackage = foregroundPackage;
+                final String game = foregroundPackage;
+                setForegroundStatus("Juego detectado · CodeService prepara " + game);
+                PowerGuard.killBackgroundApps(getApplicationContext(), game,
+                        "detección automática de juego", success -> {
+                            if (CodeEngine.isGameDetectionEnabled(AutoKillService.this)) setForegroundStatus(success
+                                    ? "Preparación de apps completada · " + game
+                                    : "CodeService no confirmó el cierre de apps · " + game);
+                        });
+            }
+        } else if (preparedGamePackage != null && !preparedGamePackage.isEmpty()
+                && lastRecognizedGameAtMs > 0L && now - lastRecognizedGameAtMs >= 10_000L) {
+            // Ignore brief UsageStats gaps caused by permission dialogs, overlays,
+            // and game launch transitions; otherwise we'd re-run the task on return.
+            preparedGamePackage = "";
+            lastRecognizedGameAtMs = 0L;
+            setForegroundStatus("Modo juego activo · esperando un juego reconocido");
+        }
+    }
+
+    private void setForegroundStatus(String text) {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.notify(NOTIF_ID, buildNotification(text));
+    }
+
     private void releaseWakeLock(PowerManager.WakeLock lock) {
         if (lock != null && lock.isHeld()) {
             try {
@@ -203,6 +310,13 @@ public class AutoKillService extends Service {
     }
 
     private Notification buildNotification() {
+        String status = CodeEngine.isGameDetectionEnabled(this)
+                ? "CodeService detecta juegos en primer plano"
+                : "CodeSu gestiona las tareas automáticas activadas";
+        return buildNotification(status);
+    }
+
+    private Notification buildNotification(String status) {
         Intent intent = new Intent(this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
@@ -214,8 +328,8 @@ public class AutoKillService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Auto Kill Service")
-                .setContentText("CodeSu will close apps automatically based on your settings")
+                .setContentTitle("CodeSu · automatización activa")
+                .setContentText(status)
                 .setSmallIcon(R.drawable.ic_codesu_bolt)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setContentIntent(pendingIntent)
@@ -226,6 +340,7 @@ public class AutoKillService extends Service {
     @Override
     public void onDestroy() {
         cancelScreenOffCountdown();
+        stopGameMonitor();
         super.onDestroy();
         try {
             unregisterReceiver(screenReceiver);

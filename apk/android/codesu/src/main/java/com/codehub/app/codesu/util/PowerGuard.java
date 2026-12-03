@@ -20,8 +20,8 @@ import com.codehub.app.codesu.worker.PowerCheckWorker;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Puente de compatibilidad para las comprobaciones de batería y las acciones
- * manuales de cierre. No sondea juegos ni ejecuta cierres automáticos.
+ * Puente para comprobaciones de batería, tareas manuales y preparación
+ * automática optativa cuando un juego reconocido pasa a primer plano.
  */
 public final class PowerGuard {
 
