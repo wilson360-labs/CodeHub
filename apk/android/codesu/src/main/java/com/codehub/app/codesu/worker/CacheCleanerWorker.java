@@ -61,7 +61,7 @@ public final class CacheCleanerWorker extends Worker {
             if (!CacheCleaner.hasUsageAccess(context))
                 return failure("Activa el acceso al uso para verificar los bytes liberados.");
             if (!CacheCleaner.isShizukuReady())
-                return failure("Shizuku está apagado o CodeSu no tiene permiso.");
+                return failure("CodeService está fuera de línea o CodeHub no tiene autorización.");
             setForegroundAsync(foregroundInfo(0, "Preparando limpieza segura…")).get();
             List<CacheAppInfo> apps = CacheCleaner.loadCleanupSnapshot(context, snapshotId);
             Map<String, CacheAppInfo> byPackage = new HashMap<>();
@@ -83,7 +83,7 @@ public final class CacheCleanerWorker extends Worker {
                         if (!finished) {
                             phase = "EJECUTANDO · Package Manager";
                         } else if (accepted) {
-                            phase = "Caché limpiada";
+                            phase = "Caché verificada";
                         } else {
                             phase = "Android rechazó la orden";
                         }
@@ -111,11 +111,11 @@ public final class CacheCleanerWorker extends Worker {
                     .putInt("success_rate", successRate)
                     .putInt("space_rate", spaceRate)
                     .putString(KEY_ERROR, result.failureSummary.isEmpty()
-                            ? (result.cleared == 0 ? "CodeService no confirmó la limpieza de ninguna app." : "")
+                            ? (result.cleared == 0 ? "CodeService no confirmó una reducción real de caché." : "")
                             : result.failureSummary)
                     .build();
             publish(100, result.failed == 0 ? "Limpieza completada" : "Tanda detenida tras un error",
-                    result.cleared + " órdenes aceptadas", result.cleared, result.failed,
+                    result.cleared + " apps verificadas", result.cleared, result.failed,
                     result.verifiedFreedBytes, result.targetBytes);
             return result.cleared == 0 ? Result.failure(output) : Result.success(output);
         } catch (InterruptedException e) {

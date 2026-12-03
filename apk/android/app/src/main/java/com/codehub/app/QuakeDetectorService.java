@@ -79,7 +79,7 @@ public class QuakeDetectorService extends Service implements SensorEventListener
 
         if (!foregroundStarted) {
             try {
-                startForeground(NOTIF_ID, buildNotif("CodeHub protegiendo sismos"));
+                startForeground(NOTIF_ID, buildNotif("Servicio en segundo plano"));
                 foregroundStarted = true;
             } catch (RuntimeException e) {
                 Log.w(TAG, "Android denied foreground start; quake detector remains stopped", e);
@@ -191,10 +191,9 @@ public class QuakeDetectorService extends Service implements SensorEventListener
     private void refreshModeNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        String text = (currentMode == MODE_AT_REST)
-                ? "CodeHub protegiendo sismos — EN REPOSO (alerta activa)"
-                : "CodeHub — MODO USO (no alerta mientras usas el móvil)";
-        nm.notify(NOTIF_ID, buildNotif(text));
+        // Keep the foreground-service notification Android requires, but don't
+        // present it as a repeating earthquake alert/status message.
+        nm.notify(NOTIF_ID, buildNotif("Servicio en segundo plano"));
     }
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

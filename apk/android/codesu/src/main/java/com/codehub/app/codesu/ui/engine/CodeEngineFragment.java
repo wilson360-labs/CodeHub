@@ -3,6 +3,7 @@ package com.codehub.app.codesu.ui.engine;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,7 +34,10 @@ import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import rikka.shizuku.Shizuku;
 
@@ -42,12 +46,19 @@ public class CodeEngineFragment extends Fragment {
 
     private static final int REQUEST_ADB_NOTIFICATIONS = 7401;
     private static final int REQUEST_GAME_NOTIFICATIONS = 7402;
+    private static final int REQUEST_CODESERVICE_NOTIFICATIONS = 7403;
+    private static final int SHIZUKU_PERMISSION_FLAG_ALLOWED = 1 << 1;
+    private static final int SHIZUKU_PERMISSION_FLAG_DENIED = 1 << 2;
+    private static final int SHIZUKU_PERMISSION_FLAGS_MASK = SHIZUKU_PERMISSION_FLAG_ALLOWED
+            | SHIZUKU_PERMISSION_FLAG_DENIED;
+    private static final String SHIZUKU_CLIENT_PERMISSION = "moe.shizuku.manager.permission.API_V23";
 
     private FragmentCodeEngineBinding binding;
     private final List<String> gamePackages = new ArrayList<>();
     private boolean taskRunning;
     private boolean updatingGameToggle;
     private boolean awaitingUsagePermission;
+    private boolean updatingKeepAliveToggle;
     private ObjectAnimator serviceDotAnimator;
 
     @Nullable
@@ -69,6 +80,14 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
+        binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
+        updatingKeepAliveToggle = true;
+        binding.engineCodeserviceKeepAlive.setChecked(
+                CodeEngine.isCodeServiceKeepAliveEnabled(requireContext()));
+        updatingKeepAliveToggle = false;
+        binding.engineCodeserviceKeepAlive.setOnCheckedChangeListener((button, checked) -> {
+            if (!updatingKeepAliveToggle) onKeepAliveChanged(checked);
+        });
         updatingGameToggle = true;
         binding.engineGameAuto.setChecked(CodeEngine.isGameDetectionEnabled(requireContext()));
         updatingGameToggle = false;
@@ -76,6 +95,7 @@ public class CodeEngineFragment extends Fragment {
             if (!updatingGameToggle) onGameAutomationChanged(checked);
         });
         renderGameAutomationState();
+        renderKeepAliveState();
         refreshConnection();
         refreshGames();
     }
@@ -92,6 +112,7 @@ public class CodeEngineFragment extends Fragment {
         refreshConnection();
         refreshGames();
         renderGameAutomationState();
+        renderKeepAliveState();
         if (awaitingUsagePermission) {
             awaitingUsagePermission = false;
             if (CacheCleaner.hasUsageAccess(requireContext())) startGameAutomationAfterPermissions();
@@ -129,6 +150,7 @@ public class CodeEngineFragment extends Fragment {
             setServiceDot(false, false);
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("Empareja una vez desde Depuración inalámbrica. CodeSu recibe el código de seis dígitos en una notificación, crea la identidad ADB local y arranca su servidor Binder como shell. Android puede revocar la sesión si el usuario desactiva u olvida el emparejamiento.");
+            renderKeepAliveState();
             return;
         }
         if (authorized) {
@@ -151,6 +173,7 @@ public class CodeEngineFragment extends Fragment {
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("El Binder respondió sin permiso de cliente. Actualiza CodeHub a un APK que declare API_V23 y vuelve a iniciar el servidor desde CodeSu.");
         }
+        renderKeepAliveState();
     }
 
     private void setServiceDot(boolean connected, boolean authorized) {
@@ -266,6 +289,14 @@ public class CodeEngineFragment extends Fragment {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (!isAdded()) return;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQUEST_CODESERVICE_NOTIFICATIONS) {
+            if (granted) startPersistentCodeService();
+            else {
+                setKeepAliveToggle(false);
+                showResult("Mantener CodeService en línea requiere permiso de notificaciones para mostrar el estado del servicio.");
+            }
+            return;
+        }
         if (requestCode == REQUEST_GAME_NOTIFICATIONS) {
             if (granted) requestGameUsageAccess();
             else showResult("El modo automático requiere notificaciones para informar el estado de la tarea.");
@@ -359,6 +390,205 @@ public class CodeEngineFragment extends Fragment {
                     : service ? "Activo · CodeService AIDL conectado · Selection y exclusiones respetadas."
                     : "Activo · CodeService enlazará su AIDL al ejecutar la tarea.")
                 : "Desactivado · requiere Acceso de uso, notificaciones y CodeService autorizado.");
+    }
+
+    private void onKeepAliveChanged(boolean enabled) {
+        if (!enabled) {
+            CodeEngine.setCodeServiceKeepAliveEnabled(requireContext(), false);
+            renderKeepAliveState();
+            showResult("La conexión persistente de CodeService se detuvo.");
+            return;
+        }
+        setKeepAliveToggle(false);
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_CODESERVICE_NOTIFICATIONS);
+            return;
+        }
+        startPersistentCodeService();
+    }
+
+    private void startPersistentCodeService() {
+        if (binding == null || !isAdded()) return;
+        if (!CodeSuEmbeddedServer.isAuthorized()) {
+            setKeepAliveToggle(false);
+            showResult("Inicia y autoriza el servidor CodeSu con Root o ADB antes de mantener CodeService en línea.");
+            return;
+        }
+        binding.engineCodeserviceKeepAlive.setEnabled(false);
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineCodeserviceKeepAliveStatus.setText("Conectando CodeService AIDL…");
+        android.content.Context appContext = requireContext().getApplicationContext();
+        new Thread(() -> {
+            boolean connected = ShizukuPlusUtils.startCodeSuService();
+            String error = ShizukuPlusUtils.getLastServiceError();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (binding == null || !isAdded()) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineCodeserviceKeepAlive.setEnabled(true);
+                if (connected) {
+                    CodeEngine.setCodeServiceKeepAliveEnabled(appContext, true);
+                    setKeepAliveToggle(true);
+                    showResult("CodeService queda conectado. La notificación mostrará si el enlace AIDL pierde conexión.");
+                } else {
+                    setKeepAliveToggle(false);
+                    showResult(error == null || error.trim().isEmpty()
+                            ? "CodeService no conectó; no se activó la conexión persistente."
+                            : "CodeService no conectó: " + error);
+                }
+                renderKeepAliveState();
+            });
+        }, "codesu-keepalive-connect").start();
+    }
+
+    private void setKeepAliveToggle(boolean checked) {
+        if (binding == null) return;
+        updatingKeepAliveToggle = true;
+        binding.engineCodeserviceKeepAlive.setChecked(checked);
+        updatingKeepAliveToggle = false;
+        renderKeepAliveState();
+    }
+
+    private void renderKeepAliveState() {
+        if (binding == null || !isAdded()) return;
+        boolean enabled = CodeEngine.isCodeServiceKeepAliveEnabled(requireContext());
+        boolean authorized = CodeSuEmbeddedServer.isAuthorized();
+        boolean connected = ShizukuPlusUtils.isCodeServiceConnected();
+        updatingKeepAliveToggle = true;
+        binding.engineCodeserviceKeepAlive.setChecked(enabled);
+        updatingKeepAliveToggle = false;
+        binding.engineCodeserviceKeepAliveStatus.setText(!enabled
+                ? "Desactivado · requiere notificaciones y servidor CodeSu autorizado."
+                : !authorized ? "Fuera de línea · inicia Root o ADB; la conexión ADB puede ser revocada por Android."
+                : connected ? "En línea · AIDL conectado; se reconecta si el enlace se pierde."
+                : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");
+        binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(),
+                enabled && authorized && connected ? R.color.codesu_service_active : android.R.color.holo_orange_dark));
+    }
+
+    private static final class PrivilegedClient {
+        final int uid;
+        final List<PackageInfo> packages;
+        final String label;
+
+        PrivilegedClient(int uid, List<PackageInfo> packages, String label) {
+            this.uid = uid;
+            this.packages = packages;
+            this.label = label;
+        }
+
+        String displayName(PackageManager pm) {
+            StringBuilder result = new StringBuilder(label);
+            result.append(" · ").append(packages.get(0).packageName);
+            if (packages.size() > 1) result.append(" (+").append(packages.size() - 1).append(" comparten UID)");
+            return result.toString();
+        }
+    }
+
+    private void showPrivilegedApps() {
+        if (binding == null || !isAdded()) return;
+        if (!CodeSuEmbeddedServer.isAuthorized()) {
+            showResult("Autoriza CodeService para consultar las apps privilegiadas.");
+            return;
+        }
+        binding.enginePrivilegedAppsStatus.setText("Consultando permisos guardados…");
+        binding.enginePrivilegedApps.setEnabled(false);
+        android.content.Context appContext = requireContext().getApplicationContext();
+        new Thread(() -> {
+            List<PrivilegedClient> clients = new ArrayList<>();
+            String failure = "";
+            try {
+                PackageManager pm = appContext.getPackageManager();
+                Map<Integer, List<PackageInfo>> packagesByUid = new LinkedHashMap<>();
+                for (PackageInfo info : pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)) {
+                    if (info.applicationInfo == null || info.packageName == null
+                            || appContext.getPackageName().equals(info.packageName)
+                            || !requestsCodeServicePermission(info)) continue;
+                    List<PackageInfo> sameUid = packagesByUid.get(info.applicationInfo.uid);
+                    if (sameUid == null) {
+                        sameUid = new ArrayList<>();
+                        packagesByUid.put(info.applicationInfo.uid, sameUid);
+                    }
+                    sameUid.add(info);
+                }
+                for (Map.Entry<Integer, List<PackageInfo>> entry : packagesByUid.entrySet()) {
+                    int flags = Shizuku.getFlagsForUid(entry.getKey(), SHIZUKU_PERMISSION_FLAGS_MASK);
+                    if ((flags & SHIZUKU_PERMISSION_FLAG_ALLOWED) == 0) continue;
+                    StringBuilder labels = new StringBuilder();
+                    for (PackageInfo info : entry.getValue()) {
+                        if (labels.length() > 0) labels.append(", ");
+                        labels.append(info.applicationInfo.loadLabel(pm));
+                    }
+                    clients.add(new PrivilegedClient(entry.getKey(), entry.getValue(), labels.toString()));
+                }
+                clients.sort(Comparator.comparing(client -> client.label.toLowerCase(java.util.Locale.ROOT)));
+            } catch (Exception error) {
+                failure = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+            }
+            final String errorText = failure;
+            final List<PrivilegedClient> result = clients;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (binding == null || !isAdded()) return;
+                binding.enginePrivilegedApps.setEnabled(true);
+                if (!errorText.isEmpty()) {
+                    binding.enginePrivilegedAppsStatus.setText("No se pudo leer la lista: " + errorText);
+                    return;
+                }
+                binding.enginePrivilegedAppsStatus.setText(result.size() + " UID(s) con permiso persistente de CodeService.");
+                showPrivilegedAppsDialog(result);
+            });
+        }, "codesu-privileged-client-list").start();
+    }
+
+    private boolean requestsCodeServicePermission(PackageInfo info) {
+        if (info.requestedPermissions == null) return false;
+        for (String permission : info.requestedPermissions)
+            if (SHIZUKU_CLIENT_PERMISSION.equals(permission)) return true;
+        return false;
+    }
+
+    private void showPrivilegedAppsDialog(List<PrivilegedClient> clients) {
+        if (binding == null || !isAdded()) return;
+        if (clients.isEmpty()) {
+            new AlertDialog.Builder(requireContext()).setTitle("Apps con acceso privilegiado")
+                    .setMessage("No hay apps con permiso persistente. Las solicitudes nuevas se muestran para aprobación antes de conceder acceso.")
+                    .setPositiveButton("Cerrar", null).show();
+            return;
+        }
+        PackageManager pm = requireContext().getPackageManager();
+        String[] labels = new String[clients.size()];
+        for (int i = 0; i < clients.size(); i++) labels[i] = clients.get(i).displayName(pm);
+        new AlertDialog.Builder(requireContext()).setTitle("Apps con acceso privilegiado")
+                .setItems(labels, (dialog, which) -> confirmRevokePrivilegedClient(clients.get(which)))
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    private void confirmRevokePrivilegedClient(PrivilegedClient client) {
+        if (binding == null || !isAdded()) return;
+        new AlertDialog.Builder(requireContext()).setTitle("Revocar acceso")
+                .setMessage("¿Revocar el permiso persistente de " + client.label + "? Los paquetes que comparten el UID "
+                        + client.uid + " también perderán el acceso.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Revocar", (dialog, which) -> new Thread(() -> {
+                    String failure = "";
+                    try {
+                        Shizuku.updateFlagsForUid(client.uid, SHIZUKU_PERMISSION_FLAGS_MASK,
+                                SHIZUKU_PERMISSION_FLAG_DENIED);
+                    } catch (Exception error) {
+                        failure = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+                    }
+                    final String errorText = failure;
+                    new Handler(Looper.getMainLooper()).post(() -> {
+                        if (binding == null || !isAdded()) return;
+                        if (errorText.isEmpty()) {
+                            binding.enginePrivilegedAppsStatus.setText("Acceso revocado para " + client.label + ".");
+                            showResult("Se revocó el acceso persistente de " + client.label + ".");
+                            showPrivilegedApps();
+                        } else {
+                            binding.enginePrivilegedAppsStatus.setText("No se pudo revocar el acceso: " + errorText);
+                        }
+                    });
+                }, "codesu-revoke-client").start()).show();
     }
 
     private void refreshGames() {

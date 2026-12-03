@@ -115,6 +115,36 @@
                     android:layout_marginTop="8dp"
                     android:text="Conectar tareas CodeSu" />
 
+                <CheckBox
+                    android:id="@+id/engine_codeservice_keep_alive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Mantener CodeService en línea"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/engine_codeservice_keep_alive_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="Desactivado · requiere notificaciones y servidor CodeSu autorizado."
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/engine_privileged_apps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Apps con acceso privilegiado" />
+
+                <TextView
+                    android:id="@+id/engine_privileged_apps_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Consulta y revoca permisos concedidos a clientes de CodeService."
+                    android:textSize="13sp" />
+
                 <Button
                     android:id="@+id/engine_connection_refresh"
                     android:layout_width="match_parent"

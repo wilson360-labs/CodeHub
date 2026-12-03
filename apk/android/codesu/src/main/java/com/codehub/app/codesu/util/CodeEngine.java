@@ -37,6 +37,7 @@ public final class CodeEngine {
     public static final String PREF_ALLOW_DOZE = "codeEngineAllowDoze";
     public static final String PREF_BATTERY_DETECTION = "powerBatterySaver";
     public static final String PREF_GAME_DETECTION = "powerGameMode";
+    public static final String PREF_CODESERVICE_KEEP_ALIVE = "codeServiceKeepAlive";
     private static final String PREF_GAME_AUTOMATION_MIGRATED = "powerGameAutomationMigrated";
     public static final String PREF_OVERRIDE = "codeEngineOverride";
     public static final String PREF_OVERRIDE_REASON = "codeEngineOverrideReason";
@@ -154,6 +155,10 @@ public final class CodeEngine {
         return context != null && prefs(context).getBoolean(PREF_GAME_DETECTION, false);
     }
 
+    public static boolean isCodeServiceKeepAliveEnabled(Context context) {
+        return context != null && prefs(context).getBoolean(PREF_CODESERVICE_KEEP_ALIVE, false);
+    }
+
     public static String lastResult(Context context) {
         return context == null ? "" : prefs(context).getString(PREF_LAST_RESULT, "");
     }
@@ -191,6 +196,12 @@ public final class CodeEngine {
         if (context == null) return;
         prefs(context).edit().putBoolean(PREF_GAME_DETECTION, enabled).apply();
         if (!enabled) clearOverride(context, REASON_GAME);
+        AutoKillHelper.syncServiceState();
+    }
+
+    public static void setCodeServiceKeepAliveEnabled(Context context, boolean enabled) {
+        if (context == null) return;
+        prefs(context).edit().putBoolean(PREF_CODESERVICE_KEEP_ALIVE, enabled).apply();
         AutoKillHelper.syncServiceState();
     }
 

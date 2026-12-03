@@ -94,18 +94,19 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheDetailedWithEstimate(String pkgName, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        // 1) Binder directo (deleteApplicationCacheFilesAsUser), estable en Android 15-17
-        String binder = tryBinderDeleteCache(pkgName);
-        if (binder.isEmpty()) return "";
-        // 2) Fallback shell per-app (sin trim-caches global)
-        String r0 = runCacheClearCommand(pkgName, "0", estimatedCacheBytes);
-        if (r0.isEmpty()) return "";
-        String rc = runCacheClearCommand(pkgName, "current", estimatedCacheBytes);
-        if (rc.isEmpty()) return "";
-        if (binder.contains("no disponible") || binder.contains("ServiceManager") || binder.contains("IPackageManager")) {
-            return rc;
-        }
-        return binder + " | " + rc;
+        // `cmd package clear --cache-only` waits for Package Manager's
+        // IPackageDataObserver result. Do not use the hidden Binder fallback
+        // here: its null observer only confirms that an async request was queued.
+        String currentUser = runCacheClearCommand(pkgName, "current", estimatedCacheBytes);
+        if (currentUser.isEmpty()) return "";
+
+        // Some vendor builds do not accept the `current` alias. Retry user 0,
+        // then keep the hidden Binder call as a last fallback; the caller still
+        // must verify an actual cache-size drop before reporting success.
+        String userZero = runCacheClearCommand(pkgName, "0", estimatedCacheBytes);
+        if (userZero.isEmpty()) return "";
+        return "CodeService no pudo confirmar Package Manager para el usuario actual ni el usuario 0. "
+                + currentUser + " | " + userZero;
     }
 
     /** Limpia caché por binder IPackageManager (vía ServiceManager en proceso Shizuku/shell). */

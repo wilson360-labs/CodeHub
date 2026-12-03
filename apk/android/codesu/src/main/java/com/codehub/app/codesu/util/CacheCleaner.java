@@ -322,8 +322,10 @@ public final class CacheCleaner {
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
             CacheAppInfo target = targets.get(index);
             boolean cleared;
+            String[] clearDetail = new String[]{""};
             try {
-                cleared = clearOneAppZipStyle(context, target, listener, index, targets.size(), freedRef, unmeasuredRef, cancellation);
+                cleared = clearOneAppZipStyle(context, target, listener, index, targets.size(), freedRef,
+                        unmeasuredRef, cancellation, clearDetail);
             } catch (InterruptedException ie) {
                 throw ie;
             } catch (Exception e) {
@@ -333,7 +335,10 @@ public final class CacheCleaner {
                 success++;
             } else {
                 failure++;
-                if (failures.size() < 5) failures.add(target.label + " (" + target.packageName + "): sin efecto confirmado");
+                if (failures.size() < 5) failures.add(target.label + " (" + target.packageName + "): "
+                        + (clearDetail[0].isEmpty()
+                        ? "Package Manager no mostró una reducción de caché medible."
+                        : clearDetail[0]));
                 if (listener != null) listener.onProgress(index + 1, targets.size(), target.packageName,
                         true, false, freedRef[0], unmeasuredRef[0]);
             }
@@ -352,36 +357,38 @@ public final class CacheCleaner {
 
     private static boolean clearOneAppZipStyle(Context context, CacheAppInfo target, ProgressListener listener,
                                                int index, int total, long[] verifiedFreedRef, int[] unmeasuredRef,
-                                               CancellationCheck cancellation) throws InterruptedException {
+                                               CancellationCheck cancellation, String[] clearDetail) throws InterruptedException {
         if (cancellation != null && cancellation.isCancelled())
             throw new InterruptedException("Limpieza cancelada por el usuario.");
         // Reutiliza el escaneo ya mostrado en pantalla.
         long start = Math.max(0L, target.cacheBytes);
         if (listener != null) listener.onProgress(index, total, target.packageName, false, false, verifiedFreedRef[0], unmeasuredRef[0]);
-        // Una llamada al servicio protegido agrupa Binder y el fallback PackageManager.
         String detail = ShizukuPlusUtils.clearAppCacheDetailed(target.packageName, target.cacheBytes);
         if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
         boolean measuredDrop = awaitAndVerifyDrop(context, target.packageName, start, cancellation);
-        if (measuredDrop || looksEffective(detail)) {
+        // A queued/accepted Package Manager request is not proof that bytes
+        // were removed. Only the post-operation StorageStats measurement is.
+        if (measuredDrop) {
             recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
             if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
             return true;
         }
+        clearDetail[0] = detail == null ? "" : detail.trim();
         if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
         return false;
     }
 
     private static boolean awaitAndVerifyDrop(Context context, String pkg, long start,
                                               CancellationCheck cancellation) throws InterruptedException {
-        for (int i = 0; i < 4; i++) {
+        // Missing baseline means we cannot prove any bytes were released.
+        if (start <= 0L) return false;
+        for (int i = 0; i < 8; i++) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
             try { Thread.sleep(500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
             try {
                 long now = queryCacheBytes(context, pkg);
-                if (start <= 0L) return true;
-                if (now + 64L * 1024L < start) return true;
-                if (now <= 64L * 1024L && start > 64L * 1024L) return true;
+                if (now < start) return true;
             } catch (Exception ignored) { }
         }
         return false;
@@ -433,7 +440,7 @@ public final class CacheCleaner {
     public static boolean looksEffective(String detail) {
         if (detail == null) return false;
         String d = detail.trim();
-        return d.isEmpty() || "ok".equalsIgnoreCase(d) || "success".equalsIgnoreCase(d);
+        return "ok".equalsIgnoreCase(d) || "success".equalsIgnoreCase(d);
     }
 
     public static final class ClearResult {

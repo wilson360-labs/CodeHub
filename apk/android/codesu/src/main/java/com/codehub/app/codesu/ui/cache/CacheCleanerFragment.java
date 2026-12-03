@@ -344,7 +344,7 @@ public class CacheCleanerFragment extends Fragment {
                     if (stats.contains("last_success_rate")) {
                         int rate = stats.getInt("last_success_rate", 0);
                         int spaceRate = stats.getInt("last_space_rate", 0);
-                        binding.codesuCacheSuccessRate.setText("Última limpieza · " + rate + "% órdenes aceptadas · " + spaceRate + "% del objetivo liberado · "
+                        binding.codesuCacheSuccessRate.setText("Última limpieza · " + rate + "% apps verificadas · " + spaceRate + "% del objetivo liberado · "
                                 + CacheAppAdapter.formatBytes(stats.getLong("last_freed_bytes", 0L)) + " verificados");
                         binding.codesuCacheSuccessRate.setTextColor(ContextCompat.getColor(requireContext(),
                                 rate >= 80 ? R.color.codesu_badge_recommended : R.color.codesu_badge_removed));
@@ -801,9 +801,9 @@ public class CacheCleanerFragment extends Fragment {
         long freed = output.getLong(CacheCleanerWorker.KEY_FREED, 0L);
         String error = output.getString(CacheCleanerWorker.KEY_ERROR);
         String result = state == WorkInfo.State.SUCCEEDED && failed == 0
-                ? "Limpieza completada · " + cleared + " órdenes aceptadas por Android · " + CacheAppAdapter.formatBytes(freed) + " liberados verificados"
+                ? "Limpieza completada · " + cleared + " apps verificadas · " + CacheAppAdapter.formatBytes(freed) + " liberados verificados"
                 : state == WorkInfo.State.SUCCEEDED
-                ? "Limpieza parcial · " + cleared + " órdenes aceptadas · " + CacheAppAdapter.formatBytes(freed) + " liberados verificados"
+                ? "Limpieza parcial · " + cleared + " apps verificadas · " + CacheAppAdapter.formatBytes(freed) + " liberados verificados"
                 : state == WorkInfo.State.CANCELLED ? "Limpieza cancelada por el usuario"
                 : "Limpieza no completada · " + (error == null ? "CodeService no confirmó el borrado." : error);
         binding.codesuCacheProgress.setProgress(state == WorkInfo.State.SUCCEEDED ? 100 : 0);

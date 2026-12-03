@@ -26,8 +26,11 @@ import com.codehub.app.codesu.MainActivity;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.CodeEngine;
+import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
+import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.PowerGuard;
+import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
 public class AutoKillService extends Service {
 
@@ -39,11 +42,15 @@ public class AutoKillService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable killRunnable;
     private Runnable gameMonitorRunnable;
+    private Runnable codeServiceMonitorRunnable;
     private PowerManager.WakeLock currentWakeLock;
     private long gameEventsFromMs;
     private long lastRecognizedGameAtMs;
     private String foregroundPackage = "";
     private String preparedGamePackage = "";
+    private boolean codeServiceBindInProgress;
+    private boolean serviceDestroyed;
+    private String lastKeepAliveStatus = "";
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -82,7 +89,9 @@ public class AutoKillService extends Service {
         boolean scheduledEnabled = App.settings.getBoolean(App.SCHEDULED_AUTO_KILL, false);
         boolean powerGuardEnabled = PowerGuard.isAnyModeEnabled();
         boolean gameDetectionEnabled = CodeEngine.isGameDetectionEnabled(this);
-        if (!screenOffEnabled && !scheduledEnabled && !powerGuardEnabled && !gameDetectionEnabled) {
+        boolean codeServiceKeepAlive = CodeEngine.isCodeServiceKeepAliveEnabled(this);
+        if (!screenOffEnabled && !scheduledEnabled && !powerGuardEnabled && !gameDetectionEnabled
+                && !codeServiceKeepAlive) {
             cancelScreenOffCountdown();
             stopSelf();
             return START_NOT_STICKY;
@@ -90,6 +99,8 @@ public class AutoKillService extends Service {
 
         if (gameDetectionEnabled) startGameMonitor();
         else stopGameMonitor();
+        if (codeServiceKeepAlive) startCodeServiceMonitor();
+        else stopCodeServiceMonitor();
 
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_CANCEL_SCREEN_OFF_KILL.equals(action)) {
@@ -288,6 +299,64 @@ public class AutoKillService extends Service {
         if (manager != null) manager.notify(NOTIF_ID, buildNotification(text));
     }
 
+    private void startCodeServiceMonitor() {
+        if (codeServiceMonitorRunnable != null) return;
+        codeServiceMonitorRunnable = new Runnable() {
+            @Override public void run() {
+                if (serviceDestroyed || !CodeEngine.isCodeServiceKeepAliveEnabled(AutoKillService.this)) {
+                    stopCodeServiceMonitor();
+                    return;
+                }
+                if (ShizukuPlusUtils.isCodeServiceConnected()) {
+                    updateKeepAliveStatus("CodeService en línea · AIDL conectado");
+                    handler.postDelayed(this, 15_000L);
+                    return;
+                }
+                if (codeServiceBindInProgress) return;
+                codeServiceBindInProgress = true;
+                updateKeepAliveStatus("CodeService reconectando…");
+                new Thread(() -> {
+                    boolean serverReady = CodeSuEmbeddedServer.isAuthorized();
+                    if (!serverReady && CodeSuWirelessAdb.isPaired(getApplicationContext())) {
+                        try {
+                            serverReady = CodeSuWirelessAdb.reconnectAndStartServer(
+                                    getApplicationContext(), ignored -> kotlin.Unit.INSTANCE);
+                        } catch (Exception ignored) {
+                            serverReady = false;
+                        }
+                    }
+                    boolean connected = serverReady && ShizukuPlusUtils.startCodeSuService();
+                    String error = ShizukuPlusUtils.getLastServiceError();
+                    handler.post(() -> {
+                        codeServiceBindInProgress = false;
+                        if (serviceDestroyed || !CodeEngine.isCodeServiceKeepAliveEnabled(AutoKillService.this)) return;
+                        updateKeepAliveStatus(connected
+                                ? "CodeService en línea · AIDL conectado"
+                                : !error.isEmpty() ? "CodeService fuera de línea · " + error
+                                : CodeSuWirelessAdb.isPaired(getApplicationContext())
+                                ? "CodeService fuera de línea · ADB guardado no responde; revisa Depuración inalámbrica"
+                                : "CodeService fuera de línea · inicia Root o empareja ADB");
+                        if (codeServiceMonitorRunnable != null) handler.postDelayed(this, connected ? 15_000L : 30_000L);
+                    });
+                }, "codeservice-keepalive-bind").start();
+            }
+        };
+        handler.post(codeServiceMonitorRunnable);
+    }
+
+    private void stopCodeServiceMonitor() {
+        if (codeServiceMonitorRunnable != null) handler.removeCallbacks(codeServiceMonitorRunnable);
+        codeServiceMonitorRunnable = null;
+        codeServiceBindInProgress = false;
+        lastKeepAliveStatus = "";
+    }
+
+    private void updateKeepAliveStatus(String status) {
+        if (status == null || status.equals(lastKeepAliveStatus)) return;
+        lastKeepAliveStatus = status;
+        setForegroundStatus(status);
+    }
+
     private void releaseWakeLock(PowerManager.WakeLock lock) {
         if (lock != null && lock.isHeld()) {
             try {
@@ -310,7 +379,9 @@ public class AutoKillService extends Service {
     }
 
     private Notification buildNotification() {
-        String status = CodeEngine.isGameDetectionEnabled(this)
+        String status = CodeEngine.isCodeServiceKeepAliveEnabled(this)
+                ? (lastKeepAliveStatus.isEmpty() ? "CodeService verificando conexión…" : lastKeepAliveStatus)
+                : CodeEngine.isGameDetectionEnabled(this)
                 ? "CodeService detecta juegos en primer plano"
                 : "CodeSu gestiona las tareas automáticas activadas";
         return buildNotification(status);
@@ -328,7 +399,9 @@ public class AutoKillService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("CodeSu · automatización activa")
+                .setContentTitle(CodeEngine.isCodeServiceKeepAliveEnabled(this)
+                        ? "CodeSu · CodeService"
+                        : "CodeSu · automatización activa")
                 .setContentText(status)
                 .setSmallIcon(R.drawable.ic_codesu_bolt)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -339,8 +412,10 @@ public class AutoKillService extends Service {
 
     @Override
     public void onDestroy() {
+        serviceDestroyed = true;
         cancelScreenOffCountdown();
         stopGameMonitor();
+        stopCodeServiceMonitor();
         super.onDestroy();
         try {
             unregisterReceiver(screenReceiver);

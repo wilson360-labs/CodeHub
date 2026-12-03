@@ -99,7 +99,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Monitors opt-in game launches and configured screen-off tasks." />
+                android:value="Keeps the user-enabled CodeService connection online and runs configured background tasks." />
         </service>
 
         <receiver
