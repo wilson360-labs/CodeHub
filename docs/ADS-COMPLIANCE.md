@@ -18,8 +18,17 @@ Referencias oficiales (revisar periódicamente, cambian):
 ### Qué ADMITIMOS
 - **Auto Ads**, servido por el propio algoritmo de Google (él decide posición y
   formato; así no existe riesgo de "placement engañoso" hecho por nosotros).
-- Carga vía **snippet único gtag**: `gtag('config', 'ca-pub-3780093322926832')`
-  (NO el loader clásico `adsbygoogle.js?client=…`).
+- El código de AdSense generado desde **Ads → Get code** en la cuenta del
+  publisher. `gtag('config', 'ca-pub-…')` por sí solo no sustituye ese código ni
+  activa Auto Ads. Conservar una sola carga del snippet oficial y el ID de editor
+  correcto; no inventar IDs de bloque. Referencias: [copiar el código de AdSense]
+  (https://support.google.com/adsense/answer/9274019) y [conectar el sitio]
+  (https://support.google.com/adsense/answer/7584263).
+- **Consent Mode v2** (GDPR/CCPA): default en `denied` con `wait_for_update:500`
+  ANTES de cargar tags; respetar la elección antes de permitir almacenamiento y
+  personalización. Para anuncios personalizados en EEE, Reino Unido y Suiza se
+  requiere CMP certificada por Google e integrada con TCF; el banner propio no
+  debe presentarse como sustituto de esa certificación.
 - **Consent Mode v2** (GDPR/CCPA): default en `denied` con `wait_for_update:500`
   ANTES de cargar gtag; el banner (`js/consent-banner.js`, key `ch_consent`)
   hace `gtag('consent','update', …)` al aceptar/rechazar. Si rechaza → anuncios
@@ -28,7 +37,6 @@ Referencias oficiales (revisar periódicamente, cambian):
   DoubleClick, derechos GDPR) y el banner menciona "anuncios de Google AdSense".
 
 ### Qué PROHIBIMOS (políticas de colocación)
-- **Sin adsbygoogle.js clásico** (`adsbygoogle.js?client=…`): queda fuera del repo.
 - **Sin flechas, símbolos, animaciones ni imágenes que apunten/llamen** la atención
   hacia los anuncios ("unnatural attention to ads").
 - **Sin encabezados engañosos** sobre el área de anuncios ("Recursos", "Enlaces

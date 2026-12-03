@@ -432,6 +432,9 @@
   // Se construye de inmediato (robusto ante latencia de RC); si la feature
   // está desactivada en config remota, se oculta.
   function init() {
+    // La portada promociona Clima como función exclusiva de la app móvil.
+    // No crear el widget flotante ni consultar ubicación/clima en la web.
+    if (document.body && document.body.classList.contains('codehub-product-home')) return;
     build();
     if (typeof RC !== 'undefined' && RC.ready) {
       RC.ready().then(function () {
