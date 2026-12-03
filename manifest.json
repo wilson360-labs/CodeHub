@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "CodeHub - Wilson.E",
+  "name": "CodeHub · App Android",
   "short_name": "CodeHub",
-  "description": "Portfolio de Wilson.E - Dev Full Stack de Guatemala. Tools, Apps Android, IA.",
+  "description": "Sitio oficial de CodeHub para Android: conoce la app, sus funciones y herramientas en línea.",
   "start_url": "/",
   "scope": "/",
   "display": "minimal-ui",
@@ -10,8 +10,8 @@
   "launch_handler": {
     "client_mode": "navigate-existing"
   },
-  "background_color": "#080810",
-  "theme_color": "#080810",
+  "background_color": "#101820",
+  "theme_color": "#101820",
   "orientation": "portrait-primary",
   "lang": "es",
   "dir": "ltr",
@@ -35,14 +35,14 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "CodeHub - Portfolio Wilson.E"
+      "label": "CodeHub para Android"
     },
     {
       "src": "https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png",
       "sizes": "390x844",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "CodeHub en movil"
+      "label": "CodeHub en el móvil"
     }
   ],
   "shortcuts": [
@@ -57,58 +57,9 @@
           "sizes": "96x96"
         }
       ]
-    },
-    {
-      "name": "Open Source",
-      "short_name": "Apps",
-      "description": "Catálogo de apps Android de código abierto",
-      "url": "/opensource",
-      "icons": [
-        {
-          "src": "https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png",
-          "sizes": "96x96"
-        }
-      ]
-    },
-    {
-      "name": "Servicios",
-      "short_name": "Servicios",
-      "description": "Servicios de desarrollo web",
-      "url": "/servicios",
-      "icons": [
-        {
-          "src": "https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png",
-          "sizes": "96x96"
-        }
-      ]
-    },
-    {
-      "name": "Juegos",
-      "short_name": "Games",
-      "description": "Snake, Tetris, Buscaminas, Memoria y más",
-      "url": "/#game",
-      "icons": [
-        {
-          "src": "https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png",
-          "sizes": "96x96"
-        }
-      ]
-    },
-    {
-      "name": "CV",
-      "short_name": "CV",
-      "description": "Curriculum de Wilson.E",
-      "url": "/cv",
-      "icons": [
-        {
-          "src": "https://res.cloudinary.com/drlufmqes/image/upload/v1774497527/codehub_goecyh.png",
-          "sizes": "96x96"
-        }
-      ]
     }
   ],
   "categories": [
-    "portfolio",
     "productivity",
     "utilities",
     "developer-tools"
