@@ -289,8 +289,12 @@ public final class CacheCleaner {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
             throw new IllegalStateException("La limpieza selectiva con protección de apps requiere Android 11 o posterior.");
         if (!isShizukuReady()) throw new SecurityException("CodeService no está activo o CodeHub no tiene autorización.");
-        if (!ShizukuPlusUtils.startCodeSuService())
-            throw new IllegalStateException("CodeService no pudo iniciar su servicio AIDL de tareas.");
+        if (!ShizukuPlusUtils.startCodeSuService()) {
+            String detail = ShizukuPlusUtils.getLastServiceError().trim();
+            throw new IllegalStateException(detail.isEmpty()
+                    ? "CodeService no pudo iniciar su servicio AIDL de tareas."
+                    : "CodeService no pudo iniciar su servicio AIDL de tareas: " + detail);
+        }
 
         List<CacheAppInfo> targets = new ArrayList<>();
         Set<String> protectedPackages = getProtectedPackages(context);

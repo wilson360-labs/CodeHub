@@ -9,7 +9,9 @@ import com.google.firebase.appcheck.FirebaseAppCheck;
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileWriter;
+import java.io.InputStream;
 import java.io.PrintWriter;
 
 public class CodeHubApp extends Application implements ImageLoaderFactory {
@@ -26,6 +28,13 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Shizuku UserServices load the host Application in their privileged
+        // app_process. Do not start Firebase, Echo, WorkManager, Web/VPN or
+        // CodeSu's foreground helpers in that separate shell process.
+        if (isCodeSuUserServiceProcess()) {
+            Log.i("CodeHub", "Privileged CodeSu UserService process: skipping host app startup");
+            return;
+        }
         // Se instala antes de que CodeHub use Firebase o consulte la política
         // de versión. La distribución es por APK externo, por lo que Firebase
         // debe estar configurado sin exigir PLAY_RECOGNIZED/LICENSED.
@@ -67,6 +76,28 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
         // free tier (cold start) y así el Shield arranca con la lista ya en
         // el almacenamiento privado, sin esperar la descarga del primer filtro.
         try { CodeHubDnsVpnService.prefetchBlocklist(this); } catch (Throwable ignored) {}
+    }
+
+    private boolean isCodeSuUserServiceProcess() {
+        String processName = null;
+        // Read argv[0] first: Application.getProcessName() can report the host
+        // package name while ActivityThread is being bootstrapped by app_process.
+        try (InputStream input = new FileInputStream("/proc/self/cmdline")) {
+            byte[] bytes = new byte[256];
+            int count = input.read(bytes);
+            if (count > 0) {
+                int end = 0;
+                while (end < count && bytes[end] != 0) end++;
+                processName = new String(bytes, 0, end, java.nio.charset.StandardCharsets.UTF_8);
+            }
+        } catch (Exception ignored) { }
+        if (processName == null || processName.isEmpty()) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                try { processName = Application.getProcessName(); } catch (Throwable ignored) { }
+            }
+        }
+        if (processName == null) return false;
+        return processName.endsWith(":codesu") || processName.endsWith(":apk-installer");
     }
 
     private static final class CrashHandler implements Thread.UncaughtExceptionHandler {

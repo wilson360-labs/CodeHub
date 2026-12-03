@@ -63,6 +63,19 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3780093322926832~5602908901"/>
 
+        <!-- Receives CodeSu-compatible permission requests from other apps.
+             Every request is verified and requires an explicit user choice. -->
+        <activity
+            android:name=".CodeSuPermissionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.CodeHub">
+            <intent-filter>
+                <action android:name="com.codehub.app.intent.action.REQUEST_PERMISSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

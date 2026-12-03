@@ -85,7 +85,8 @@ public class ShizukuPlusUtils {
                 .processNameSuffix("codesu")
                 .debuggable(false)
                 // 8: la interfaz AIDL añadió get/setSystemSetting y forceDeviceIdle.
-                .version(8);
+                // 9: recrea instancias previas que iniciaban toda la app anfitriona.
+                .version(9);
     }
 
     public static boolean checkShizuku() {

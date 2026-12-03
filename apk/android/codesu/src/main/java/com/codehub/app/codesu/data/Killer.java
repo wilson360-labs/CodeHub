@@ -20,10 +20,11 @@ public class Killer {
     private static boolean checkAccess(int levelOverride) {
         killerMode = App.settings.getInt(App.KILLER_MODE, 1);
         killLevel = levelOverride >= 0 ? levelOverride : App.settings.getInt(App.KILLER_LEVEL, 1);
-        // CodeSu exposes an authorized Shizuku-compatible Binder, not a local `su` binary.
-        // Prefer the CodeService AIDL route whenever that embedded Binder is ready.
+        // The embedded server provides shell access even if the optional AIDL
+        // UserService has not connected yet. Prefer AIDL when it is confirmed;
+        // otherwise keep KillMyApps functional through the same authorized server.
         if (CodeSuEmbeddedServer.isAuthorized()) {
-            killerMode = 3;
+            killerMode = ShizukuPlusUtils.isCodeServiceConnected() ? 3 : 2;
             return true;
         }
         if (killerMode == 1)
