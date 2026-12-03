@@ -44,7 +44,6 @@ const PRECACHE = [
   '/css/sys-tools.css',
   '/css/optimizer.css',
   '/css/native-feel.css',
-  '/css/codehub-product.css',
   '/css/viewport-guard.css',
   '/css/prefs.css',
   '/js/prefs.js',
