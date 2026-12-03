@@ -70,7 +70,7 @@ public final class CacheCleanerWorker extends Worker {
                 if (CacheCleaner.isDeepCleanCandidate(app)) eligible++;
                 byPackage.put(app.packageName, app);
             }
-            if (eligible == 0) return failure("Ninguna app segura supera 1 MB de caché.");
+            if (eligible == 0) return failure("Ninguna app instalada por ti supera 1 MB de caché.");
 
             SharedPreferences livePrefs = context.getSharedPreferences(
                     CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE);

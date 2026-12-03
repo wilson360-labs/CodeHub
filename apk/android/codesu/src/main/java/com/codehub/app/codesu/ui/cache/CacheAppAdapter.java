@@ -1,5 +1,12 @@
 package com.codehub.app.codesu.ui.cache;
 
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.codehub.app.codesu.R;
@@ -22,11 +30,14 @@ import com.codehub.app.codesu.util.CacheCleaner;
 final class CacheAppAdapter extends RecyclerView.Adapter<CacheAppAdapter.Holder> {
     private final List<CacheAppInfo> apps = new ArrayList<>();
     private final Map<String, LiveResult> liveResults = new HashMap<>();
+    /** Marcadores sintéticos cacheados por paquete (no recrear bitmap en cada scroll). */
+    private final Map<String, Drawable> placeholderCache = new HashMap<>();
 
     void submit(List<CacheAppInfo> updated) {
         apps.clear();
         apps.addAll(updated);
         liveResults.clear();
+        placeholderCache.clear();
         notifyDataSetChanged();
     }
 
@@ -56,7 +67,9 @@ final class CacheAppAdapter extends RecyclerView.Adapter<CacheAppAdapter.Holder>
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         CacheAppInfo app = apps.get(position);
-        holder.icon.setImageDrawable(app.icon);
+        Drawable icon = app.icon;
+        if (icon == null) icon = placeholderFor(app, holder.itemView.getContext());
+        holder.icon.setImageDrawable(icon);
         holder.name.setText(app.label);
         holder.packageName.setText((app.protectedApp ? "Protegida · " : app.systemApp ? "Sistema · " : "App · ")
                 + app.packageName);
@@ -91,6 +104,37 @@ final class CacheAppAdapter extends RecyclerView.Adapter<CacheAppAdapter.Holder>
 
     @Override
     public int getItemCount() { return apps.size(); }
+
+    /**
+     * Icono sintético para las apps cuyo icono real no se cargó.
+     *
+     * Antes se cargaba el icono de TODAS las apps instaladas: en equipos con
+     * muchas apps eso era la causa del lag al abrir la lista. Ahora solo se
+     * cargan los iconos reales de las candidatas con más caché y el resto usa
+     * esta marca sintética (letra inicial sobre fondo redondeado).
+     */
+    private Drawable placeholderFor(CacheAppInfo app, Context context) {
+        Drawable cached = placeholderCache.get(app.packageName);
+        if (cached != null) return cached;
+        float density = context.getResources().getDisplayMetrics().density;
+        int size = Math.max(24, Math.round(42 * density));
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int hue = Math.abs(app.packageName == null ? 0 : app.packageName.hashCode()) % 360;
+        paint.setColor(Color.HSVToColor(new float[]{hue, 0.45f, 0.45f}));
+        canvas.drawRoundRect(0f, 0f, size, size, size * 0.28f, size * 0.28f, paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTextSize(size * 0.48f);
+        String label = app.label == null ? "" : app.label.trim();
+        String letter = label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(Locale.ROOT);
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+        canvas.drawText(letter, size / 2f, size / 2f - (metrics.ascent + metrics.descent) / 2f, paint);
+        Drawable result = new BitmapDrawable(context.getResources(), bitmap);
+        placeholderCache.put(app.packageName, result);
+        return result;
+    }
 
     static String formatBytes(long bytes) {
         if (bytes < 1024L) return "<1 KB";

@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import com.codehub.app.codesu.util.ShizukuPlusUtils
 
 /**
  * Operaciones concretas de sistema vía Shizuku. No acepta scripts escritos
@@ -55,6 +56,9 @@ object SystemOptimizer {
     /** Timeout por comando de diagnóstico (10s) — un comando vivo no cuelga la app. */
     private const val CMD_TIMEOUT_MS = 10_000L
 
+    /** Timeout largo para operaciones de Package Manager (borrar caché). */
+    private const val CACHE_CMD_TIMEOUT_MS = 45_000L
+
     // ── Primitiva de shell ──────────────────────────────────────────
 
     /** Crea un proceso `sh` bajo la identidad de Shizuku (reflexión, patrón ShizukuInstaller). */
@@ -73,7 +77,7 @@ object SystemOptimizer {
      * pipe de 64KB: el hijo se bloquea en stderr y stdout nunca cierra.)
      * Devuelve (código, líneas) o lanza si Shizuku no está disponible.
      */
-    private suspend fun runSh(line: String): Pair<Int, List<String>> = withContext(Dispatchers.IO) {
+    private suspend fun runSh(line: String, timeoutMs: Long = CMD_TIMEOUT_MS): Pair<Int, List<String>> = withContext(Dispatchers.IO) {
         try {
             val proc = shizukuShProcess(arrayOf("sh", "-c", line))
             val outBuf = StringBuilder()
@@ -83,7 +87,7 @@ object SystemOptimizer {
             tOut.start(); tErr.start()
 
             val finished = try {
-                proc.waitFor(CMD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
             } catch (_: Throwable) { false }
             if (!finished) {
                 lastShellError = "timeout"
@@ -194,6 +198,13 @@ object SystemOptimizer {
         }
     }
 
+    /**
+     * Inventario de caché por app.
+     *
+     * Solo mide `cache/` y excluye `code_cache`: el código optimizado no se
+     * borra nunca (su borrado dispara dexopt masivo: lag, calor y reinicios)
+     * y las apps de framework/OEM quedan fuera de la lista para no tocarlas.
+     */
     @JvmStatic
     fun cacheStatsSync(): String = runBlocking {
         try {
@@ -201,7 +212,7 @@ object SystemOptimizer {
             if (!isRootBackend()) {
                 return@runBlocking "{\"rootOnly\":true,\"totalBytes\":0,\"apps\":[]}"
             }
-            val (_, out) = runSh("du -sk /data/user/0/*/cache /data/user/0/*/code_cache 2>/dev/null")
+            val (_, out) = runSh("du -sk /data/user/0/*/cache 2>/dev/null")
             val perPkg = linkedMapOf<String, Long>()
             var total = 0L
             out.forEach { line ->
@@ -215,12 +226,13 @@ object SystemOptimizer {
                 if (parts.size < 5) return@forEach
                 val pkg = parts[4]
                 if (pkg == SKIP_FORCE_STOP) return@forEach
+                if (isCriticalPackage(pkg)) return@forEach
                 perPkg[pkg] = (perPkg[pkg] ?: 0L) + kb
             }
             val apps = perPkg.map { (pkg, kb) -> pkg to kb * 1024L }
                 .filter { it.second > 0L }
                 .sortedByDescending { it.second }
-                .take(40)
+                .take(25)
             total = apps.sumOf { it.second }
             val json = apps.joinToString(",", "[", "]") { (pkg, bytes) ->
                 "{\"pkg\":${quoteJs(pkg)},\"bytes\":${bytes}}"
@@ -231,29 +243,98 @@ object SystemOptimizer {
         }
     }
 
+    /**
+     * Borra la caché de UNA app usando CodeService (CodeSu) y la misma
+     * operación de Package Manager que usa la app "Cache Cleaner" de
+     * referencia: `cmd package clear --user 0 --cache-only <paquete>`.
+     *
+     * ANTES (causa del lag y de los reinicios): se borraban a mano
+     * `/data/user/0/<pkg>/cache` y `/data/user/0/<pkg>/code_cache` con
+     * `find -delete` + `am force-stop`. Tocar `code_cache` invalida el DEX
+     * optimizado de cada app → dexopt masivo → CPU al 100 %, calor y apagones
+     * del móvil. Ahora el borrado lo hace Package Manager, que solo toca la
+     * caché y jamás el código optimizado.
+     */
     @JvmStatic
     fun clearAppCacheSync(pkg: String): String = runBlocking {
         try {
             requireReady()
-            if (!isRootBackend()) {
-                return@runBlocking "{\"error\":\"requiere acceso Root del motor de permisos\",\"rootOnly\":true}"
-            }
             val p = pkg.trim()
             if (p.isEmpty()) return@runBlocking "{\"error\":\"paquete vacío\"}"
-            val cache = "/data/user/0/$p/cache"
-            val codeCache = "/data/user/0/$p/code_cache"
-            val (_, beforeLines) = runSh("du -sk $cache $codeCache 2>/dev/null")
-            val beforeBytes = beforeLines.sumOf { line -> duKb(line.trim()) * 1024L }
-            runSh("am force-stop $p")
-            val lines = listOf(
-                "find $cache -mindepth 1 -delete 2>/dev/null",
-                "find $codeCache -mindepth 1 -delete 2>/dev/null"
-            )
-            lines.forEach { runSh(it) }
-            "{\"ok\":true,\"freedBytes\":$beforeBytes,\"package\":${quoteJs(p)}}"
+            if (p == "com.codehub.app" || p == SKIP_FORCE_STOP)
+                return@runBlocking "{\"error\":\"CodeHub no borra su propia caché desde el panel\"}"
+            if (isCriticalPackage(p))
+                return@runBlocking "{\"error\":\"Paquete crítico (framework, OEM o IMS). Borrarle la caché puede congelar o reiniciar el equipo.\"}"
+
+            val before = measureCacheBytes(p)
+
+            // Motor principal: CodeService (AIDL de CodeSu). Mismo comando de
+            // Package Manager, con timeout propio y verificación de bytes.
+            var engine = ""
+            var errMsg = ""
+            if (ShizukuPlusUtils.startCodeSuService()) {
+                val detail = ShizukuPlusUtils.clearAppCacheDetailed(p, before).trim()
+                if (detail.isEmpty()) engine = "CodeService" else errMsg = detail
+            }
+            if (engine.isEmpty()) {
+                // Respaldo: el mismo comando por la consola de Shizuku, con
+                // timeout largo. Nunca se borran archivos a mano ni code_cache.
+                // Cada ROM ordena las opciones de forma distinta, así que se
+                // prueban variantes hasta que una confirme "Success".
+                val variants = listOf(
+                    "cmd package clear --user 0 --cache-only $p",
+                    "cmd package clear --cache-only --user 0 $p",
+                    "pm clear --cache-only --user 0 $p",
+                    "pm clear --user 0 --cache-only $p"
+                )
+                for (command in variants) {
+                    val (code, out) = runSh(command, CACHE_CMD_TIMEOUT_MS)
+                    val text = out.joinToString(" ").trim()
+                    if (code == 0 && (text.contains("Success", true) || text.isEmpty())) {
+                        engine = "CodeService · shell"
+                        break
+                    }
+                    if (errMsg.isEmpty()) {
+                        errMsg = text.ifEmpty { "Package Manager terminó con código $code" }
+                    }
+                    if (code == 124) break   // timeout: no repetir, Package Manager sigue ocupado
+                }
+            }
+            if (engine.isEmpty()) {
+                val message = errMsg.ifEmpty { "CodeService no pudo borrar la caché" }
+                return@runBlocking "{\"error\":${quoteJs(message)}}"
+            }
+            val after = measureCacheBytes(p)
+            val freed = if (before > 0L) maxOf(0L, before - after) else 0L
+            "{\"ok\":true,\"freedBytes\":$freed,\"package\":${quoteJs(p)},\"engine\":${quoteJs(engine)}}"
         } catch (t: Throwable) {
             "{\"error\":${quoteJs(t.message ?: t.toString())}}"
         }
+    }
+
+    /**
+     * Tamaño medido de la caché de una app. Solo mira `cache/`: `code_cache`
+     * no se limpia nunca (ahí vive el DEX optimizado) y borrarlo provoca
+     * recompilación masiva. Sin Root no hay lectura directa → 0.
+     */
+    private suspend fun measureCacheBytes(pkg: String): Long {
+        if (!isRootBackend()) return 0L
+        return try {
+            val (_, out) = runSh("du -sk /data/user/0/$pkg/cache 2>/dev/null")
+            out.sumOf { duKb(it.trim()) * 1024L }
+        } catch (_: Throwable) { 0L }
+    }
+
+    /**
+     * Paquetes que nunca deben perder su caché: framework, OEM, IMS y WebView.
+     * La lista vive en CodeSu (CacheSafety) para que los dos motores
+     * (CodeHub WebView y CodeSu) apliquen exactamente las mismas reglas.
+     */
+    private fun isCriticalPackage(pkg: String): Boolean {
+        if (pkg.isEmpty()) return true
+        if (pkg in CRITICAL_PACKAGES) return true
+        if (CRITICAL_PREFIXES.any { pkg.startsWith(it) }) return true
+        return com.codehub.app.codesu.util.CacheSafety.isCritical(pkg)
     }
 
     @JvmStatic

@@ -66,6 +66,17 @@ object SystemCleaner {
     /** Timeout del diálogo de permiso de Shizuku — evita colgar al llamante si el usuario no responde. */
     private const val PERMISSION_TIMEOUT_MS = 30_000L
 
+    // ── Topes del recorte global ───────────────────────────────────
+    // `pm trim-caches` con una cifra desbocada provoca purgas encadenadas:
+    // el sistema borra cachés de framework/OEM y el equipo se congela o
+    // reinicia. Aquí la petición siempre está dentro de un rango seguro.
+    private const val MIN_TRIM_BYTES = 64L * 1024L * 1024L
+    private const val MAX_TRIM_BYTES = 1024L * 1024L * 1024L
+    private const val GLOBAL_TRIM_COOLDOWN_MS = 10L * 60L * 1000L
+
+    /** Momento del último recorte global (evita purgas en cadena). */
+    @Volatile private var lastGlobalTrimAt = 0L
+
     /** Primer UID de aplicaciones de usuario (sin contar servicios de sistema). */
     private const val APP_UID_MIN = 10_000
 
@@ -239,21 +250,35 @@ object SystemCleaner {
 
     /**
      * Limpia la caché global del sistema (equivalente a `pm trim-caches`).
+     *
+     * IMPORTANTE: la petición siempre está acotada (64 MB – 1 GB) y respeta un
+     * enfriamiento de 10 minutos entre llamadas. Antes se aceptaban cifras
+     * arbitrarias (incluso 1 TB) y el sistema respondía con purgas encadenadas
+     * que congelaban o reiniciaban el equipo.
+     *
      * @param targetFreeBytes bytes "libres" que se piden al sistema.
      * @return mensaje legible del resultado.
      */
     suspend fun borrarCacheTurbo(targetFreeBytes: Long = 512L * 1024 * 1024): String {
         return withContext(Dispatchers.IO) {
             requireReady()
+            val clamped = targetFreeBytes.coerceIn(MIN_TRIM_BYTES, MAX_TRIM_BYTES)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val last = lastGlobalTrimAt
+            if (last > 0L && now - last < GLOBAL_TRIM_COOLDOWN_MS) {
+                val wait = (GLOBAL_TRIM_COOLDOWN_MS - (now - last)) / 1000L
+                return@withContext "ERROR · el recorte global está en enfriamiento · faltan $wait s"
+            }
+            lastGlobalTrimAt = now
             try {
                 // Camino principal: Binder → IPackageManager.trimCaches(long, String)
-                trimCachesViaBinder(targetFreeBytes)
-                "OK · caché global recortada (meta ≥ ${fmt(targetFreeBytes)})"
+                trimCachesViaBinder(clamped)
+                "OK · caché global recortada (meta ≥ ${fmt(clamped)})"
             } catch (eBinder: Throwable) {
                 // Fallback: mismo comando que `pm trim-caches <tamaño>` shell.
                 try {
-                    trimCachesViaShell(targetFreeBytes)
-                    "OK · trim-caches vía shell (${fmt(targetFreeBytes)})"
+                    trimCachesViaShell(clamped)
+                    "OK · trim-caches vía shell (${fmt(clamped)})"
                 } catch (eShell: Throwable) {
                     "ERROR · $eBinder → shell: ${eShell.message}"
                 }

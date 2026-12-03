@@ -179,7 +179,7 @@ public class CacheCleanerFragment extends Fragment {
         binding.codesuCacheEngineAccessibilityStatus.setTextColor(accessibilityEnabled ? readyColor : waitingColor);
         setEngineCardSelected(binding.codesuCacheEngineShizuku, shizukuAuthorized);
         setEngineCardSelected(binding.codesuCacheEngineAccessibility, accessibilityEnabled);
-        binding.codesuCacheEngineSummary.setText("En cada limpieza eliges cómo ejecutarla: CodeService en segundo plano o Turbo Tasker por Accesibilidad app por app.");
+        binding.codesuCacheEngineSummary.setText("El motor principal es CodeService: borra solo caché con Package Manager, en segundo plano y con topes de seguridad. La Accesibilidad queda como alternativa manual que automatiza Ajustes app por app.");
         binding.codesuCacheKeepScreenOn.setVisibility(View.VISIBLE);
         binding.codesuCacheScreenHint.setVisibility(View.VISIBLE);
         binding.codesuCacheEngineAction.setText("Configurar motores");
@@ -339,7 +339,8 @@ public class CacheCleanerFragment extends Fragment {
                         }
                     }
                     binding.codesuCacheTotal.setText("Limpieza profunda disponible · "
-                            + CacheAppAdapter.formatBytes(totalBytes) + " en " + appsWithCache + " apps (>1 MB)");
+                            + CacheAppAdapter.formatBytes(totalBytes) + " en " + appsWithCache
+                            + " apps tuyas (>1 MB)");
                     android.content.SharedPreferences stats = requireContext().getSharedPreferences(CLEANER_PREFS, Context.MODE_PRIVATE);
                     if (stats.contains("last_success_rate")) {
                         int rate = stats.getInt("last_success_rate", 0);
@@ -359,7 +360,7 @@ public class CacheCleanerFragment extends Fragment {
                     binding.codesuCacheCleanButton.setVisibility(appsWithCache > 0 ? View.VISIBLE : View.GONE);
                     binding.codesuCacheCleanButton.setEnabled(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R);
                     binding.codesuCacheSafetyNote.setText(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                            ? "CodeService · limpieza secuencial. Recomendable: caché >1 MB; protegemos servicios críticos. No desinstala apps ni borra datos o sesiones."
+                            ? "CodeService · limpieza secuencial de tus apps (>1 MB). Tope de 25 apps por tanda, pausas entre operaciones y parada automática si el equipo se calienta. No se desinstala nada ni se borran datos, sesiones ni código optimizado."
                             : "La limpieza selectiva con exclusión de apps protegidas requiere Android 11+. Puedes consultar los tamaños.");
                     if (Build.VERSION.SDK_INT >= 36)
                         binding.codesuCacheSafetyNote.append(" En Android 16 se excluyen las apps del sistema para proteger la interfaz y servicios OEM.");
@@ -433,38 +434,40 @@ public class CacheCleanerFragment extends Fragment {
             return;
         }
         List<CacheAppInfo> apps = adapter.getApps();
-        List<CacheAppInfo> targets = new java.util.ArrayList<>();
-        long estimate = 0L;
-        for (CacheAppInfo app : apps) {
-            if (CacheCleaner.isDeepCleanCandidate(app)) {
-                targets.add(app);
-                estimate += app.cacheBytes;
-            }
-        }
+        // El plan es el mismo que ejecuta CodeService: topes de apps y bytes,
+        // sin apps del sistema ni apps críticas.
+        List<CacheAppInfo> targets = CacheCleaner.buildCleanupPlan(apps);
+        long estimate = CacheCleaner.planBytes(targets);
         if (targets.isEmpty()) {
-            Toast.makeText(requireContext(), "Ninguna app no protegida supera 1 MB de caché.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "Ninguna app tuya supera 1 MB de caché.", Toast.LENGTH_SHORT).show();
             return;
         }
         showCleanupEngineChooser(targets, estimate);
     }
 
+    /**
+     * CodeService es el motor principal: borra solo caché con la operación de
+     * Package Manager (`cmd package clear --cache-only`), igual que la app
+     * "Cache Cleaner" de referencia pero con topes de seguridad. El motor de
+     * Accesibilidad queda como alternativa opcional y siempre lo elige la
+     * persona; automatiza Ajustes app por app.
+     */
     private void showCleanupEngineChooser(List<CacheAppInfo> targets, long estimate) {
         if (binding == null || cleaning) return;
-        new AlertDialog.Builder(requireContext()).setTitle("¿Cómo quieres ejecutar esta limpieza?")
-                .setItems(new String[]{"CodeService · limpieza directa", "Accesibilidad · Turbo Tasker"}, (dialog, which) -> {
-                    if (which == 0) {
-                        if (!CacheCleaner.isShizukuReady()) {
-                            configureEngine(ENGINE_SHIZUKU);
-                            return;
-                        }
-                        confirmShizukuCleaner(targets, estimate);
-                    } else {
-                        if (!CacheCleanerAccessibilityService.isEnabled(requireContext())) {
-                            showAccessibilitySetupGuide();
-                            return;
-                        }
-                        confirmAccessibilityCleaner(targets, estimate);
-                    }
+        if (!CacheCleaner.isShizukuReady()) {
+            configureEngine(ENGINE_SHIZUKU);
+            return;
+        }
+        if (!CacheCleanerAccessibilityService.isEnabled(requireContext())) {
+            confirmShizukuCleaner(targets, estimate);
+            return;
+        }
+        new AlertDialog.Builder(requireContext()).setTitle("¿Qué motor usas?")
+                .setItems(new String[]{
+                        "CodeService · recomendado (solo caché)",
+                        "Accesibilidad · Turbo Tasker (automatiza Ajustes)"}, (dialog, which) -> {
+                    if (which == 0) confirmShizukuCleaner(targets, estimate);
+                    else confirmAccessibilityCleaner(targets, estimate);
                 })
                 .setNegativeButton("Cancelar", null).show();
     }
@@ -475,8 +478,10 @@ public class CacheCleanerFragment extends Fragment {
             Toast.makeText(requireContext(), "CodeService dejó de estar autorizado. Comprueba el motor y vuelve a intentar.", Toast.LENGTH_LONG).show();
             return;
         }
-        String message = "CodeService limpiará las " + targets.size() + " apps seguras sobre 1 MB usando la medición visible ("
-                + CacheAppAdapter.formatBytes(estimate) + "). El borrado se ejecuta en segundo plano. No se volverá a medir antes del borrado; los datos y sesiones se conservan.";
+        String message = "CodeService limpiará " + targets.size() + " apps tuyas sobre 1 MB usando la medición visible ("
+                + CacheAppAdapter.formatBytes(estimate) + "). El borrado se ejecuta en segundo plano, con pausas entre apps "
+                + "y parada automática si el equipo se calienta o la batería está baja. "
+                + "Solo se borra caché: no se tocan datos, sesiones ni el código optimizado de las apps.";
         new AlertDialog.Builder(requireContext()).setTitle("CodeService")
                 .setMessage(message).setNegativeButton("Cancelar", null)
                 .setPositiveButton("Limpiar ahora", (dialog, which) -> runGlobalCacheClear(targets))

@@ -186,7 +186,7 @@
     const c = await nativeCall('optimizerCacheStats');
     let html = '';
     if (c && c.rootOnly) {
-      html += '<div class="opt-note"><i class="fas fa-info-circle"></i> La pre-visión y limpieza por app requieren ' +
+      html += '<div class="opt-note"><i class="fas fa-info-circle"></i> La pre-visión por app necesita ' +
         '<strong>CodeService con acceso Root</strong>. Sin Root puedes usar la limpieza global disponible.</div>';
     } else if (c && c.error) {
       html += '<div class="opt-note err">' + esc(c.error) + '</div>';
@@ -211,6 +211,11 @@
     if (state.root) {
       html += '<div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.45rem"><button class="btn bg" onclick="window.__optRefreshCache()"><i class="fas fa-rotate"></i> Reanalizar</button></div>';
     }
+    html += '<div class="opt-note" style="margin-top:.55rem;font-size:.68rem">' +
+      'CodeService borra <strong>solo caché</strong> con la operación de Package Manager ' +
+      '(<code>clear --cache-only</code>): nunca toca datos, sesiones ni el código optimizado de las apps, ' +
+      'que es lo que provocaba lag, calor y reinicios. Tope de 25 apps por tanda, con pausas entre apps ' +
+      'y parada automática si el equipo se calienta o la batería está baja.</div>';
     els.panel.innerHTML = html;
   }
 
@@ -255,6 +260,10 @@
 
   // ── acciones ─────────────────────────────────────────────────────
   async function __optTrim() {
+    if (!window.confirm('¿Recortar la caché global del sistema?\n\n' +
+      'Android decide qué borra: solo caché de apps, nunca datos. ' +
+      'La petición está acotada (64 MB – 1 GB) y el motor ignora pulsaciones ' +
+      'repetidas durante 10 minutos.')) return;
     toast('Limpiando caché global…');
     const cbName = '__opt_trim_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     window[cbName] = (status, msg) => {
@@ -272,11 +281,16 @@
   }
 
   async function __optClear(pkg) {
-    if (!window.confirm('¿Limpiar la caché de ' + pkg + '? Se cerrará la app.')) return;
+    if (!window.confirm('¿Limpiar la caché de ' + pkg + '?\n\n' +
+      'CodeService borra solo la caché con Package Manager. No se tocan datos, ' +
+      'sesiones ni el código optimizado de la app. La app se reiniciará al ' +
+      'volver a abrirse.')) return;
     toast('Limpiando ' + pkg + '…');
     const r = await nativeCall('optimizerClearAppCache', pkg);
     if (r && r.ok) {
-      toast('Caché de ' + pkg + ' liberada: ' + fmtB(r.freedBytes), true);
+      toast(r.freedBytes
+        ? 'Caché de ' + pkg + ' liberada: ' + fmtB(r.freedBytes)
+        : 'Caché de ' + pkg + ' limpiada', true);
       window.__optRefreshCache && window.__optRefreshCache();
     } else {
       toast((r && r.error) || 'No se pudo limpiar', false);
@@ -443,7 +457,10 @@
       } else if (r.kind === 'cache') {
         const res = await nativeCall('optimizerCacheStats');
         const apps = (res && res.apps) ? res.apps.slice(0, 6) : [];
-        for (const a of apps) { try { await nativeCall('optimizerClearAppCache', a.pkg); } catch (e) { ok = false; } }
+        for (let i = 0; i < apps.length; i++) {
+          try { await nativeCall('optimizerClearAppCache', apps[i].pkg); } catch (e) { ok = false; }
+          if (i + 1 < apps.length) await new Promise(resolve => setTimeout(resolve, 800));
+        }
       }
     }
     toast(ok ? 'Optimización completada' : 'Terminado con algunos fallos', ok);
@@ -457,9 +474,12 @@
     if (!apps.length) { toast('Sin caché por app limpiable', false); return; }
     toast('Limpiando caché de ' + apps.length + ' apps…');
     let bad = 0;
-    for (const a of apps) {
+    for (let i = 0; i < apps.length; i++) {
+      const a = apps[i];
       const r = await nativeCall('optimizerClearAppCache', a.pkg);
       if (!r || !r.ok) bad++;
+      // Pausa entre apps: deja que el sistema recupere IO y CPU.
+      if (i + 1 < apps.length) await new Promise(resolve => setTimeout(resolve, 800));
     }
     toast(bad ? 'Caché limpiada (' + bad + ' fallos)' : 'Caché de apps limpiada', !bad);
     window.__optRefreshCache && window.__optRefreshCache();

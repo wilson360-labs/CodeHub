@@ -13,6 +13,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 import com.codehub.app.codesu.IKillAppService;
+import com.codehub.app.codesu.util.CacheSafety;
 
 /**
  * UserService de CodeSu que corre como shell en el proceso de Shizuku.
@@ -25,9 +26,28 @@ public class ShizukuUserService extends IKillAppService.Stub {
 
     private volatile Process activeCacheClearProcess;
 
+    /** Enfriamiento del recorte global: evita purgas repetidas en cadena. */
+    private static volatile long lastGlobalTrimAt = 0L;
+    private static final long GLOBAL_TRIM_COOLDOWN_MS = 10L * 60L * 1000L;
+
     private static final long CACHE_CLEAR_BASE_TIMEOUT_MS = 30_000L;
     private static final long CACHE_CLEAR_MAX_TIMEOUT_MS = 45_000L;
     private static final long CACHE_CLEAR_BYTES_PER_EXTRA_5S = 100L * 1024L * 1024L;
+
+    /**
+     * Variantes del comando de Package Manager para borrar SOLO la caché.
+     *
+     * La app de referencia "Cache Cleaner" usa `pm clear --cache-only --user 0`.
+     * Cada ROM ordena las opciones de forma distinta, así que se prueban en
+     * orden hasta que una confirme "Success". Si ninguna sirve, se cancela:
+     * nunca se cae a un borrado de datos.
+     */
+    private static final String[][] CACHE_CLEAR_VARIANTS = {
+            {"/system/bin/cmd", "package", "clear", "--user", "%u", "--cache-only", "%p"},
+            {"/system/bin/cmd", "package", "clear", "--cache-only", "--user", "%u", "%p"},
+            {"/system/bin/pm", "clear", "--cache-only", "--user", "%u", "%p"},
+            {"/system/bin/pm", "clear", "--user", "%u", "--cache-only", "%p"}
+    };
 
     /** Paquete host donde vive el módulo (App.context no está inicializado aquí). */
     public static final String HOST_PACKAGE = "com.codehub.app";
@@ -76,8 +96,11 @@ public class ShizukuUserService extends IKillAppService.Stub {
             if (protectedPkg.equals(pkgName)) return true;
         for (String prefix : WEBVIEW_PROVIDER_PREFIXES)
             if (pkgName.startsWith(prefix)) return true;
-        return pkgName.startsWith("com.android.providers.")
-                || pkgName.startsWith("com.google.android.providers.");
+        if (pkgName.startsWith("com.android.providers.")
+                || pkgName.startsWith("com.google.android.providers.")) return true;
+        // Frameworks, OEM, IMS y WebView: borrarle la caché en caliente reinicia
+        // o congela el equipo. CacheSafety concentra esa lista.
+        return CacheSafety.isCritical(pkgName);
     }
 
     /** Uses PackageManager's cache-only operation in the Shizuku shell process. */
@@ -99,6 +122,9 @@ public class ShizukuUserService extends IKillAppService.Stub {
         // here: its null observer only confirms that an async request was queued.
         String currentUser = runCacheClearCommand(pkgName, "current", estimatedCacheBytes);
         if (currentUser.isEmpty()) return "";
+        // Un timeout no se reintenta con otro usuario: Package Manager puede
+        // seguir ocupado y repetir la orden empeora la carga del sistema.
+        if (currentUser.contains("límite de")) return currentUser;
 
         // Some vendor builds do not accept the `current` alias. Retry user 0,
         // then keep the hidden Binder call as a last fallback; the caller still
@@ -157,13 +183,35 @@ public class ShizukuUserService extends IKillAppService.Stub {
         }
     }
 
+    /**
+     * Ejecuta el borrado de caché con las variantes del comando de Package
+     * Manager. Devuelve "" cuando una variante confirma "Success"; si ninguna
+     * funciona devuelve el último error (nunca cae a borrar datos).
+     */
     private String runCacheClearCommand(String pkgName, String user, long estimatedCacheBytes) {
+        String lastError = "";
+        for (String[] variant : CACHE_CLEAR_VARIANTS) {
+            String[] command = new String[variant.length];
+            for (int i = 0; i < variant.length; i++) {
+                command[i] = variant[i].replace("%u", user).replace("%p", pkgName);
+            }
+            String result = runCacheClearVariant(command, estimatedCacheBytes);
+            if (result.isEmpty()) return "";
+            lastError = result;
+            // Un timeout no se reintenta con otra variante: el comando anterior
+            // pudo dejar Package Manager ocupado.
+            if (result.contains("límite de")) break;
+        }
+        return lastError;
+    }
+
+    private String runCacheClearVariant(String[] command, long estimatedCacheBytes) {
         Process process = null;
         try {
             long extraSteps = Math.max(0L, estimatedCacheBytes) / CACHE_CLEAR_BYTES_PER_EXTRA_5S;
             long timeoutMs = Math.min(CACHE_CLEAR_MAX_TIMEOUT_MS,
                     CACHE_CLEAR_BASE_TIMEOUT_MS + extraSteps * 5_000L);
-            process = new ProcessBuilder("/system/bin/cmd", "package", "clear", "--user", user, "--cache-only", pkgName)
+            process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .start();
             activeCacheClearProcess = process;
@@ -212,7 +260,15 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 return "Se interrumpió la lectura de respuesta de Package Manager.";
             }
             String output = outputSuffix(captured);
-            if (exitCode != 0) return "Package Manager terminó con código " + exitCode + output;
+            if (exitCode != 0) {
+                String lower = output.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("unknown option") || lower.contains("unrecognized option")
+                        || lower.contains("usage:") || lower.contains("cache-only")) {
+                    return "Este Android no admite borrar solo la caché (pm clear --cache-only). "
+                            + "La operación se cancela para no tocar datos ni sesiones." + output;
+                }
+                return "Package Manager terminó con código " + exitCode + output;
+            }
             if (!output.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\bsuccess\\b.*"))
                 return "Package Manager no confirmó la limpieza" + output;
             return "";
@@ -245,6 +301,9 @@ public class ShizukuUserService extends IKillAppService.Stub {
 
     @Override
     public String freeStorageAndNotify() {
+        // Antes pedía 1 TB de espacio libre: eso dispara una purga desbocada del
+        // sistema (y reinicios en algunos ROM). Ahora la petición está acotada.
+        long requested = CacheSafety.DEFAULT_TRIM_BYTES;
         try {
             Class<?> sm = Class.forName("android.os.ServiceManager");
             Method getService = sm.getMethod("getService", String.class);
@@ -260,7 +319,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 if (p.length != 4) continue;
                 try {
                     m.setAccessible(true);
-                    m.invoke(pm, null, Long.valueOf(0xe8d4a50fffL), Integer.valueOf(0), null);
+                    m.invoke(pm, null, Long.valueOf(requested), Integer.valueOf(0), null);
                     Thread.sleep(500L);
                     return "";
                 } catch (InvocationTargetException ite) {
@@ -278,7 +337,17 @@ public class ShizukuUserService extends IKillAppService.Stub {
     public String trimCaches(long bytes) {
         Process process = null;
         try {
-            String arg = bytes > 0 ? String.valueOf(bytes) : "9223372036854775807";
+            // Nunca una purga desbocada: el recorte global queda acotado y con
+            // enfriamiento entre llamadas.
+            long clamped = CacheSafety.clampTrimBytes(bytes);
+            long now = SystemClock.elapsedRealtime();
+            long last = lastGlobalTrimAt;
+            if (last > 0L && now - last < GLOBAL_TRIM_COOLDOWN_MS) {
+                long waitSeconds = (GLOBAL_TRIM_COOLDOWN_MS - (now - last)) / 1000L;
+                return "Recorte global en enfriamiento · faltan " + waitSeconds + " s";
+            }
+            lastGlobalTrimAt = now;
+            String arg = String.valueOf(clamped);
             process = new ProcessBuilder("/system/bin/cmd", "package", "trim-caches", arg)
                     .redirectErrorStream(true)
                     .start();
@@ -296,11 +365,11 @@ public class ShizukuUserService extends IKillAppService.Stub {
             }, "codesu-trim-output");
             outputReader.setDaemon(true);
             outputReader.start();
-            boolean finished = waitForProcess(running, 120_000L);
+            boolean finished = waitForProcess(running, 60_000L);
             try { outputReader.join(1500L); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             if (!finished) {
                 destroyProcessTree(running);
-                return "trim-caches superó 120 s" + outputSuffix(captured);
+                return "trim-caches superó 60 s" + outputSuffix(captured);
             }
             int exit = -1;
             try { exit = running.exitValue(); } catch (Exception ignored) { }

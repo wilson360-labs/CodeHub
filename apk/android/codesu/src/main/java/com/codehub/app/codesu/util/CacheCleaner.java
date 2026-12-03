@@ -19,8 +19,10 @@ import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutionException;
@@ -36,6 +38,10 @@ import com.codehub.app.codesu.model.CacheAppInfo;
 public final class CacheCleaner {
 
     public static final long DEEP_CLEAN_MIN_CACHE_BYTES = 1024L * 1024L;
+    /** Los iconos solo se cargan para apps con caché medible: cargar todos los iconos
+     *  instalados provocaba lag y presión de memoria en gama media. */
+    private static final long ICON_LOAD_MIN_CACHE_BYTES = 64L * 1024L;
+    private static final int ICON_LOAD_LIMIT = 80;
     private static final String SNAPSHOT_PREFS = "codesu_cache_snapshots";
 
     /** Persists the sizes already displayed in the list; workers must not rescan before clearing. */
@@ -43,7 +49,10 @@ public final class CacheCleaner {
         String id = java.util.UUID.randomUUID().toString();
         JSONArray snapshot = new JSONArray();
         Set<String> seenPackages = new HashSet<>();
-        for (CacheAppInfo app : apps) {
+        // El snapshot guarda el MISMO plan que ejecuta CodeService: tope de
+        // apps y bytes. Así ningún motor (CodeService o Accesibilidad) puede
+        // limpiar cientos de apps de una sola vez.
+        for (CacheAppInfo app : buildCleanupPlan(apps)) {
             if (!isDeepCleanCandidate(app) || !seenPackages.add(app.packageName)) continue;
             snapshot.put(new JSONObject().put("package", app.packageName).put("label", app.label)
                     .put("bytes", app.cacheBytes).put("system", app.systemApp)
@@ -136,7 +145,7 @@ public final class CacheCleaner {
         UserHandle user = Process.myUserHandle();
         Set<String> protectedPackages = getProtectedPackages(context);
         List<CacheAppInfo> result = new ArrayList<>(installed.size());
-        ExecutorService workers = Executors.newFixedThreadPool(Math.min(4, Math.max(1, installed.size())));
+        ExecutorService workers = Executors.newFixedThreadPool(2);
         CompletionService<CacheAppInfo> completion = new ExecutorCompletionService<>(workers);
         try {
             for (ApplicationInfo app : installed) {
@@ -153,10 +162,7 @@ public final class CacheCleaner {
                     String label;
                     try { label = pm.getApplicationLabel(app).toString(); }
                     catch (RuntimeException e) { label = pkg; }
-                    android.graphics.drawable.Drawable icon;
-                    try { icon = pm.getApplicationIcon(app); }
-                    catch (RuntimeException e) { icon = null; }
-                    return new CacheAppInfo(pkg, label, icon, cacheBytes,
+                    return new CacheAppInfo(pkg, label, null, cacheBytes,
                             (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0,
                             protectedPackages.contains(pkg) || isProtected(pkg));
                 });
@@ -176,7 +182,66 @@ public final class CacheCleaner {
             int byCache = Long.compare(right.cacheBytes, left.cacheBytes);
             return byCache != 0 ? byCache : left.label.compareToIgnoreCase(right.label);
         });
+        loadIconsForCandidates(pm, result);
         return result;
+    }
+
+    /**
+     * Carga iconos solo para las apps con caché medible y con un tope de 80 iconos.
+     * Antes se cargaba el icono de todas las apps instaladas: en equipos con muchas
+     * apps eso era la causa del lag al abrir la lista.
+     */
+    private static void loadIconsForCandidates(PackageManager pm, List<CacheAppInfo> apps) {
+        List<CacheAppInfo> candidates = new ArrayList<>();
+        for (CacheAppInfo app : apps) {
+            if (app.cacheBytes < ICON_LOAD_MIN_CACHE_BYTES) continue;
+            candidates.add(app);
+            if (candidates.size() >= ICON_LOAD_LIMIT) break;
+        }
+        if (candidates.isEmpty()) return;
+        ExecutorService iconWorkers = Executors.newFixedThreadPool(2);
+        CompletionService<IconResult> iconJobs = new ExecutorCompletionService<>(iconWorkers);
+        try {
+            for (final CacheAppInfo app : candidates) {
+                iconJobs.submit(() -> {
+                    android.graphics.drawable.Drawable icon = null;
+                    try { icon = pm.getApplicationIcon(app.packageName); }
+                    catch (RuntimeException ignored) { }
+                    return new IconResult(app.packageName, icon);
+                });
+            }
+            Map<String, android.graphics.drawable.Drawable> loaded = new HashMap<>();
+            for (int i = 0; i < candidates.size(); i++) {
+                try {
+                    IconResult result = iconJobs.take().get();
+                    if (result != null && result.icon != null) loaded.put(result.packageName, result.icon);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (ExecutionException ignored) {
+                    // Un icono que no se puede leer no bloquea la lista.
+                }
+            }
+            for (int i = 0; i < apps.size(); i++) {
+                CacheAppInfo app = apps.get(i);
+                android.graphics.drawable.Drawable icon = loaded.get(app.packageName);
+                if (icon == null) continue;
+                apps.set(i, new CacheAppInfo(app.packageName, app.label, icon, app.cacheBytes,
+                        app.systemApp, app.protectedApp));
+            }
+        } finally {
+            iconWorkers.shutdownNow();
+        }
+    }
+
+    private static final class IconResult {
+        final String packageName;
+        final android.graphics.drawable.Drawable icon;
+
+        IconResult(String packageName, android.graphics.drawable.Drawable icon) {
+            this.packageName = packageName;
+            this.icon = icon;
+        }
     }
 
     /** Refreshes cached-byte estimates immediately before a deep-clean operation. */
@@ -277,7 +342,12 @@ public final class CacheCleaner {
         return CodeSuEmbeddedServer.isAuthorized();
     }
 
-    /** Limpieza estilo Cache Cleaner (zip): global (freeStorage/binder + trim-caches) y/o per-app con verificación. */
+    /**
+     * Limpieza por app con CodeService. Usa la misma operación que la app de
+     * referencia "Cache Cleaner" (`pm clear --cache-only`), con los topes que a
+     * esa app le faltan: plan acotado, pausas entre apps, parada por calor/batería
+     * y duración máxima de la tanda.
+     */
     public static ClearResult clearEligibleCaches(Context context, List<CacheAppInfo> apps, ProgressListener listener)
             throws Exception {
         return clearEligibleCaches(context, apps, listener, null);
@@ -295,14 +365,15 @@ public final class CacheCleaner {
                     ? "CodeService no pudo iniciar su servicio AIDL de tareas."
                     : "CodeService no pudo iniciar su servicio AIDL de tareas: " + detail);
         }
+        String blocked = CacheSafety.blockingReason(context);
+        if (blocked != null) throw new IllegalStateException(blocked);
 
-        List<CacheAppInfo> targets = new ArrayList<>();
         Set<String> protectedPackages = getProtectedPackages(context);
-        Set<String> seenPackages = new HashSet<>();
-        for (CacheAppInfo app : apps) {
-            if (isDeepCleanCandidate(app) && !protectedPackages.contains(app.packageName)
-                    && seenPackages.add(app.packageName))
-                targets.add(app);
+        List<CacheAppInfo> targets = new ArrayList<>();
+        for (CacheAppInfo app : buildCleanupPlan(apps)) {
+            if (protectedPackages.contains(app.packageName)) continue;
+            if (CacheSafety.isCritical(app.packageName)) continue;
+            targets.add(app);
         }
         if (targets.isEmpty()) return new ClearResult(0, 0, 0L, 0, 0L, "");
         long targetBytes = 0L;
@@ -317,9 +388,19 @@ public final class CacheCleaner {
         // recorte global: añade hasta 36 s de espera y vuelve a tocar las mismas apps.
         long[] freedRef = new long[]{0L};
         int[] unmeasuredRef = new int[]{0};
+        long startedAt = android.os.SystemClock.elapsedRealtime();
         for (int index = 0; index < targets.size(); index++) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
+            if (android.os.SystemClock.elapsedRealtime() - startedAt > CacheSafety.MAX_RUN_MS) {
+                failures.add("Tanda detenida al alcanzar el límite de tiempo de seguridad.");
+                break;
+            }
+            String blockedNow = CacheSafety.blockingReason(context);
+            if (blockedNow != null) {
+                failures.add(blockedNow);
+                break;
+            }
             CacheAppInfo target = targets.get(index);
             boolean cleared;
             String[] clearDetail = new String[]{""};
@@ -345,7 +426,8 @@ public final class CacheCleaner {
             if (index + 1 < targets.size()) {
                 if (cancellation != null && cancellation.isCancelled())
                     throw new InterruptedException("Limpieza cancelada por el usuario.");
-                long pause = 150L;
+                // Pausa proporcional al tamaño: deja que el sistema recupere IO y CPU.
+                long pause = CacheSafety.pauseFor(target.cacheBytes);
                 try { Thread.sleep(pause); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw ie; }
             }
         }
@@ -382,10 +464,12 @@ public final class CacheCleaner {
                                               CancellationCheck cancellation) throws InterruptedException {
         // Missing baseline means we cannot prove any bytes were released.
         if (start <= 0L) return false;
-        for (int i = 0; i < 8; i++) {
+        // Tres lecturas como máximo: cada consulta a StorageStats golpea al sistema
+        // y repetirlas muchas veces congelaba la interfaz.
+        for (int i = 0; i < 3; i++) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
-            try { Thread.sleep(500L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
+            try { Thread.sleep(400L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
             try {
                 long now = queryCacheBytes(context, pkg);
                 if (now < start) return true;
@@ -405,11 +489,44 @@ public final class CacheCleaner {
         }
     }
 
+    /**
+     * Candidatas de limpieza profunda. Solo apps instaladas por el usuario:
+     * las apps del sistema (framework, OEM, IMS) quedan fuera porque borrarles
+     * la caché en caliente reinicia o congela el equipo.
+     */
     public static boolean isDeepCleanCandidate(CacheAppInfo app) {
         return app != null && app.cacheBytes > DEEP_CLEAN_MIN_CACHE_BYTES && !app.protectedApp
+                && !app.systemApp
                 && !isProtected(app.packageName)
-                // Android 16 system packages can include OEM UI and service components.
-                && !(Build.VERSION.SDK_INT >= 36 && app.systemApp);
+                && !CacheSafety.isCritical(app.packageName);
+    }
+
+    /**
+     * Plan de una tanda. Tope de apps y de bytes para que el sistema pueda
+     * absorber el trabajo sin congelarse ni provocar un reinicio.
+     */
+    public static List<CacheAppInfo> buildCleanupPlan(List<CacheAppInfo> apps) {
+        List<CacheAppInfo> plan = new ArrayList<>();
+        if (apps == null) return plan;
+        Set<String> seen = new HashSet<>();
+        long total = 0L;
+        for (CacheAppInfo app : apps) {
+            if (!isDeepCleanCandidate(app)) continue;
+            if (!seen.add(app.packageName)) continue;
+            if (!plan.isEmpty() && total + app.cacheBytes > CacheSafety.MAX_BYTES_PER_RUN) break;
+            plan.add(app);
+            total += app.cacheBytes;
+            if (plan.size() >= CacheSafety.MAX_APPS_PER_RUN) break;
+        }
+        return plan;
+    }
+
+    /** Bytes objetivo de un plan. */
+    public static long planBytes(List<CacheAppInfo> plan) {
+        long total = 0L;
+        if (plan == null) return total;
+        for (CacheAppInfo app : plan) total += app.cacheBytes;
+        return total;
     }
 
     public static long queryCacheBytes(Context context, String packageName) throws Exception {

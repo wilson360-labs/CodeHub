@@ -31,6 +31,7 @@ import org.json.JSONObject;
 
 import com.codehub.app.codesu.model.CacheAppInfo;
 import com.codehub.app.codesu.util.CacheCleaner;
+import com.codehub.app.codesu.util.CacheSafety;
 import com.codehub.app.codesu.worker.CacheCleanerWorker;
 
 /**
@@ -70,6 +71,12 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
     private static final long VERIFY_GRACE_MS = 1_200L;
     private static final long SERVICE_CONNECT_GRACE_MS = 60_000L;
     private static final int MAX_STORAGE_CLICKS = 3;
+
+    /** El WakeLock nunca se mantiene más de 10 minutos seguidos. */
+    private static final long WAKE_LOCK_MAX_MS = 10L * 60L * 1000L;
+
+    /** Duración máxima de una tanda completa de Accesibilidad. */
+    private static final long MAX_RUN_MS = 15L * 60L * 1000L;
 
     private static final String[] CLEAR_LABELS = {
             "clear cache", "borrar cache", "vaciar cache", "limpiar cache",
@@ -235,6 +242,20 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
             SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             if (!prefs.getBoolean(KEY_RUNNING, false)) {
                 releaseScreenWakeLock();
+                return;
+            }
+            // Tope de duración: una tanda de Accesibilidad no puede quedarse
+            // horas tocando Ajustes.
+            long startedAt = prefs.getLong("started_at", 0L);
+            if (startedAt > 0L && SystemClock.elapsedRealtime() - startedAt > MAX_RUN_MS) {
+                finishRun("La tarea de Accesibilidad alcanzó el límite de tiempo de seguridad.", false);
+                return;
+            }
+            // Parada por calor o batería baja: seguir limpiando arriesga el
+            // reinicio del móvil.
+            String blocked = CacheSafety.blockingReason(this);
+            if (blocked != null) {
+                finishRun(blocked, false);
                 return;
             }
             if (!loadTargets(prefs)) {
@@ -638,11 +659,19 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
         return null;
     }
 
-    /** Acepta coincidencia exacta o etiqueta contenida, sin aceptar textos cortos como "Caché". */
+    /**
+     * Acepta coincidencia exacta o etiqueta contenida, sin aceptar textos cortos como "Caché".
+     *
+     * REGLA DE SEGURIDAD: si el texto del botón o del aviso menciona "data" o
+     * "datos" se descarta siempre. En varios ROM el botón de la ficha de app
+     * dice "Borrar caché y datos": pulsarlo borraba la sesión del usuario y
+     * era una de las causas de que el equipo quedara inutilizable.
+     */
     private boolean matchesExact(CharSequence value, String[] labels) {
         if (value == null) return false;
         String text = normalize(value.toString());
         if (text.isEmpty()) return false;
+        if (mentionsData(text)) return false;
         for (String label : labels) {
             String needle = normalize(label);
             if (needle.isEmpty()) continue;
@@ -651,6 +680,13 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
             if (needle.length() >= 8 && text.contains(needle)) return true;
         }
         return false;
+    }
+
+    /** true cuando el texto habla de datos (no solo de caché). */
+    private boolean mentionsData(String normalizedText) {
+        if (normalizedText == null) return false;
+        return normalizedText.contains("data") || normalizedText.contains("datos")
+                || normalizedText.contains("datos de la app");
     }
 
     private String normalize(String value) {
@@ -776,7 +812,9 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
         if (manager == null) return;
         screenWakeLock = manager.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "CodeSu:AccessibilityCacheTurbo");
         screenWakeLock.setReferenceCounted(false);
-        screenWakeLock.acquire();
+        // WakeLock con caducidad: antes se acquería sin timeout y podía dejar
+        // la pantalla encendida indefinidamente si la tarea se quedaba colgada.
+        screenWakeLock.acquire(WAKE_LOCK_MAX_MS);
     }
 
     private void releaseScreenWakeLock() {
