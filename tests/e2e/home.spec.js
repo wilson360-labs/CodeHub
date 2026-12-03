@@ -1,11 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
 test.describe('Home — shell PWA', () => {
-  test('carga con título correcto y dock visible', async ({ page }) => {
+  test('carga con título correcto y portada visible', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/CodeHub/);
-    await expect(page.locator('#hub-dock')).toBeVisible();
+    await expect(page.locator('main.product-main')).toBeVisible();
     await expect(page.locator('header')).toBeVisible();
+    await expect(page.locator('#hero')).toBeVisible();
   });
 
   test('el tema es siempre oscuro via CodeHubTheme', async ({ page }) => {

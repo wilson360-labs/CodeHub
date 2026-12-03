@@ -7,18 +7,18 @@
    aquí NO se añade ninguna animación nueva. */
 
 /* ── Acento de color ─────────────────────────────────────────── */
-:root[data-accent="azul"]    { --primary: #2f80ed; --primary-deep: #2563eb; --accent: #38bdf8; }
-:root[data-accent="cian"]    { --primary: #0ea5e9; --primary-deep: #0369a1; --accent: #7dd3fc; }
-:root[data-accent="verde"]   { --primary: #16a34a; --primary-deep: #15803d; --accent: #4ade80; }
-:root[data-accent="violeta"] { --primary: #7c4dff; --primary-deep: #5b21b6; --accent: #a78bfa; }
-:root[data-accent="rosa"]    { --primary: #ec4899; --primary-deep: #be185d; --accent: #f9a8d4; }
-:root[data-accent="rojo"]    { --primary: #ef4444; --primary-deep: #b91c1c; --accent: #f87171; }
-:root[data-accent="ambar"]   { --primary: #f59e0b; --primary-deep: #b45309; --accent: #fcd34d; }
+:root[data-accent="azul"]    { --primary: #2f6fe0; --primary-deep: #1d4ed8; --accent: #8ab4f8; }
+:root[data-accent="cian"]    { --primary: #0e8fb8; --primary-deep: #0369a1; --accent: #7dd3fc; }
+:root[data-accent="verde"]   { --primary: #1f9d55; --primary-deep: #15803d; --accent: #6ee7a0; }
+:root[data-accent="violeta"] { --primary: #7c4dff; --primary-deep: #5b21b6; --accent: #b9a2ff; }
+:root[data-accent="rosa"]    { --primary: #db2777; --primary-deep: #be185d; --accent: #f9a8d4; }
+:root[data-accent="rojo"]    { --primary: #dc2626; --primary-deep: #b91c1c; --accent: #fca5a5; }
+:root[data-accent="ambar"]   { --primary: #d98a1f; --primary-deep: #b45309; --accent: #f0b95a; }
 /* Acero: paleta industrial apagada. Sin cian flúor, sin violeta, sin glow. */
 :root[data-accent="acero"] {
-  --primary: #4a5d68; --primary-deep: #33424b; --accent: #b26a00;
-  --gold: #b26a00; --mint: #6b7f6a; --a: #b26a00; --secondary: #6b7f6a;
-  --shadow-focus: 0 0 0 2px rgba(74,93,104,.45);
+  --primary: #5c707c; --primary-deep: #3c4a53; --accent: #d6a756;
+  --gold: #d6a756; --mint: #7d9180; --a: #d6a756; --secondary: #7d9180;
+  --shadow-focus: 0 0 0 2px rgba(92,112,124,.45);
 }
 /* Bordes finos en vez de sombras: acabado más herramienta que plantilla. */
 html[data-accent="acero"] .service-card,
@@ -157,7 +157,7 @@ html[data-wk="off"] .pueblo-panel.active { animation: none !important; }
 /* ── Fondo estático (sin ken-burns ni movimiento) ──────────── */
 /* Plano: color liso, sin radial-gradient de catálogo. */
 html[data-bg="plano"] body {
-  background: #111315 !important;
+  background: var(--product-ink, #111315) !important;
 }
 html[data-theme="light"][data-bg="plano"] body {
   background: #eceae5 !important;

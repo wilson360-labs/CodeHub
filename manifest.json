@@ -10,8 +10,8 @@
   "launch_handler": {
     "client_mode": "navigate-existing"
   },
-  "background_color": "#101820",
-  "theme_color": "#101820",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
   "orientation": "portrait-primary",
   "lang": "es",
   "dir": "ltr",

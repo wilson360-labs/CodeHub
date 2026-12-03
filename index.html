@@ -103,7 +103,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <meta name="keywords" content="CodeHub Android, app Android Guatemala, CodeSu, CodeBeat, clima, herramientas en línea">
     <meta name="author" content="Wilson.E — wilson.e360labs@gmail.com">
     <meta name="robots" content="index, follow">
-    <meta name="theme-color" content="#101820">
+    <meta name="theme-color" content="#0b0c0e">
     
     <link rel="preload" as="image" href="splash/codehub-splash.webp" type="image/webp" fetchpriority="high">
 <link rel="canonical" href="https://wilson360-labs.vercel.app/">
@@ -253,12 +253,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     </script>
 
     <!-- Estilos principales -->
-    <link rel="stylesheet" href="css/index.css?v=20261103a">
+    <link rel="stylesheet" href="css/index.css?v=20261203a">
     <!-- Estilos de componentes (dock, hero, secciones, chat, PWA) -->
-    <link rel="stylesheet" href="css/components.css?v=20261103a">
+    <link rel="stylesheet" href="css/components.css?v=20261203a">
     <!-- Media queries responsive -->
     <link rel="stylesheet" href="css/index-responsive.css?v=20260809a">
     <link rel="stylesheet" href="css/site-tour.css?v=20261019a">
+    <!-- Portada CodeHub Android — diseño propio (tokens + componentes) -->
+    <link rel="stylesheet" href="css/product.css?v=20261203b">
     <!-- Widgets CodeHub (carpeta widgets/) — siempre entre site-tour y viewport-guard -->
     <!-- VIEWPORT GUARD — última capa CSS: red de seguridad de responsividad
          (evita roturas en 380–720px). SIEMPRE al final de la cadena. -->
@@ -266,9 +268,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="css/native-feel.css?v=20261019a">
 <link rel="stylesheet" href="css/viewport-guard.css?v=20261203d">
     <!-- Personalización de estilos (acento/esquinas/densidad/...). Última capa CSS -->
-<link rel="stylesheet" href="css/prefs.css?v=20261120a">
+<link rel="stylesheet" href="css/prefs.css?v=20261203a">
     <!-- prefs.js en head: aplica atributos de personalización antes del render -->
-    <script src="/dist/assets/js/prefs.c8968c08cf.min.js"></script>
+    <script src="/dist/assets/js/prefs.bf5b509e90.min.js"></script>
 
 
 
@@ -404,16 +406,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <div class="header-actions">
 
                 <button id="lang-toggle" data-lang-toggle aria-label="Cambiar idioma" title="Cambiar idioma / Change language" onclick="toggleLang()">
-                    <i class="fas fa-globe"></i><span class="lang-toggle-text">EN</span>
+                    <i class="ui-ico ui-ico-globe" aria-hidden="true"></i><span class="lang-toggle-text">EN</span>
                 </button>
 
                 <button id="cfg-btn" aria-label="Configuración" title="Configuración del sitio" onclick="openCfg()">
-                    <i class="fas fa-sliders"></i>
+                    <i class="ui-ico ui-ico-sliders" aria-hidden="true"></i>
                 </button>
 
                 <!-- Campana de notificaciones — visible en PC y móvil -->
                 <button id="notif-btn" aria-label="Notificaciones" title="Notificaciones" aria-haspopup="true" aria-expanded="false">
-                    <i class="fas fa-bell"></i>
+                    <i class="ui-ico ui-ico-bell" aria-hidden="true"></i>
                     <span id="notif-badge" style="display:none">0</span>
                 </button>
 
@@ -434,46 +436,46 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <img src="splash/codehub.png" alt="CodeHub" loading="lazy">
                 <span><b>CodeHub</b><small>by Wilson.E</small></span>
             </a>
-            <button class="side-close" aria-label="Cerrar menú" onclick="closeMobileNav()"><i class="fas fa-xmark"></i></button>
+            <button class="side-close" aria-label="Cerrar menú" onclick="closeMobileNav()"><i class="ui-ico ui-ico-close" aria-hidden="true"></i></button>
         </div>
 
         <div class="side-group">
             <div class="side-group-label">CodeHub Android</div>
-            <a class="side-link" href="#top" onclick="closeMobileNav()"><i class="fas fa-house"></i> La app</a>
-            <a class="side-link" href="#app-gallery" onclick="closeMobileNav()"><i class="fas fa-images"></i> Capturas</a>
-            <a class="side-link" href="#app-features" onclick="closeMobileNav()"><i class="fas fa-grid-2"></i> Funciones</a>
-            <a class="side-link" href="#app-origin" onclick="closeMobileNav()"><i class="fas fa-location-dot"></i> Historia</a>
-            <a class="side-link" href="#online-tools" onclick="closeMobileNav()"><i class="fas fa-toolbox"></i> Herramientas web</a>
+            <a class="side-link" href="#top" onclick="closeMobileNav()"><i class="ui-ico ui-ico-home" aria-hidden="true"></i> La app</a>
+            <a class="side-link" href="#app-gallery" onclick="closeMobileNav()"><i class="ui-ico ui-ico-images" aria-hidden="true"></i> Capturas</a>
+            <a class="side-link" href="#app-features" onclick="closeMobileNav()"><i class="ui-ico ui-ico-grid" aria-hidden="true"></i> Funciones</a>
+            <a class="side-link" href="#app-origin" onclick="closeMobileNav()"><i class="ui-ico ui-ico-pin" aria-hidden="true"></i> Historia</a>
+            <a class="side-link" href="#online-tools" onclick="closeMobileNav()"><i class="ui-ico ui-ico-toolbox" aria-hidden="true"></i> Herramientas web</a>
         </div>
 
         <div class="side-group">
             <div class="side-group-label">Descargas y utilidades</div>
-            <a class="side-link" href="#hero-install-apk" onclick="closeMobileNav();document.getElementById('hero-install-apk')?.click()"><i class="fas fa-download"></i> Descargar app</a>
-            <a class="side-link" href="/tools" onclick="closeMobileNav()"><i class="fas fa-wrench"></i> Explorar herramientas</a>
+            <a class="side-link" href="#hero-install-apk" onclick="closeMobileNav();document.getElementById('hero-install-apk')?.click()"><i class="ui-ico ui-ico-download" aria-hidden="true"></i> Descargar app</a>
+            <a class="side-link" href="/tools" onclick="closeMobileNav()"><i class="ui-ico ui-ico-wrench" aria-hidden="true"></i> Explorar herramientas</a>
         </div>
 
         <div class="side-group">
             <div class="side-group-label">Proyecto</div>
-            <a class="side-link" href="/acerca" onclick="closeMobileNav()"><i class="fas fa-circle-info"></i> Acerca de CodeHub</a>
+            <a class="side-link" href="/acerca" onclick="closeMobileNav()"><i class="ui-ico ui-ico-info" aria-hidden="true"></i> Acerca de CodeHub</a>
         </div>
 
         <div class="side-group side-prefs">
             <div class="side-group-label">Preferencias</div>
             <button class="side-pref-btn" id="side-lang-toggle" data-lang-toggle aria-label="Cambiar idioma" title="Cambiar idioma / Change language" onclick="toggleLang()">
-                <i class="fas fa-globe"></i><span class="lang-toggle-text">EN</span>
+                <i class="ui-ico ui-ico-globe" aria-hidden="true"></i><span class="lang-toggle-text">EN</span>
             </button>
             <button class="side-pref-btn" id="side-cfg-btn" aria-label="Configuración" title="Configuración del sitio" onclick="closeMobileNav();openCfg()">
-                <i class="fas fa-sliders"></i><span data-i18n="sidePrefCfg">Configuración</span>
+                <i class="ui-ico ui-ico-sliders" aria-hidden="true"></i><span data-i18n="sidePrefCfg">Configuración</span>
             </button>
             <button class="side-pref-btn" id="side-account-btn" aria-label="Mi cuenta" title="Mi cuenta — Iniciar sesión" onclick="closeMobileNav();window.CodeHubAuth&&CodeHubAuth.openLogin()">
-                <i class="fas fa-user-circle"></i><span data-i18n="sidePrefAccount">Mi cuenta</span>
+                <i class="ui-ico ui-ico-user" aria-hidden="true"></i><span data-i18n="sidePrefAccount">Mi cuenta</span>
             </button>
         </div>
 
         <div class="side-foot">
-            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly93YS5tZS81MDI0MTQ2ODE4NQ=='),'_blank','noopener')" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
-            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly90Lm1lL2QzZXhnM2FleWFnMWtv'),'_blank','noopener')" aria-label="Telegram"><i class="fab fa-telegram"></i></a>
-            <a href="https://www.youtube.com/@d3exg3aeyag1ko" target="_blank" rel="noopener" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly93YS5tZS81MDI0MTQ2ODE4NQ=='),'_blank','noopener')" aria-label="WhatsApp"><i class="ui-ico ui-ico-whatsapp" aria-hidden="true"></i></a>
+            <a href="#" onclick="event.preventDefault();window.open(atob('aHR0cHM6Ly90Lm1lL2QzZXhnM2FleWFnMWtv'),'_blank','noopener')" aria-label="Telegram"><i class="ui-ico ui-ico-telegram" aria-hidden="true"></i></a>
+            <a href="https://www.youtube.com/@d3exg3aeyag1ko" target="_blank" rel="noopener" aria-label="YouTube"><i class="ui-ico ui-ico-youtube" aria-hidden="true"></i></a>
         </div>
         <div class="side-copy">Desarrollado desde Guatemala 🇬🇹</div>
     </aside>
@@ -483,8 +485,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div id="config-panel" aria-hidden="true">
         <div class="cfg-dialog" role="dialog" aria-modal="true" aria-label="Configuración del sitio">
             <div class="cfg-head">
-                <div class="cfg-head-title"><i class="fas fa-sliders"></i> <span data-i18n-config="cfgTitle">Configuración</span></div>
-                <button id="cfg-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+                <div class="cfg-head-title"><i class="ui-ico ui-ico-sliders" aria-hidden="true"></i> <span data-i18n-config="cfgTitle">Configuración</span></div>
+                <button id="cfg-close" aria-label="Cerrar"><i class="ui-ico ui-ico-close" aria-hidden="true"></i></button>
             </div>
             <div class="cfg-body">
 
@@ -538,14 +540,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <div class="cfg-group">
                     <div class="cfg-label">Acento de color</div>
                     <div class="cfg-options">
-                        <button class="cfg-opt" data-pref="accent" data-prefval="acero" style="background:#4a5d6855;border-color:#4a5d68" title="Acero (predeterminado)" onclick="window.Prefs?.set('accent','acero')" aria-label="Acento acero"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="azul" style="background:#2f80ed55;border-color:#2f80ed" title="Azul" onclick="window.Prefs?.set('accent','azul')" aria-label="Acento azul"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="cian" style="background:#0ea5e955;border-color:#0ea5e9" title="Cian" onclick="window.Prefs?.set('accent','cian')" aria-label="Acento cian"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="verde" style="background:#16a34a55;border-color:#16a34a" title="Verde" onclick="window.Prefs?.set('accent','verde')" aria-label="Acento verde"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="ambar" style="background:#f0b95a55;border-color:#f0b95a" title="Ámbar (predeterminado)" onclick="window.Prefs?.set('accent','ambar')" aria-label="Acento ámbar"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="azul" style="background:#2f6fe055;border-color:#2f6fe0" title="Azul" onclick="window.Prefs?.set('accent','azul')" aria-label="Acento azul"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="cian" style="background:#0e8fb855;border-color:#0e8fb8" title="Cian" onclick="window.Prefs?.set('accent','cian')" aria-label="Acento cian"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="verde" style="background:#1f9d5555;border-color:#1f9d55" title="Verde" onclick="window.Prefs?.set('accent','verde')" aria-label="Acento verde"></button>
                         <button class="cfg-opt" data-pref="accent" data-prefval="violeta" style="background:#7c4dff55;border-color:#7c4dff" title="Violeta" onclick="window.Prefs?.set('accent','violeta')" aria-label="Acento violeta"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="rosa" style="background:#ec489955;border-color:#ec4899" title="Rosa" onclick="window.Prefs?.set('accent','rosa')" aria-label="Acento rosa"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="rojo" style="background:#ef444455;border-color:#ef4444" title="Rojo" onclick="window.Prefs?.set('accent','rojo')" aria-label="Acento rojo"></button>
-                        <button class="cfg-opt" data-pref="accent" data-prefval="ambar" style="background:#f59e0b55;border-color:#f59e0b" title="Ámbar" onclick="window.Prefs?.set('accent','ambar')" aria-label="Acento ámbar"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="rosa" style="background:#db277755;border-color:#db2777" title="Rosa" onclick="window.Prefs?.set('accent','rosa')" aria-label="Acento rosa"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="rojo" style="background:#dc262655;border-color:#dc2626" title="Rojo" onclick="window.Prefs?.set('accent','rojo')" aria-label="Acento rojo"></button>
+                        <button class="cfg-opt" data-pref="accent" data-prefval="acero" style="background:#5c707c55;border-color:#5c707c" title="Acero" onclick="window.Prefs?.set('accent','acero')" aria-label="Acento acero"></button>
                         <input type="color" data-pref="accent" id="pref-accent-color" aria-label="Acento personalizado" title="Acento personalizado">
                     </div>
                 </div>
@@ -628,7 +630,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </div>
             <div class="cfg-foot">
                 <button class="cfg-reset" aria-label="Restablecer configuración" onclick="resetCfg()">
-                    <i class="fas fa-rotate-left"></i> <span data-i18n-config="cfgReset">Restablecer</span>
+                    <i class="ui-ico ui-ico-refresh" aria-hidden="true"></i> <span data-i18n-config="cfgReset">Restablecer</span>
                 </button>
             </div>
         </div>
@@ -639,7 +641,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="auth-dialog" role="dialog" aria-modal="true" aria-label="Iniciar sesión">
             <div class="auth-head">
                 <div class="auth-head-title"><i class="fas fa-user-circle"></i> <span data-i18n-auth="authTitle">Mi cuenta</span></div>
-                <button class="auth-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+                <button class="auth-close" aria-label="Cerrar"><i class="ui-ico ui-ico-close" aria-hidden="true"></i></button>
             </div>
             <div class="auth-body">
 
@@ -3115,6 +3117,7 @@ async function chNotifWeatherCheck(lat, lon) {
 
 <script src="/dist/assets/js/script.40e4e0e08a.min.js"></script>
 <script src="/dist/assets/js/codehub-product.e1dc3e1eb2.min.js" defer></script>
+<script src="/dist/assets/js/product-motion.e8dfd2bbde.min.js" defer></script>
 
 <!-- EmailJS SDK — self-host local (sin depender del CDN en el APK/WebView) -->
 <script src="js/emailjs.min.js?v=20260831"></script>
