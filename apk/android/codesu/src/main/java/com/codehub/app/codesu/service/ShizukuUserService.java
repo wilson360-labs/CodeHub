@@ -2,6 +2,7 @@ package com.codehub.app.codesu.service;
 
 import android.os.IBinder;
 import android.os.SystemClock;
+import androidx.annotation.Keep;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,6 +20,7 @@ import com.codehub.app.codesu.IKillAppService;
  * providers de WebView): forzar su stop rompe el WebView de CodeHub porque
  * AMS los declara como dependencia de paquete (pkgDeps).
  */
+@Keep
 public class ShizukuUserService extends IKillAppService.Stub {
 
     private volatile Process activeCacheClearProcess;

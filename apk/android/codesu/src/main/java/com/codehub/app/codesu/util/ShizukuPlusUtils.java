@@ -3,6 +3,7 @@ package com.codehub.app.codesu.util;
 import android.content.ComponentName;
 import android.content.ServiceConnection;
 import android.os.IBinder;
+import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,21 +17,64 @@ import rikka.shizuku.Shizuku;
 
 public class ShizukuPlusUtils {
 
+    private static final String TAG = "CodeSuUserService";
+    private static final long SERVICE_BIND_TIMEOUT_SECONDS = 20L;
+
     private static volatile IKillAppService killAppService = null;
     private static volatile CountDownLatch bindLatch = null;
+    private static volatile String lastBindError = "";
 
     private static final ServiceConnection userServiceConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
-            killAppService = IKillAppService.Stub.asInterface(service);
-            if (bindLatch != null) {
-                bindLatch.countDown();
+            try {
+                if (service == null || !service.isBinderAlive()) {
+                    killAppService = null;
+                    lastBindError = "Android devolvió un Binder nulo o inactivo para CodeService.";
+                } else {
+                    String descriptor = service.getInterfaceDescriptor();
+                    if (!"com.codehub.app.codesu.IKillAppService".equals(descriptor)) {
+                        killAppService = null;
+                        lastBindError = "El Binder enlazado no coincide con IKillAppService ("
+                                + descriptor + "). Reinstala el build completo de CodeHub.";
+                    } else {
+                        killAppService = IKillAppService.Stub.asInterface(service);
+                        lastBindError = killAppService == null
+                                ? "No se pudo crear el proxy AIDL de CodeService."
+                                : "";
+                    }
+                }
+            } catch (Exception error) {
+                killAppService = null;
+                lastBindError = describe(error);
+            } finally {
+                CountDownLatch latch = bindLatch;
+                if (latch != null) latch.countDown();
             }
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             killAppService = null;
+            lastBindError = "Android desconectó el proceso AIDL de CodeService.";
+            CountDownLatch latch = bindLatch;
+            if (latch != null) latch.countDown();
+        }
+
+        @Override
+        public void onBindingDied(ComponentName name) {
+            killAppService = null;
+            lastBindError = "Android terminó el enlace AIDL de CodeService. Vuelve a conectar las tareas.";
+            CountDownLatch latch = bindLatch;
+            if (latch != null) latch.countDown();
+        }
+
+        @Override
+        public void onNullBinding(ComponentName name) {
+            killAppService = null;
+            lastBindError = "Shizuku completó el enlace sin entregar el Binder AIDL de CodeService.";
+            CountDownLatch latch = bindLatch;
+            if (latch != null) latch.countDown();
         }
     };
 
@@ -50,7 +94,8 @@ public class ShizukuPlusUtils {
 
     /** Whether the restricted CodeService AIDL process is already bound and ready. */
     public static boolean isCodeServiceConnected() {
-        return checkShizuku() && killAppService != null;
+        IKillAppService service = killAppService;
+        return checkShizuku() && service != null && service.asBinder().isBinderAlive();
     }
 
     /** Starts CodeSu's restricted AIDL UserService after Shizuku has authorized this app. */
@@ -58,32 +103,61 @@ public class ShizukuPlusUtils {
         return ensureServiceBound();
     }
 
+    /** A concrete reason for the most recent UserService bind failure. */
+    public static String getLastServiceError() {
+        return lastBindError == null ? "" : lastBindError;
+    }
+
     private static synchronized boolean ensureServiceBound() {
-        if (killAppService != null)
+        if (killAppService != null && killAppService.asBinder().isBinderAlive())
             return true;
-        if (!checkShizuku())
+        killAppService = null;
+        if (!checkShizuku()) {
+            lastBindError = "El Binder de CodeService no está activo o CodeHub no tiene autorización.";
             return false;
+        }
 
         CountDownLatch latch = new CountDownLatch(1);
         bindLatch = latch;
+        lastBindError = "Shizuku aceptó la solicitud; esperando el Binder AIDL de CodeService.";
         try {
             Shizuku.bindUserService(userServiceArgs(), userServiceConnection);
-            boolean connected = latch.await(10, java.util.concurrent.TimeUnit.SECONDS)
-                    && killAppService != null;
+            boolean callbackReceived = latch.await(SERVICE_BIND_TIMEOUT_SECONDS,
+                    java.util.concurrent.TimeUnit.SECONDS);
+            boolean connected = callbackReceived && killAppService != null
+                    && killAppService.asBinder().isBinderAlive();
+            if (!connected && callbackReceived && (lastBindError == null || lastBindError.isEmpty())) {
+                lastBindError = "Android notificó el enlace, pero el Binder AIDL de CodeService quedó inactivo.";
+            } else if (!connected && !callbackReceived) {
+                lastBindError = "Timeout de " + SERVICE_BIND_TIMEOUT_SECONDS
+                        + " s: Shizuku no llamó a onServiceConnected para CodeService. "
+                        + "Revisa el inicio del UserService en el servidor.";
+            }
             if (!connected) {
-                bindLatch = null;
+                Log.e(TAG, lastBindError);
                 Shizuku.unbindUserService(userServiceArgs(), userServiceConnection, false);
             }
             return connected;
         } catch (Exception e) {
-            bindLatch = null;
+            lastBindError = describe(e);
+            Log.e(TAG, "No se pudo enlazar CodeService", e);
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             try {
                 Shizuku.unbindUserService(userServiceArgs(), userServiceConnection, false);
-            } catch (Exception ignored) {
-                return false;
+            } catch (Exception cleanupError) {
+                Log.w(TAG, "Falló la limpieza del enlace incompleto", cleanupError);
             }
             return false;
+        } finally {
+            bindLatch = null;
         }
+    }
+
+    private static String describe(Throwable error) {
+        String message = error.getMessage();
+        return "No se pudo enlazar CodeService: "
+                + (message == null || message.trim().isEmpty()
+                ? error.getClass().getSimpleName() : message.trim());
     }
 
     public static boolean killApp(String pkgName, int level) {

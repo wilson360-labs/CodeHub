@@ -310,7 +310,11 @@ object CodeSuWirelessAdb {
                 throw IllegalStateException("El Binder respondió, pero CodeHub no quedó autorizado como cliente del servidor.")
             }
             if (!ShizukuPlusUtils.startCodeSuService()) {
-                throw IllegalStateException("El Binder está autorizado, pero CodeService no pudo enlazar su servicio AIDL.")
+                val detail = ShizukuPlusUtils.getLastServiceError().trim()
+                throw IllegalStateException(
+                    if (detail.isNotEmpty()) "El Binder está autorizado, pero CodeService no pudo enlazar su servicio AIDL: $detail"
+                    else "El Binder está autorizado, pero CodeService no pudo enlazar su servicio AIDL."
+                )
             }
         } catch (error: Exception) {
             if (pairingCompleted) {
