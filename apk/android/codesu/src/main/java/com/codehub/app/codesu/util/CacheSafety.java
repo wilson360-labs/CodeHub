@@ -1,6 +1,9 @@
 package com.codehub.app.codesu.util;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
 
@@ -143,7 +146,7 @@ public final class CacheSafety {
         try {
             PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
             if (power == null) return null;
-            int battery = power.getBatteryPercent();
+            int battery = batteryPercent(context);
             boolean saving = power.isPowerSaveMode();
             if (battery > 0 && battery < 15 && !saving) {
                 return "Batería al " + battery + "%. Conecta el cargador antes de limpiar la caché.";
@@ -158,5 +161,24 @@ public final class CacheSafety {
             // Sin lectura de energía o temperatura: seguir con los límites normales.
         }
         return null;
+    }
+
+    /**
+     * Porcentaje de batería (0-100) o -1 si no se puede leer.
+     * `PowerManager.getBatteryPercent()` no es API pública: el nivel real se
+     * obtiene del broadcast pegajoso ACTION_BATTERY_CHANGED.
+     */
+    private static int batteryPercent(Context context) {
+        try {
+            Intent status = context.registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (status == null) return -1;
+            int level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level < 0 || scale <= 0) return -1;
+            return Math.round(level * 100f / scale);
+        } catch (RuntimeException ignored) {
+            return -1;
+        }
     }
 }
