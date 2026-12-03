@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('Home — shell PWA', () => {
   test('carga con título correcto y portada visible', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveTitle(/CodeHub/);
     await expect(page.locator('main.product-main')).toBeVisible();
     await expect(page.locator('header')).toBeVisible();
@@ -10,7 +10,7 @@ test.describe('Home — shell PWA', () => {
   });
 
   test('el tema es siempre oscuro via CodeHubTheme', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       if (!window.CodeHubTheme) throw new Error('CodeHubTheme no expuesto por theme-switcher.js');
       window.CodeHubTheme.toggle();

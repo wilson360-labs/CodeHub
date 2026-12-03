@@ -13,6 +13,9 @@ module.exports = defineConfig({
     viewport: { width: 1280, height: 800 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    // El SW y las peticiones externas (Turnstile, GTM, STUN) dejan contextos
+    // colgados en teardown; las pruebas no dependen de ellos.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'node scripts/serve.js 4173',

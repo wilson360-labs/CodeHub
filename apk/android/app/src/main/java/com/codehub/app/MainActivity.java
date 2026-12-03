@@ -1773,6 +1773,7 @@ public class MainActivity extends Activity {
         try { if (nativeHome != null) nativeHome.refreshActivitySummary(); } catch (Throwable ignored) {}
         try { if (nativeHome != null) nativeHome.refreshPrivacyStatus(); } catch (Throwable ignored) {}
         if (webView != null) webView.onResume();
+        UnityAdsManager.onActivityResume();
         injectNativeFlags(webView);
         syncNativeSessionToWebView(webView);
         // Re-verificar Shizuku al volver a la app: si el usuario acaba de
@@ -1800,6 +1801,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (webView != null) webView.onPause();
+        UnityAdsManager.onActivityPause();
         // Sin WebView en primer plano no se empuja estado de reproducción.
         try { if (bridge != null) bridge.musicDetach(); } catch (Throwable ignored) {}
     }
@@ -1811,6 +1813,7 @@ public class MainActivity extends Activity {
             pendingWebPermissionRequest = null;
         }
         if (webView != null) webView.destroy();
+        UnityAdsManager.release();
         super.onDestroy();
     }
 

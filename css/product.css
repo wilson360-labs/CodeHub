@@ -425,15 +425,44 @@
 .product-contact-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 5rem); align-items: start; }
 .product-contact-copy h2 { max-width: 480px; font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.06; letter-spacing: -.055em; }
 .product-contact-copy > p:not(.product-eyebrow) { max-width: 430px; color: var(--product-muted); line-height: 1.7; }
-.product-contact-email { display: inline-flex; gap: .65rem; align-items: center; margin-top: 1rem; color: var(--product-accent); font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
-.product-contact-email:hover { filter: brightness(1.12); text-decoration: underline; text-underline-offset: 4px; }
+.product-contact-email {
+  display: inline-flex; gap: .65rem; align-items: center;
+  margin-top: 1rem; padding: .55rem .8rem;
+  border: 1px dashed var(--product-line-2); border-radius: 10px;
+  background: transparent; color: var(--product-accent);
+  font: inherit; font-weight: 650; cursor: pointer; text-align: left;
+}
+.product-contact-email:hover { border-color: var(--product-accent); background: rgba(255, 255, 255, .04); }
+.product-contact-email:focus-visible { outline: 2px solid var(--product-blue); outline-offset: 3px; }
+.product-contact-email-slot { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .7rem; }
+.product-contact-email-slot[hidden] { display: none; }
+.product-contact-mail { color: var(--product-accent); font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
+.product-contact-mail:hover { text-decoration: underline; text-underline-offset: 4px; }
+.product-contact-copy {
+  padding: .3rem .6rem; border: 1px solid var(--product-line-2); border-radius: 8px;
+  background: transparent; color: var(--product-muted); font: inherit; font-size: .78rem; cursor: pointer;
+}
+.product-contact-copy:hover { border-color: var(--product-accent); color: var(--product-text); }
 .product-contact .contact-form-wrap { border: 1px solid var(--product-line); border-radius: 16px; background: var(--product-panel); }
 .product-contact .form-label { color: var(--product-text); }
 .product-contact .form-input { border-color: var(--product-line-2); background: #0c0d10; color: var(--product-text); }
 .product-contact .form-input:focus { border-color: var(--product-blue); box-shadow: 0 0 0 3px rgba(143, 184, 255, .14); }
 .product-contact .form-input::placeholder { color: var(--product-muted-2); }
-.product-contact .form-submit { background: var(--product-accent); color: var(--product-accent-ink); box-shadow: none; }
-.product-contact .form-submit:hover { background: var(--product-accent); filter: brightness(1.1); }
+.product-contact .form-submit {
+  width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+  border: 1px solid rgba(240, 185, 90, .45); border-radius: 12px;
+  background: var(--product-accent); color: var(--product-accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+  font-size: .95rem; font-weight: 750;
+}
+.product-contact .form-submit:hover:not(:disabled) { background: var(--product-accent); filter: brightness(1.08); transform: translateY(-1px); }
+.product-contact .form-submit:active:not(:disabled) { transform: translateY(0); }
+.product-contact .form-submit:focus-visible { outline: 2px solid var(--product-blue); outline-offset: 3px; }
+.product-contact .form-submit:disabled { opacity: .75; cursor: progress; filter: none; transform: none; }
+.product-contact .form-submit .product-icon { width: 17px; height: 17px; }
+.product-contact .form-submit.is-sent { background: var(--product-sage); border-color: rgba(167, 196, 168, .5); color: #10160f; }
+#submit-done { display: none; align-items: center; gap: .5rem; }
+#submit-loading { display: none; align-items: center; gap: .5rem; }
 .product-contact .cf-turnstile { margin-block: .8rem; min-height: 0; }
 .product-contact-spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: product-contact-spin .7s linear infinite; vertical-align: middle; }
 

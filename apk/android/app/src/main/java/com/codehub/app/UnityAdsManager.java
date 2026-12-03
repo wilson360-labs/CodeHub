@@ -45,6 +45,9 @@ public final class UnityAdsManager {
     private static final String PREFS = "ch_ads";
     private static final String KEY_TEST = "test_mode";
 
+    /** UnityAds.initialize ya completó en este proceso (sobrevive a rotaciones). */
+    private static boolean sdkInitialized;
+
     private static boolean initialized;
 
     /** Modo test efectivo (TEST_MODE de compilación, sobre-escribible por prefs). */
@@ -73,6 +76,30 @@ public final class UnityAdsManager {
     private static InterstitialCallback interstitialCallback;
     private static boolean interstitialReady;
 
+    /** Cargas en curso: evita pedir dos veces el mismo placement. */
+    private static boolean rewardedLoading;
+    private static boolean interstitialLoading;
+
+    /** Shows en curso: evita solapar formatos a pantalla completa. */
+    private static boolean rewardedShowing;
+    private static boolean interstitialShowing;
+
+    /** Control de frecuencia del interstitial (política de anuncios + UX). */
+    private static long lastInterstitialShowAt;
+    private static final long MIN_INTERSTITIAL_GAP_MS = 60_000L;
+
+    /** Init en curso y reintentos con backoff. */
+    private static boolean initInFlight;
+    private static int initRetries;
+    private static final long INIT_RETRY_MS = 15_000L;
+    private static final int MAX_INIT_RETRIES = 4;
+
+    /** release() ya corrió: no programar más trabajo sobre una Activity muerta. */
+    private static boolean released;
+
+    /** El usuario ocultó el banner desde JS; se respeta al volver del background. */
+    private static boolean bannerHiddenByUser;
+
     /** Contrato JS `cb(earned, amount, type)` de CodeHubBridge. */
     interface RewardedCallback {
         void onResult(boolean earned, int amount, String type);
@@ -89,8 +116,30 @@ public final class UnityAdsManager {
     //  INIT
     // ------------------------------------------------------------------
     public static void init(final Activity activity, final ViewGroup reservedBannerSlot) {
-        if (initialized || activity == null) return;
-        bannerSlot = reservedBannerSlot;
+        if (activity == null) return;
+        if (initialized) {
+            // Ya inicializado: si el banner no estaba adjunto y ahora hay franja, se monta.
+            if (bannerSlot == null && reservedBannerSlot != null) {
+                bannerSlot = reservedBannerSlot;
+                try { setupBanner(activity); } catch (Throwable t) { Log.w(TAG, "banner setup", t); }
+            }
+            return;
+        }
+        // Rotación/recreación de Activity: el SDK ya vive en el proceso, solo
+        // hay que volver a enganchar el banner y recargar los placements.
+        if (sdkInitialized) {
+            if (reservedBannerSlot != null) bannerSlot = reservedBannerSlot;
+            initialized = true;
+            released = false;
+            try { setupBanner(activity); } catch (Throwable t) { Log.w(TAG, "banner setup", t); }
+            loadRewarded();
+            loadInterstitial();
+            return;
+        }
+        if (initInFlight) return;
+        initInFlight = true;
+        released = false;
+        if (reservedBannerSlot != null) bannerSlot = reservedBannerSlot;
         // El modo test puede sobre-escribirse en runtime (prefs ch_ads/test_mode).
         // UnityAds.initialize corre una sola vez por proceso, asi que cambiarlo
         // exige reiniciar la app.
@@ -105,7 +154,10 @@ public final class UnityAdsManager {
             UnityAds.initialize(activity, GAME_ID, testMode, new IUnityAdsInitializationListener() {
                 @Override
                 public void onInitializationComplete() {
+                    initInFlight = false;
+                    sdkInitialized = true;
                     initialized = true;
+                    initRetries = 0;
                     lastInitError = null;
                     Log.i(TAG, "Unity Ads inicializado (" + GAME_ID + ")");
                     try { setupBanner(activity); } catch (Throwable t) { Log.w(TAG, "banner setup", t); }
@@ -115,14 +167,38 @@ public final class UnityAdsManager {
 
                 @Override
                 public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
+                    initInFlight = false;
                     lastInitError = "[" + error + "] " + message;
                     Log.w(TAG, "init fallo: " + lastInitError);
+                    scheduleInitRetry(activity);
                 }
             });
         } catch (Throwable t) {
+            initInFlight = false;
             lastInitError = String.valueOf(t);
             Log.w(TAG, "error en init", t);
+            scheduleInitRetry(activity);
         }
+    }
+
+    /** Reintenta la inicialización con backoff (15s, 30s, 60s, 120s). */
+    private static void scheduleInitRetry(final Activity activity) {
+        if (released || initialized || initRetries >= MAX_INIT_RETRIES) return;
+        long delay = Math.min(INIT_RETRY_MS * (1L << initRetries), 120_000L);
+        initRetries++;
+        Log.i(TAG, "init reintento #" + initRetries + " en " + delay + " ms");
+        MAIN.postDelayed(() -> {
+            if (released || initialized) return;
+            try {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+            } catch (Throwable ignored) { /* API antigua */ }
+            init(activity, bannerSlot);
+        }, delay);
+    }
+
+    /** Backoff compartido para cargas: 30s, 60s, 120s, 240s, 300s. */
+    private static long loadRetryDelay(int attempt) {
+        return Math.min(RETRY_MS * (1L << Math.min(attempt, 4)), 300_000L);
     }
 
     public static boolean isInitialized() {
@@ -133,11 +209,13 @@ public final class UnityAdsManager {
     //  REWARDED
     // ------------------------------------------------------------------
     public static void loadRewarded() {
-        if (!initialized) return;
+        if (!initialized || released || rewardedLoading) return;
+        rewardedLoading = true;
         try {
             UnityAds.load(PLACEMENT_REWARDED, new IUnityAdsLoadListener() {
                 @Override
                 public void onUnityAdsAdLoaded(String placementId) {
+                    rewardedLoading = false;
                     rewardedReady = true;
                     rewardedRetries = 0;
                     lastRewardedError = null;
@@ -145,15 +223,27 @@ public final class UnityAdsManager {
 
                 @Override
                 public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
+                    rewardedLoading = false;
                     rewardedReady = false;
                     lastRewardedError = "load: [" + error + "] " + message;
                     Log.w(TAG, "rewarded no cargo: " + lastRewardedError);
-                    if (initialized && rewardedRetries++ < MAX_RETRIES) {
-                        MAIN.postDelayed(UnityAdsManager::loadRewarded, RETRY_MS);
-                    }
+                    scheduleRewardedRetry();
                 }
             });
-        } catch (Throwable t) { Log.w(TAG, "loadRewarded", t); }
+        } catch (Throwable t) {
+            rewardedLoading = false;
+            Log.w(TAG, "loadRewarded", t);
+            scheduleRewardedRetry();
+        }
+    }
+
+    /** Reintenta con backoff; al volver de background se resetea el contador. */
+    private static void scheduleRewardedRetry() {
+        if (!initialized || released || rewardedRetries >= MAX_RETRIES) return;
+        long delay = loadRetryDelay(rewardedRetries);
+        rewardedRetries++;
+        Log.i(TAG, "rewarded reintento #" + rewardedRetries + " en " + delay + " ms");
+        MAIN.postDelayed(UnityAdsManager::loadRewarded, delay);
     }
 
     public static boolean isRewardedReady() {
@@ -161,16 +251,18 @@ public final class UnityAdsManager {
     }
 
     public static void showRewarded(Activity activity, RewardedCallback cb) {
-        if (!initialized || activity == null || !rewardedReady) {
+        if (!initialized || released || activity == null || !rewardedReady || rewardedShowing) {
             if (cb != null) cb.onResult(false, 0, "");
             return;
         }
         rewardedReady = false;
+        rewardedShowing = true;
         synchronized (UnityAdsManager.class) { rewardedCallback = cb; }
         try {
             UnityAds.show(activity, PLACEMENT_REWARDED, new UnityAdsShowOptions(), new IUnityAdsShowListener() {
                 @Override
                 public void onUnityAdsShowFailure(String placementId, UnityAds.UnityAdsShowError error, String message) {
+                    rewardedShowing = false;
                     lastRewardedError = "show: [" + error + "] " + message;
                     Log.w(TAG, "rewarded show fallo: " + lastRewardedError);
                     deliverRewarded(false);
@@ -185,20 +277,24 @@ public final class UnityAdsManager {
                 @Override
                 public void onUnityAdsShowClick(String placementId) {
                     // El usuario tocó el CTA del anuncio (puede abrir la Play Store
-                    // del anunciante). La descarga NO debe quedar bloqueada por eso:
-                    // liberamos el callback para que CodeHub continúe su flujo.
+                    // del anunciante). No se entrega el resultado aquí: Unity siempre
+                    // cierra con onUnityAdsShowComplete o con un fallo. Entregar antes
+                    // negaba la recompensa a quien solo había abierto el CTA. La
+                    // descarga sigue sin bloquearse porque el callback queda pendiente
+                    // hasta que el anuncio termina.
                     Log.i(TAG, "rewarded click en el CTA del anuncio");
-                    deliverRewarded(false);
                 }
 
                 @Override
                 public void onUnityAdsShowComplete(String placementId, UnityAds.UnityAdsShowCompletionState state) {
+                    rewardedShowing = false;
                     boolean completed = state == UnityAds.UnityAdsShowCompletionState.COMPLETED;
                     deliverRewarded(completed);
                     loadRewarded();
                 }
             });
         } catch (Throwable t) {
+            rewardedShowing = false;
             Log.w(TAG, "showRewarded", t);
             deliverRewarded(false);
         }
@@ -217,11 +313,13 @@ public final class UnityAdsManager {
     //  INTERSTITIAL
     // ------------------------------------------------------------------
     public static void loadInterstitial() {
-        if (!initialized) return;
+        if (!initialized || released || interstitialLoading) return;
+        interstitialLoading = true;
         try {
             UnityAds.load(PLACEMENT_INTERSTITIAL, new IUnityAdsLoadListener() {
                 @Override
                 public void onUnityAdsAdLoaded(String placementId) {
+                    interstitialLoading = false;
                     interstitialReady = true;
                     interstitialRetries = 0;
                     lastInterstitialError = null;
@@ -229,15 +327,26 @@ public final class UnityAdsManager {
 
                 @Override
                 public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
+                    interstitialLoading = false;
                     interstitialReady = false;
                     lastInterstitialError = "load: [" + error + "] " + message;
                     Log.w(TAG, "interstitial no cargo: " + lastInterstitialError);
-                    if (initialized && interstitialRetries++ < MAX_RETRIES) {
-                        MAIN.postDelayed(UnityAdsManager::loadInterstitial, RETRY_MS);
-                    }
+                    scheduleInterstitialRetry();
                 }
             });
-        } catch (Throwable t) { Log.w(TAG, "loadInterstitial", t); }
+        } catch (Throwable t) {
+            interstitialLoading = false;
+            Log.w(TAG, "loadInterstitial", t);
+            scheduleInterstitialRetry();
+        }
+    }
+
+    private static void scheduleInterstitialRetry() {
+        if (!initialized || released || interstitialRetries >= MAX_RETRIES) return;
+        long delay = loadRetryDelay(interstitialRetries);
+        interstitialRetries++;
+        Log.i(TAG, "interstitial reintento #" + interstitialRetries + " en " + delay + " ms");
+        MAIN.postDelayed(UnityAdsManager::loadInterstitial, delay);
     }
 
     public static boolean isInterstitialReady() {
@@ -245,16 +354,29 @@ public final class UnityAdsManager {
     }
 
     public static void showInterstitial(Activity activity, InterstitialCallback cb) {
-        if (!initialized || activity == null || !interstitialReady) {
+        if (!initialized || released || activity == null) {
+            if (cb != null) cb.onResult(false);
+            return;
+        }
+        // Sin anuncios a pantalla completa uno detrás de otro: 60 s mínimo.
+        long now = System.currentTimeMillis();
+        if (lastInterstitialShowAt > 0 && now - lastInterstitialShowAt < MIN_INTERSTITIAL_GAP_MS) {
+            Log.i(TAG, "interstitial en cooldown");
+            if (cb != null) cb.onResult(false);
+            return;
+        }
+        if (!interstitialReady || interstitialShowing) {
             if (cb != null) cb.onResult(false);
             return;
         }
         interstitialReady = false;
+        interstitialShowing = true;
         synchronized (UnityAdsManager.class) { interstitialCallback = cb; }
         try {
             UnityAds.show(activity, PLACEMENT_INTERSTITIAL, new UnityAdsShowOptions(), new IUnityAdsShowListener() {
                 @Override
                 public void onUnityAdsShowFailure(String placementId, UnityAds.UnityAdsShowError error, String message) {
+                    interstitialShowing = false;
                     lastInterstitialError = "show: [" + error + "] " + message;
                     Log.w(TAG, "interstitial show fallo: " + lastInterstitialError);
                     deliverInterstitial(false);
@@ -262,18 +384,23 @@ public final class UnityAdsManager {
                 }
 
                 @Override
-                public void onUnityAdsShowStart(String placementId) {}
+                public void onUnityAdsShowStart(String placementId) {
+                    Log.i(TAG, "interstitial mostrado");
+                }
 
                 @Override
                 public void onUnityAdsShowClick(String placementId) {}
 
                 @Override
                 public void onUnityAdsShowComplete(String placementId, UnityAds.UnityAdsShowCompletionState state) {
+                    interstitialShowing = false;
+                    lastInterstitialShowAt = System.currentTimeMillis();
                     deliverInterstitial(true);
                     loadInterstitial();
                 }
             });
         } catch (Throwable t) {
+            interstitialShowing = false;
             Log.w(TAG, "showInterstitial", t);
             deliverInterstitial(false);
         }
@@ -292,8 +419,13 @@ public final class UnityAdsManager {
     //  BANNER (franja reservada, nunca superpuesta)
     // ------------------------------------------------------------------
     private static void setupBanner(Activity activity) {
-        if (bannerSlot == null) return;
+        if (bannerSlot == null || released) return;
         try {
+            if (bannerView != null) {
+                try { bannerView.destroy(); } catch (Throwable ignored) { /* ya destruido */ }
+                bannerView = null;
+            }
+            bannerSlot.removeAllViews();
             BannerView view = new BannerView(activity, PLACEMENT_BANNER, new UnityBannerSize(320, 50));
             view.setListener(new BannerView.IListener() {
                 @Override
@@ -314,8 +446,13 @@ public final class UnityAdsManager {
                             ? (errorInfo.errorCode + " " + errorInfo.errorMessage)
                             : "desconocido";
                     Log.w(TAG, "banner no cargo: " + lastBannerError);
-                    if (initialized && bannerRetries++ < MAX_RETRIES) {
-                        MAIN.postDelayed(() -> { if (bannerView != null) bannerView.load(); }, RETRY_MS);
+                    if (initialized && !released && bannerRetries < MAX_RETRIES) {
+                        long delay = loadRetryDelay(bannerRetries);
+                        bannerRetries++;
+                        Log.i(TAG, "banner reintento #" + bannerRetries + " en " + delay + " ms");
+                        MAIN.postDelayed(() -> {
+                            if (!released && bannerView != null) bannerView.load();
+                        }, delay);
                     }
                 }
 
@@ -341,13 +478,62 @@ public final class UnityAdsManager {
     }
 
     public static void showBanner() {
+        bannerHiddenByUser = false;
+        if (released) return;
         if (bannerView != null) bannerView.setVisibility(View.VISIBLE);
         if (bannerSlot != null) bannerSlot.setVisibility(View.VISIBLE);
     }
 
     public static void hideBanner() {
+        bannerHiddenByUser = true;
         if (bannerView != null) bannerView.setVisibility(View.GONE);
         if (bannerSlot != null) bannerSlot.setVisibility(View.GONE);
+    }
+
+    // ------------------------------------------------------------------
+    //  CICLO DE VIDA (llamado desde MainActivity)
+    // ------------------------------------------------------------------
+    /** En background no se muestran anuncios: el banner se oculta. */
+    public static void onActivityPause() {
+        if (bannerView != null) bannerView.setVisibility(View.GONE);
+    }
+
+    /** Al volver: resetea reintentos y recarga lo que el backoff haya agotado. */
+    public static void onActivityResume() {
+        if (!initialized || released) return;
+        rewardedRetries = 0;
+        interstitialRetries = 0;
+        bannerRetries = 0;
+        if (!bannerHiddenByUser) showBanner();
+        if (!rewardedReady && !rewardedLoading && !rewardedShowing) loadRewarded();
+        if (!interstitialReady && !interstitialLoading && !interstitialShowing) loadInterstitial();
+    }
+
+    /** Libera banner, callbacks y colas. Llamar desde Activity.onDestroy(). */
+    public static void release() {
+        released = true;
+        initialized = false;
+        initInFlight = false;
+        MAIN.removeCallbacksAndMessages(null);
+        try {
+            if (bannerView != null) bannerView.destroy();
+        } catch (Throwable t) { Log.w(TAG, "release banner", t); }
+        bannerView = null;
+        if (bannerSlot != null) {
+            try {
+                bannerSlot.removeAllViews();
+                bannerSlot.setVisibility(View.GONE);
+            } catch (Throwable ignored) { /* slot ya desmontado */ }
+        }
+        bannerSlot = null;
+        rewardedReady = false;
+        interstitialReady = false;
+        rewardedLoading = false;
+        interstitialLoading = false;
+        rewardedShowing = false;
+        interstitialShowing = false;
+        deliverRewarded(false);
+        deliverInterstitial(false);
     }
 
     // ------------------------------------------------------------------
@@ -391,10 +577,14 @@ public final class UnityAdsManager {
         return "{"
                 + "\"gameId\":" + q(GAME_ID)
                 + ",\"initialized\":" + initialized
+                + ",\"sdkInitialized\":" + sdkInitialized
                 + ",\"testMode\":" + testMode
                 + ",\"rewardedReady\":" + rewardedReady
                 + ",\"interstitialReady\":" + interstitialReady
                 + ",\"bannerAttached\":" + (bannerView != null)
+                + ",\"released\":" + released
+                + ",\"loading\":{\"rewarded\":" + rewardedLoading + ",\"interstitial\":" + interstitialLoading + "}"
+                + ",\"showing\":{\"rewarded\":" + rewardedShowing + ",\"interstitial\":" + interstitialShowing + "}"
                 + ",\"retries\":{\"rewarded\":" + rewardedRetries
                 + ",\"interstitial\":" + interstitialRetries
                 + ",\"banner\":" + bannerRetries + "}"

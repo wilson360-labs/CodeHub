@@ -101,7 +101,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <title>CodeHub — App Android y herramientas digitales</title>
     <meta name="description" content="Conoce CodeHub, la app Android creada en Guatemala: sus funciones, su historia y las herramientas web para todos.">
     <meta name="keywords" content="CodeHub Android, app Android Guatemala, CodeSu, CodeBeat, clima, herramientas en línea">
-    <meta name="author" content="Wilson.E — wilson.e360labs@gmail.com">
+    <meta name="author" content="Wilson.E">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#0b0c0e">
     
@@ -260,7 +260,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="stylesheet" href="css/index-responsive.css?v=20260809a">
     <link rel="stylesheet" href="css/site-tour.css?v=20261019a">
     <!-- Portada CodeHub Android — diseño propio (tokens + componentes) -->
-    <link rel="stylesheet" href="css/product.css?v=20261203b">
+    <link rel="stylesheet" href="css/product.css?v=20261203c">
     <!-- Widgets CodeHub (carpeta widgets/) — siempre entre site-tour y viewport-guard -->
     <!-- VIEWPORT GUARD — última capa CSS: red de seguridad de responsividad
          (evita roturas en 380–720px). SIEMPRE al final de la cadena. -->
@@ -839,7 +839,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <p class="product-eyebrow" data-i18n="productContactEyebrow">CONTACTO DIRECTO</p>
             <h2 id="contact-title" data-i18n="contactTitle">¿Tienes un proyecto en mente?</h2>
             <p data-i18n="contactSub">Escríbeme sobre CodeHub, una colaboración o una idea. Respondo personalmente.</p>
-            <a class="product-contact-email" href="mailto:wilson.e360labs@gmail.com"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>wilson.e360labs@gmail.com</span></a>
+            <button type="button" class="product-contact-email" id="contact-email-reveal" aria-expanded="false" aria-controls="contact-email-slot"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span data-i18n="contactShowEmail">Mostrar correo de contacto</span></button>
+            <span class="product-contact-email-slot" id="contact-email-slot" hidden></span>
           </div>
           <div class="contact-form-wrap">
             <form id="contact-form" onsubmit="sendEmail(event)" novalidate>
@@ -850,7 +851,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <div class="form-group"><label class="form-label" for="cf-subject" data-i18n="cfSubject">Asunto</label><select class="form-input form-select" id="cf-subject" name="subject"><option value="CodeHub">CodeHub</option><option value="Colaboración" data-i18n="productContactOpt2">Colaboración</option><option value="Otro" data-i18n="productContactOpt3">Otro</option></select></div>
               <div class="form-group"><label class="form-label" for="cf-msg" data-i18n="cfMsg">Mensaje</label><textarea class="form-input form-textarea" id="cf-msg" name="message" placeholder="Escribe tu mensaje…" data-i18n-placeholder="cfMsgPh" required rows="5" maxlength="500"></textarea><div class="form-err" id="err-msg"></div><div class="form-char"><span id="char-count">0</span>/500</div></div>
               <div class="cf-turnstile" data-sitekey="0x4AAAAAAClKd5T1R81GltW_" data-theme="dark" data-language="es" data-error-callback="tsContactError" id="turnstile-contact"></div>
-              <button type="submit" class="form-submit" id="form-submit"><span id="submit-text"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg> <span data-i18n="cfSubmit">Enviar mensaje</span></span><span id="submit-loading" style="display:none"><span class="product-contact-spinner" aria-hidden="true"></span> <span data-i18n="cfSending">Enviando…</span></span></button>
+              <button type="submit" class="form-submit" id="form-submit" aria-busy="false"><span id="submit-text"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg> <span data-i18n="cfSubmit">Enviar mensaje</span></span><span id="submit-loading" style="display:none"><span class="product-contact-spinner" aria-hidden="true"></span> <span data-i18n="cfSending">Enviando…</span></span><span id="submit-done" style="display:none"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> <span data-i18n="cfSent">Enviado</span></span></button>
               <div id="form-feedback" class="form-feedback" role="status" aria-live="polite"></div>
             </form>
           </div>
@@ -3180,6 +3181,60 @@ if (msgArea) {
     });
 }
 
+// Correo de contacto: la dirección se arma al pulsar, no queda impresa en el HTML.
+(function () {
+    const reveal = document.getElementById('contact-email-reveal');
+    const slot = document.getElementById('contact-email-slot');
+    if (!reveal || !slot) return;
+
+    const buildAddress = () => ['wilson', 'e360labs'].join('.') + '@' + 'gmail' + '.com';
+
+    reveal.addEventListener('click', () => {
+        const dict = i18n[currentLang];
+        if (reveal.getAttribute('aria-expanded') === 'true') {
+            slot.hidden = true;
+            slot.innerHTML = '';
+            reveal.setAttribute('aria-expanded', 'false');
+            reveal.querySelector('span').textContent = dict.contactShowEmail;
+            return;
+        }
+        const address = buildAddress();
+        slot.innerHTML = '<a class="product-contact-mail" href="mailto:' + address + '">' + address + '</a>' +
+            '<button type="button" class="product-contact-copy" id="contact-copy-email" data-i18n="contactCopyEmail">' + dict.contactCopyEmail + '</button>';
+        slot.hidden = false;
+        reveal.setAttribute('aria-expanded', 'true');
+        reveal.querySelector('span').textContent = dict.contactShowEmail;
+
+        const copyBtn = document.getElementById('contact-copy-email');
+        copyBtn.addEventListener('click', () => {
+            const done = () => {
+                copyBtn.textContent = dict.contactCopied;
+                setTimeout(() => { copyBtn.textContent = dict.contactCopyEmail; }, 1800);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(address).then(done).catch(() => {});
+            }
+        });
+    });
+})();
+
+// Estado del botón de envío: idle -> loading -> sent | idle (error).
+function setSubmitState(state) {
+    const btn = document.getElementById('form-submit');
+    const textEl = document.getElementById('submit-text');
+    const loadEl = document.getElementById('submit-loading');
+    const doneEl = document.getElementById('submit-done');
+    if (!btn || !textEl || !loadEl) return;
+    const loading = state === 'loading';
+    btn.disabled = loading;
+    btn.classList.toggle('is-loading', loading);
+    btn.classList.toggle('is-sent', state === 'sent');
+    btn.setAttribute('aria-busy', loading ? 'true' : 'false');
+    textEl.style.display = state === 'idle' ? 'inline-flex' : 'none';
+    loadEl.style.display = loading ? 'inline-flex' : 'none';
+    if (doneEl) doneEl.style.display = state === 'sent' ? 'inline-flex' : 'none';
+}
+
 function validateForm() {
     let valid = true;
     const name  = document.getElementById('cf-name');
@@ -3226,6 +3281,8 @@ function validateForm() {
 
   async function sendEmail(e) {
     e.preventDefault();
+    const submitBtn = document.getElementById('form-submit');
+    if (submitBtn && submitBtn.disabled) return;
     if (!validateForm()) return;
     // Verificar Turnstile (solo bloquea si el widget cargó y no fue completado)
     const tsWidget = document.getElementById('turnstile-contact');
@@ -3246,23 +3303,18 @@ function validateForm() {
         return;
     }
 
-    const btn      = document.getElementById('form-submit');
-    const textEl   = document.getElementById('submit-text');
-    const loadEl   = document.getElementById('submit-loading');
     const feedback = document.getElementById('form-feedback');
+    let sent = false;
 
     // Estado cargando
-    btn.disabled = true;
-    textEl.style.display = 'none';
-    loadEl.style.display = 'inline';
+    setSubmitState('loading');
     feedback.className = 'form-feedback';
+    feedback.textContent = '';
 
     // Si las claves no están configuradas, mostramos aviso
     if (EMAILJS_PUBLIC_KEY === 'TU_PUBLIC_KEY') {
         await new Promise(r => setTimeout(r, 1200)); // simula espera
-        btn.disabled = false;
-        textEl.style.display = 'inline';
-        loadEl.style.display = 'none';
+        setSubmitState('idle');
         feedback.textContent = '⚙️ Configura tus claves EmailJS para activar el envío. Ver instrucciones en el código.';
         feedback.className = 'form-feedback error';
         return;
@@ -3278,6 +3330,7 @@ function validateForm() {
         }
         tsField.value = document.querySelector('input[name="cf-turnstile-response"]')?.value || '';
         await emailjs.sendForm(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, '#contact-form');
+        sent = true;
         feedback.textContent = '✅ ¡Mensaje enviado! Te respondo en menos de 24h.';
         feedback.className = 'form-feedback success';
         document.getElementById('contact-form').reset();
@@ -3289,9 +3342,8 @@ function validateForm() {
         console.error('EmailJS error:', e);
         if (typeof toast === 'function') toast('No se pudo enviar. Prueba por WhatsApp o email', 'error', 3600);
     } finally {
-        btn.disabled = false;
-        textEl.style.display = 'inline';
-        loadEl.style.display = 'none';
+        setSubmitState(sent ? 'sent' : 'idle');
+        if (sent) setTimeout(() => setSubmitState('idle'), 4000);
     }
 }
 </script>
@@ -4067,7 +4119,8 @@ const i18n = {
         cfName: 'Nombre', cfEmail: 'Email', cfSubject: 'Asunto',
         cfNamePh: 'Tu nombre', cfEmailPh: 'tu@email.com',
         cfOpt1: 'Proyecto Web', cfOpt2: 'Automatización Python', cfOpt3: 'Consultoría', cfOpt4: 'Colaboración', cfOpt5: 'Otro',
-        cfMsg: 'Mensaje', cfMsgPh: 'Cuéntame sobre tu proyecto o idea…', cfSubmit: 'Enviar mensaje', cfSending: 'Enviando…',
+        cfMsg: 'Mensaje', cfMsgPh: 'Cuéntame sobre tu proyecto o idea…', cfSubmit: 'Enviar mensaje', cfSending: 'Enviando…', cfSent: 'Enviado',
+        contactShowEmail: 'Mostrar correo de contacto', contactCopyEmail: 'Copiar', contactCopied: 'Correo copiado',
         // Games
         gameTitle: '🎮 Juegos Interactivos',
         gameSub: 'Cinco minijuegos para jugar en una ventana nueva. ¿Cuál es tu récord?',
@@ -4196,7 +4249,8 @@ const i18n = {
         cfName: 'Name', cfEmail: 'Email', cfSubject: 'Subject',
         cfNamePh: 'Your name', cfEmailPh: 'you@email.com',
         cfOpt1: 'Web Project', cfOpt2: 'Python Automation', cfOpt3: 'Consulting', cfOpt4: 'Collaboration', cfOpt5: 'Other',
-        cfMsg: 'Message', cfMsgPh: 'Tell me about your project or idea…', cfSubmit: 'Send message', cfSending: 'Sending…',
+        cfMsg: 'Message', cfMsgPh: 'Tell me about your project or idea…', cfSubmit: 'Send message', cfSending: 'Sending…', cfSent: 'Sent',
+        contactShowEmail: 'Show contact email', contactCopyEmail: 'Copy', contactCopied: 'Email copied',
         // Games
         gameTitle: '🎮 Interactive Games',
         gameSub: 'Five mini-games to play in a new window. What is your high score?',
