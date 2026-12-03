@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v7.82';
+const VERSION = 'codehub-v7.83';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -111,12 +111,11 @@ const PRECACHE = [
   // dist/ (esbuild Fase 0.1 - bundles hasheados que index.html carga)
   '/dist/assets/js/auth.3ab8bcaa55.min.js',
   '/dist/assets/js/bug-reporter.9570ed6f8a.min.js',
+  '/dist/assets/js/codehub-product.e1dc3e1eb2.min.js',
   '/dist/assets/js/connection-alert.93f5557731.min.js',
   '/dist/assets/js/consent-banner.65800153df.min.js',
-  '/dist/assets/js/deep-search.0171f144d5.min.js',
   '/dist/assets/js/device-detect.4bdd073619.min.js',
   '/dist/assets/js/haptics.ee67eff258.min.js',
-  '/dist/assets/js/jarvis-voice.26c476c8d2.min.js',
   '/dist/assets/js/lazy-features.8414c42005.min.js',
   '/dist/assets/js/live-update-check.a5e996838d.min.js',
   '/dist/assets/js/morphicons-init.a38de871fc.min.js',
@@ -129,11 +128,9 @@ const PRECACHE = [
   '/dist/assets/js/rewarded-ad.24a00c4021.min.js',
   '/dist/assets/js/script.40e4e0e08a.min.js',
   '/dist/assets/js/security-scan.5a8b5156fe.min.js',
-  '/dist/assets/js/site-tour.86fe554324.min.js',
   '/dist/assets/js/sw-update.4cda8937e9.min.js',
   '/dist/assets/js/sys-metrics.441cf23ca5.min.js',
   '/dist/assets/js/theme-switcher.87479ab399.min.js',
-  '/dist/assets/js/thinking-orb.5580b30c93.min.js',
   '/dist/assets/js/unity-ads.17d13add03.min.js',
   '/dist/assets/js/updater.cdaf77f61c.min.js',
   '/dist/assets/js/ux-animations.f3b47b32a4.min.js',
