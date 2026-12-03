@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v7.90';
+const VERSION = 'codehub-v7.91';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -135,7 +135,7 @@ const PRECACHE = [
   '/dist/assets/js/theme-switcher.87479ab399.min.js',
   '/dist/assets/js/unity-ads.17d13add03.min.js',
   '/dist/assets/js/updater.cdaf77f61c.min.js',
-  '/dist/assets/js/ux-animations.f3b47b32a4.min.js',
+  '/dist/assets/js/ux-animations.7400140260.min.js',
   '/dist/assets/js/wx-oneui.ee9b944291.min.js',
   '/data/roadmap.json',
 ];
