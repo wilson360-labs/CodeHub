@@ -554,7 +554,7 @@ class NativeMyAppsActivity : Activity() {
 
                             override fun onInstalling(detail: String) {
                                 if (isFinishing || isDestroyed) return
-                                val msg = detail.ifBlank { "Instalando por Shizuku…" }
+                                val msg = detail.ifBlank { "Instalando con el motor autorizado…" }
                                 transferViews[app.id]?.let { (bar, text) ->
                                     bar.isIndeterminate = true
                                     text.text = msg.uppercase(Locale.getDefault())
@@ -694,12 +694,12 @@ class NativeMyAppsActivity : Activity() {
         if (bulkUpdating || updates.isEmpty()) return
         AlertDialog.Builder(this)
             .setTitle("Actualizar ${updates.size} apps")
-            .setMessage("CodeHub descargará e instalará las actualizaciones en secuencia con Shizuku. Mantén la app abierta hasta que termine.")
+            .setMessage("CodeHub descargará e instalará las actualizaciones en secuencia con el motor autorizado. Mantén la app abierta hasta que termine.")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Continuar") { _, _ ->
                 NativeStoreInstallFlow.request(this) { preferSilent ->
                     if (!preferSilent) {
-                        Toast.makeText(this, "La actualización por lotes requiere Shizuku activo y autorizado.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "La actualización por lotes requiere el motor de instalación activo y autorizado.", Toast.LENGTH_LONG).show()
                         return@request
                     }
                     bulkUpdating = true

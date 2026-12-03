@@ -196,7 +196,7 @@ class NativeStoreDownloadService : Service() {
                             setOnlyAlertOnce(true)
                             setSmallIcon(android.R.drawable.stat_sys_download)
                             setContentTitle("Instalando ${NativeStoreApkInstaller.displayName(appId)}")
-                            setContentText(state.detail.ifBlank { "Instalando por Shizuku…" })
+                            setContentText(state.detail.ifBlank { "Instalando con el motor autorizado…" })
                             setGroup(GROUP_KEY)
                         }
                         .build())

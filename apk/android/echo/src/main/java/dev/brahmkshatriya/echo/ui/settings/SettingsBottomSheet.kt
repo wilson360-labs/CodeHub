@@ -134,12 +134,6 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
             requireActivity().openLink("https://wotaku.wiki/guides/music/echo")
         }
 
-        val repo = getString(R.string.app_github_repo)
-        binding.contributors.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/$repo/graphs/contributors")
-        }
-
         binding.donate.setOnClickListener {
             dismiss()
             requireActivity().openLink("https://ko-fi.com/brahmkshatriya")
@@ -148,11 +142,6 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
         binding.discord.setOnClickListener {
             dismiss()
             requireActivity().openLink("https://discord.gg/J3WvbBUU8Z")
-        }
-
-        binding.github.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/$repo")
         }
 
         binding.telegram.setOnClickListener {
@@ -178,11 +167,6 @@ class SettingsBottomSheet : BottomSheetDialogFragment(R.layout.dialog_settings) 
                 dismiss()
                 true
             }
-        }
-
-        binding.shivam.setOnClickListener {
-            dismiss()
-            requireActivity().openLink("https://github.com/brahmkshatriya")
         }
 
         configureBottomBar(binding.extensionBar)

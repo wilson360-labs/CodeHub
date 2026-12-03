@@ -74,7 +74,7 @@ object NativeStoreInstallFlow {
             setPadding(dp(8), dp(11), dp(4), dp(6))
             setOnClickListener {
                 val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("CodeHub · diagnóstico Shizuku", ShizukuInstaller.getInstallDiagnostic(activity)))
+                clipboard.setPrimaryClip(ClipData.newPlainText("CodeHub · diagnóstico del motor", ShizukuInstaller.getInstallDiagnostic(activity)))
                 Toast.makeText(activity, "Diagnóstico copiado", Toast.LENGTH_SHORT).show()
             }
         }
@@ -108,7 +108,7 @@ object NativeStoreInstallFlow {
                 connected -> "El servidor integrado está activo. Revisa Motor CodeSu para confirmar el acceso."
                 else -> "Inicia el servidor integrado desde CodeSu > Motor CodeSu con Root o ADB emparejado."
             }
-            details.text = "DIAGNÓSTICO\n${ShizukuInstaller.getInstallDiagnostic(activity)}"
+            details.text = "DIAGNÓSTICO DEL MOTOR\n${ShizukuInstaller.getInstallDiagnostic(activity)}"
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.text = if (connected) "Solicitar permiso" else "Revisar conexión"
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.text = "Abrir CodeSu"
         }

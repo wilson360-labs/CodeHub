@@ -217,7 +217,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 return "Package Manager no confirmó la limpieza" + output;
             return "";
         } catch (Exception e) {
-            return "Shizuku no pudo limpiar la caché: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            return "CodeService no pudo limpiar la caché: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         } finally {
             if (process != null) process.destroy();
             if (activeCacheClearProcess == process) activeCacheClearProcess = null;
@@ -525,7 +525,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
             if (exit != 0) return message.isEmpty() ? "Package Manager rechazó la operación." : message;
             return "OK: " + (message.isEmpty() ? "Operación completada para este usuario." : message);
         } catch (Exception e) {
-            return "Shizuku no pudo completar la operación: "
+            return "CodeService no pudo completar la operación: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         } finally {
             if (listing != null) listing.destroy();

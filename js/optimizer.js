@@ -49,8 +49,8 @@
     const map = {
       READY: ['Listo', 'var(--green)'],
       NEEDS_PERMISSION: ['Permiso pendiente', '#ffb454'],
-      NOT_RUNNING: ['Shizuku apagado', '#ff6b6b'],
-      NOT_INSTALLED: ['Shizuku no instalado', '#ff6b6b'],
+      NOT_RUNNING: ['CodeService detenido', '#ff6b6b'],
+      NOT_INSTALLED: ['Motor de permisos no disponible', '#ff6b6b'],
       DISCONNECTED: ['Desconectado', '#ff6b6b']
     };
     const [label, color] = map[st] || [st, 'var(--muted)'];
@@ -93,7 +93,7 @@
     if (state.status === 'NEEDS_PERMISSION') {
       els.panel.innerHTML =
         '<div class="opt-note" style="text-align:center;padding:1.2rem">' +
-        'Concede el permiso de Shizuku para activar la optimización. ' +
+        'Concede acceso a CodeService para activar la optimización. ' +
         '<button class="btn bp" id="opt-perm" style="margin:0 auto" onclick="window.__optGrant()">' +
         '<i class="fas fa-bolt"></i> Activar permiso</button></div>';
       return;
@@ -109,61 +109,15 @@
     requestAnimationFrame(() => { fn(); els.panel.classList.add('opt-loaded'); });
   }
 
-  // ── guía cuando Shizuku no está listo ─────────────────────────
-  // Detecta qué compañero tiene el usuario (app Shizuku, Sui, o ni siquiera
-  // root) y muestra la guía de activación correcta + botón de acción.
-
-  let companionsCache = null;
-
-  async function fetchCompanions() {
-    if (companionsCache) return companionsCache;
-    try {
-      const r = await nativeCall('shizukuCompanions');
-      companionsCache = { app: !!r.shizukuApp, sui: !!r.sui, ver: 1 };
-      return companionsCache;
-    } catch (e) {
-      return { app: true, sui: false }; // fallback: presumir app Shizuku
-    }
-  }
-
-  async function renderNotReady() {
-    const c = await fetchCompanions();
-    const st = state.status;
-    let html = '';
-
-    if (st === 'NOT_INSTALLED') {
-      html = '<div class="opt-note"><i class="fas fa-download"></i> <strong>Shizuku no está disponible.</strong> ' +
-        'La optimización del sistema requiere privilegios de ADB o root, y Shizuku es el puente seguro para ello' +
-        (c.sui ? ' (ya tienes <strong>Sui</strong>, con root basta).' : '.') + '</div>';
-      html += '<div class="opt-steps">' +
-        '<div class="opt-step"><b>1.</b> Instala la app <strong>Shizuku</strong> (está en el catálogo de CodeHub).' +
-        (c.sui ? '' : ' O activa <strong>Sui</strong> si tu dispositivo tiene Magisk/KernelSU.') + '</div>' +
-        '<div class="opt-step"><b>2.</b> Abre Shizuku → «ADB inalámbrico» o «Inicio directo» (root).' + '</div>' +
-        '<div class="opt-step"><b>3.</b> Vuelve aquí; se detectará automáticamente.</div></div>';
-    } else if (st === 'NOT_RUNNING') {
-      html = '<div class="opt-note"><i class="fas fa-power-off"></i> <strong>Shizuku está instalado pero apagado.</strong> ' +
-        'Activa el servicio y este panel se sincroniza solo cuando esté listo.</div>';
-      html += '<div class="opt-steps">' +
-        '<div class="opt-step"><b>1.</b> Abre la app Shizuku.</div>' +
-        '<div class="opt-step"><b>2.</b> Toca «ADB inalámbrico» y empareja tu dispositivo' +
-        (c.sui ? ' (o «Inicio directo» con root).' : ' (o «Usar ADB» desde una PC).') + '</div>' +
-        '<div class="opt-step"><b>3.</b> Vuelve aquí; el estado se actualiza al instante.</div></div>';
-    } else {
-      html = '<div class="opt-note"><i class="fas fa-plug-circle-xmark"></i> Conexión con Shizuku interrumpida. ' +
-        'Reabre Shizuku y, si sigues sin permiso, revive este panel.</div>';
-    }
-
-    html += '<div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.6rem">' +
-      (c.app ? '<button class="btn bp" onclick="window.__optOpenShizuku()"><i class="fas fa-rocket"></i> Abrir Shizuku</button>' : '') +
+  // ── guía cuando CodeService no está listo ───────────────────────
+  function renderNotReady() {
+    const inactive = state.status === 'NOT_RUNNING' || state.status === 'NOT_INSTALLED';
+    const message = inactive
+      ? 'CodeService no está activo. Abre CodeSu, inicia el motor con ADB inalámbrico o Root y vuelve a comprobar.'
+      : 'CodeService perdió la conexión. Reconecta el motor desde CodeSu y vuelve a comprobar.';
+    els.panel.innerHTML = '<div class="opt-note"><i class="fas fa-power-off"></i> ' + esc(message) + '</div>' +
+      '<div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.6rem">' +
       '<button class="btn bg" onclick="window.__optRefresh()"><i class="fas fa-rotate"></i> Volver a comprobar</button></div>';
-    els.panel.innerHTML = html;
-  }
-
-  function __optOpenShizuku() {
-    try {
-      if (NATIVE && typeof NATIVE.shizukuOpenApp === 'function') NATIVE.shizukuOpenApp();
-      else toast('No se pudo abrir Shizuku', false);
-    } catch (e) { toast('No se pudo abrir Shizuku', false); }
   }
 
   // ── Diagnóstico ──────────────────────────────────────────────────
@@ -233,7 +187,7 @@
     let html = '';
     if (c && c.rootOnly) {
       html += '<div class="opt-note"><i class="fas fa-info-circle"></i> La pre-visión y limpieza por app requieren ' +
-        '<strong>Shizuku con root</strong>. Sin root puedes usar la limpieza global.</div>';
+        '<strong>CodeService con acceso Root</strong>. Sin Root puedes usar la limpieza global disponible.</div>';
     } else if (c && c.error) {
       html += '<div class="opt-note err">' + esc(c.error) + '</div>';
     } else if (c) {
@@ -374,7 +328,7 @@
   }
 
   async function __optGrant() {
-    toast('Esperando confirmación de Shizuku…');
+    toast('Esperando confirmación del motor de permisos…');
     const cbName = '__opt_grant_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     window[cbName] = granted => {
       delete window[cbName];
@@ -386,7 +340,7 @@
         if (els.goBtn) els.goBtn.style.display = 'block';
         if (els.dead) els.dead.style.display = 'none';
       }
-      // Re-verificar varias veces por si el chequeo contra Shizuku tarda.
+      // Re-verificar varias veces por si la respuesta del servicio tarda.
       [0, 800, 2500, 5000].forEach((d, i) => setTimeout(() => refreshStatus(i > 0), d));
     };
     try {
@@ -573,7 +527,6 @@
     window.__optToggle = __optToggle;
     window.__optLoadBloat = __optLoadBloat;
     window.__optGrant = __optGrant;
-    window.__optOpenShizuku = __optOpenShizuku;
     window.__optTab = onTab;
     window.__optApply = __optApply;
     window.__optApplyAll = __optApplyAll;
@@ -593,7 +546,7 @@
 
     // Sin bridge = web o navegador normal. Antes la tarjeta desaparecía y
     // nadie entendía por qué; ahora se muestra bloqueada explicando que el
-    // motor Shizuku solo existe dentro de la app CodeHub.
+    // motor CodeService solo existe dentro de la app CodeHub.
     if (!NATIVE) {
       if (els.status) {
         els.status.textContent = 'Solo en la app';
@@ -603,15 +556,15 @@
       if (els.dead) {
         els.dead.style.display = 'block';
         els.dead.innerHTML = '<i class="fas fa-mobile-screen"></i> ' +
-          'La optimización con Shizuku solo corre <strong>dentro de la app CodeHub</strong> (Android): ' +
+          'La optimización con CodeService solo corre <strong>dentro de la app CodeHub</strong> (Android): ' +
           'Herramientas → Optimización del Sistema. Un navegador no tiene privilegios de sistema ' +
-          'y no puede usar Shizuku.';
+          'y no tiene acceso a los servicios del sistema.';
       }
       if (els.goBtn) els.goBtn.style.display = 'none';
       return;
     }
 
-    // APK instalado sin el motor Shizuku (versión vieja): mostrar la tarjeta
+    // APK instalado sin el motor de permisos (versión vieja): mostrar la tarjeta
     // con aviso claro en vez de esconderla silenciosamente.
     if (!isNative) {
       if (els.status) {
@@ -621,7 +574,7 @@
       }
       if (els.dead) {
         els.dead.style.display = 'block';
-        els.dead.innerHTML = '<i class="fas fa-download"></i> Esta versión de la app no incluye el motor Shizuku. ' +
+        els.dead.innerHTML = '<i class="fas fa-download"></i> Esta versión de la app no incluye CodeService. ' +
           'Actualiza CodeHub y vuelve a esta tarjeta para activar ' +
           '<strong>Diagnóstico, Limpiador, Procesos y Bloatware</strong>.';
       }
@@ -631,7 +584,7 @@
 
     refreshStatus();
 
-    // Suscripción al estado en vivo de Shizuku (APKs nuevos). En APKs
+    // Suscripción al estado en vivo del motor (APKs nuevos). En APKs
     // antiguos el método no existe y solo funciona la consulta puntual.
     try {
       if (typeof NATIVE.shizukuSubscribe === 'function') {

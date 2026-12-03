@@ -4338,21 +4338,6 @@ document.addEventListener('DOMContentLoaded', () => {
           <div><span style="color:#b4a0ff;font-weight:700">4.</span> ¡Listo! CodeHub aparece en tu pantalla</div>
         </div>
       </div>
-      <fieldset id="app-apk-abi-selector" style="display:none;margin:0 0 1rem;padding:.7rem;border:1px solid rgba(124,77,255,.25);border-radius:10px;background:rgba(124,77,255,.04);color:var(--text-soft,#aaa)">
-        <legend style="padding:0 .35rem;color:#b4a0ff;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Versión para tu Android</legend>
-        <div style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;font-size:.72rem;text-align:left">
-            <thead><tr style="color:#b4a0ff"><th style="padding:.4rem" aria-label="Seleccionar"></th><th style="padding:.4rem">Arquitectura</th><th style="padding:.4rem">Dispositivo</th><th style="padding:.4rem">Estado</th></tr></thead>
-            <tbody>
-              <tr><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"><input type="radio" name="codehub-apk-abi" value="arm64-v8a" onchange="selectCodeHubApkAbi(this.value)" aria-label="Elegir ARM64"></td><th scope="row" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">ARM64 / ARMv8</th><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Android 64 bits</td><td id="abi-arm64-hint" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"></td></tr>
-              <tr><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"><input type="radio" name="codehub-apk-abi" value="armeabi-v7a" onchange="selectCodeHubApkAbi(this.value)" aria-label="Elegir ARMv7"></td><th scope="row" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">ARMv7</th><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Android 32 bits</td><td id="abi-armv7-hint" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"></td></tr>
-              <tr><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"><input type="radio" name="codehub-apk-abi" value="x86_64" onchange="selectCodeHubApkAbi(this.value)" aria-label="Elegir x86 de 64 bits"></td><th scope="row" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">x86_64</th><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Android/emulador 64 bits</td><td id="abi-x86-64-hint" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"></td></tr>
-              <tr><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"><input type="radio" name="codehub-apk-abi" value="x86" onchange="selectCodeHubApkAbi(this.value)" aria-label="Elegir x86 de 32 bits"></td><th scope="row" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">x86</th><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Android/emulador 32 bits</td><td id="abi-x86-hint" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"></td></tr>
-              <tr><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)"><input type="radio" name="codehub-apk-abi" value="universal" onchange="selectCodeHubApkAbi(this.value)" aria-label="Elegir APK universal"></td><th scope="row" style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Universal</th><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Todas las ABI incluidas</td><td style="padding:.4rem;border-top:1px solid rgba(255,255,255,.08)">Respaldo</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </fieldset>
       <!-- iOS steps (shown on iPhone/iPad) -->
       <div id="app-steps-ios" style="display:none;margin-bottom:1rem;padding:.7rem;border:1px dashed rgba(56,189,248,.25);border-radius:10px;background:rgba(56,189,248,.04)">
         <div style="font-size:.68rem;font-weight:700;color:#38bdf8;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.04em">Agregar a pantalla de inicio (iOS)</div>
@@ -4417,7 +4402,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let selectedCodeHubApkAbi = 'universal';
   let recommendedCodeHubApkAbi = 'universal';
   let codeHubApkAbiDetected = false;
-  let userSelectedCodeHubApkAbi = false;
 
   async function detectCodeHubApkAbi() {
     let abis = '';
@@ -4445,45 +4429,15 @@ document.addEventListener('DOMContentLoaded', () => {
     recommendedCodeHubApkAbi = /arm64-v8a|aarch64/.test(abis) ? 'arm64-v8a'
       : /armeabi-v7a|armv7/.test(abis) ? 'armeabi-v7a'
       : /x86_64|amd64/.test(abis) ? 'x86_64'
-      : /x86|i686|i386/.test(abis) ? 'x86' : 'arm64-v8a';
+      : /x86|i686|i386/.test(abis) ? 'x86' : 'universal';
     codeHubApkAbiDetected = true;
     return recommendedCodeHubApkAbi;
-  }
-
-  function renderCodeHubApkAbi() {
-    document.querySelectorAll('input[name="codehub-apk-abi"]').forEach(input => {
-      input.checked = input.value === selectedCodeHubApkAbi;
-    });
-    const hints = {
-      'arm64-v8a': 'abi-arm64-hint', 'armeabi-v7a': 'abi-armv7-hint',
-      x86_64: 'abi-x86-64-hint', x86: 'abi-x86-hint'
-    };
-    Object.values(hints).forEach(id => {
-      const hint = document.getElementById(id);
-      if (hint) hint.textContent = 'Selecciona la arquitectura de tu dispositivo';
-    });
-    const recommendedHint = document.getElementById(hints[recommendedCodeHubApkAbi]);
-    if (recommendedHint) recommendedHint.textContent = 'Recomendado para este dispositivo';
-    const button = document.getElementById('app-install-btn');
-    const labels = {
-      'arm64-v8a': 'ARM64 / ARMv8', 'armeabi-v7a': 'ARMv7',
-      x86_64: 'x86_64', x86: 'x86', universal: 'Universal'
-    };
-    if (button && _isAndroid && !button.disabled) button.textContent = 'Descargar ' + (labels[selectedCodeHubApkAbi] || 'APK');
-  }
-
-  function selectCodeHubApkAbi(abi) {
-    if (Object.prototype.hasOwnProperty.call(APK_ASSETS, abi)) {
-      selectedCodeHubApkAbi = abi;
-      userSelectedCodeHubApkAbi = true;
-    }
-    renderCodeHubApkAbi();
   }
 
   async function getAPKUrl() {
     if (!codeHubApkAbiDetected) {
       const detectedAbi = await detectCodeHubApkAbi();
-      if (!userSelectedCodeHubApkAbi) selectedCodeHubApkAbi = detectedAbi;
+      selectedCodeHubApkAbi = detectedAbi;
     }
     const asset = APK_ASSETS[selectedCodeHubApkAbi] || APK_ASSETS.universal;
     return BACKEND_URL + '/api/download/' + encodeURIComponent(asset);
@@ -4502,8 +4456,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const overlay = document.getElementById('app-install-overlay');
     if (!overlay) return;
     document.getElementById('app-steps-android').style.display = _isAndroid ? 'block' : 'none';
-    const abiSelector = document.getElementById('app-apk-abi-selector');
-    if (abiSelector) abiSelector.style.display = _isAndroid ? 'block' : 'none';
     document.getElementById('app-steps-ios').style.display = _isIOS ? 'block' : 'none';
     document.getElementById('app-steps-desktop').style.display = _isMobile ? 'none' : 'block';
     const btn = document.getElementById('app-install-btn');
@@ -4516,10 +4468,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('app-install-title').textContent = '\uD83D\uDCF1 Instalar CodeHub';
       document.getElementById('app-install-sub').textContent = 'App nativa Android \u2014 APK firmado';
       btn.textContent = 'Descargar APK';
-      detectCodeHubApkAbi().then(abi => {
-        if (!userSelectedCodeHubApkAbi) selectedCodeHubApkAbi = abi;
-        renderCodeHubApkAbi();
-      });
+      detectCodeHubApkAbi().then(abi => { selectedCodeHubApkAbi = abi; });
     } else {
       document.getElementById('app-install-title').textContent = '\uD83D\uDCF1 Instalar CodeHub';
       document.getElementById('app-install-sub').textContent = 'Abre esta p\u00E1gina en tu celular';
@@ -4554,8 +4503,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       btn.disabled = false;
       btn.style.background = '';
-      if (_isAndroid) renderCodeHubApkAbi();
-      else btn.textContent = 'Entendido';
+      btn.textContent = _isAndroid ? 'Descargar APK' : 'Entendido';
     }, 3000);
   }
 
@@ -4622,9 +4570,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('DOMContentLoaded', _hideInstallIfNative);
   setTimeout(_hideInstallIfNative, 1000);
   setTimeout(_hideInstallIfNative, 3000);
-  if (!_isStandalone) {
-    _installOverlayTimer = setTimeout(appInstallShow, 4000);
-  }
 
   function showAPKGuide() {
     const existing = document.getElementById('apk-guide-overlay');

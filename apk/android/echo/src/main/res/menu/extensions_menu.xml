@@ -3,12 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/menu_repo"
-        android:icon="@drawable/ic_language"
-        android:title="@string/extension"
-        app:showAsAction="ifRoom" />
-
-    <item
         android:id="@+id/menu_update"
         android:icon="@drawable/ic_autorenew"
         android:title="@string/check_for_updates"

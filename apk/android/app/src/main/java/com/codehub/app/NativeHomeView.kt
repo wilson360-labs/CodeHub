@@ -149,7 +149,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         }
         addEntranceTarget(content, actionPair(weatherCard, toolsCard), LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        optimizerCard = featureCard(R.drawable.ic_home_boost, "CodeSu", "Optimización Android con Shizuku", accent) {
+        optimizerCard = featureCard(R.drawable.ic_home_boost, "CodeSu", "Herramientas avanzadas con CodeService", accent) {
             listener.onOpenCodeSu()
         }
         addEntranceTarget(content, optimizerCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -157,7 +157,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         privacyCard = buildPrivacyCard()
         addEntranceTarget(content, privacyCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        forceStopCard = featureCard(R.drawable.ic_home_power, "Forzar cierre de aplicación", "Detener CodeHub y sus servicios; usa Shizuku si está activo", accent) {
+        forceStopCard = featureCard(R.drawable.ic_home_power, "Forzar cierre de aplicación", "Detener CodeHub y sus servicios con el motor CodeService", accent) {
             listener.onForceStopApp()
         }
         addEntranceTarget(content, forceStopCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -213,9 +213,9 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         tourSteps += Triple(cvCard, "Crear mi CV", "Abre el generador guiado con IA para construir y mejorar tu currículum.")
         tourSteps += Triple(weatherCard, "Clima", "Pronóstico y alertas para tu ubicación.")
         tourSteps += Triple(toolsCard, "Herramientas", "Utilidades y servicios de CodeHub.")
-        tourSteps += Triple(optimizerCard, "CodeSu", "Revisa apps activas y detén solo las que elijas. Requiere Shizuku autorizado; no borra datos ni promete aumentar la batería.")
+        tourSteps += Triple(optimizerCard, "CodeSu", "Revisa apps activas y detén solo las que elijas. Requiere CodeService autorizado; no borra datos ni promete aumentar la batería.")
         tourSteps += Triple(privacyCard, "CodeHub Shield", "Activa un filtro DNS local contra dominios de anuncios y rastreadores. Requiere permiso VPN de Android y puedes detenerlo cuando quieras.")
-        tourSteps += Triple(forceStopCard, "Dormir CodeHub", "Cierra CodeHub y sus servicios. Si Shizuku está activo, el cierre es directo; si no, se abre Información de la app para forzar detención manual.")
+        tourSteps += Triple(forceStopCard, "Dormir CodeHub", "Cierra CodeHub y sus servicios. Si CodeService está activo, el cierre es directo; si no, se abre Información de la app para forzar detención manual.")
         tourSteps += Triple(websiteCard, "Explora CodeHub", "Abre la experiencia web para comunidad, proyectos, clima y otras secciones.")
         tourSteps += Triple(profilePill, "Tu perfil", "Accede a tu perfil y proyectos de CodeHub.")
         tourStepIndex = 0

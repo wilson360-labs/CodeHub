@@ -30,7 +30,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="Se necesita Root o Shizuku"
+                android:text="Se necesita acceso de sistema"
                 android:textSize="20sp" />
 
             <TextView
@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="16dp"
                 android:gravity="center"
-                android:text="Cerrar apps en segundo plano necesita acceso Root o Shizuku.\n\nSin él puedes seguir usando la app, pero tendrás que detener cada app desde su ficha, en Forzar detención.\n\nPuedes cambiar entre Root y Shizuku en cualquier momento desde Ajustes."
+                android:text="Cerrar apps en segundo plano necesita Root o el motor CodeService.\n\nSin ese acceso puedes seguir usando la app, pero tendrás que detener cada app desde su ficha, en Forzar detención.\n\nPuedes cambiar el método de acceso desde Ajustes."
                 android:textSize="16sp" />
 
             <Button

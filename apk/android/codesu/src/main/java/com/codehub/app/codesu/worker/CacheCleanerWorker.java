@@ -122,7 +122,7 @@ public final class CacheCleanerWorker extends Worker {
             Thread.currentThread().interrupt();
             return failure("Limpieza cancelada antes de iniciar la siguiente app.");
         } catch (SecurityException e) {
-            return failure("Shizuku perdió el permiso durante la limpieza. Vuelve a autorizar CodeSu.");
+            return failure("CodeService perdió la autorización durante la limpieza. Vuelve a conectar el motor CodeSu.");
         } catch (Exception e) {
             String detail = e.getMessage();
             return failure(detail == null || detail.trim().isEmpty()

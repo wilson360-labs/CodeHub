@@ -72,7 +72,7 @@ public class ShizukuPlusUtils {
         @Override
         public void onNullBinding(ComponentName name) {
             killAppService = null;
-            lastBindError = "Shizuku completó el enlace sin entregar el Binder AIDL de CodeService.";
+            lastBindError = "El motor de permisos completó el enlace sin entregar el servicio AIDL de CodeService.";
             CountDownLatch latch = bindLatch;
             if (latch != null) latch.countDown();
         }
@@ -120,7 +120,7 @@ public class ShizukuPlusUtils {
 
         CountDownLatch latch = new CountDownLatch(1);
         bindLatch = latch;
-        lastBindError = "Shizuku aceptó la solicitud; esperando el Binder AIDL de CodeService.";
+        lastBindError = "Solicitud aceptada; esperando el servicio AIDL de CodeService.";
         try {
             Shizuku.bindUserService(userServiceArgs(), userServiceConnection);
             boolean callbackReceived = latch.await(SERVICE_BIND_TIMEOUT_SECONDS,
@@ -131,7 +131,7 @@ public class ShizukuPlusUtils {
                 lastBindError = "Android notificó el enlace, pero el Binder AIDL de CodeService quedó inactivo.";
             } else if (!connected && !callbackReceived) {
                 lastBindError = "Timeout de " + SERVICE_BIND_TIMEOUT_SECONDS
-                        + " s: Shizuku no llamó a onServiceConnected para CodeService. "
+                        + " s: Android no confirmó el enlace con CodeService. "
                         + "Revisa el inicio del UserService en el servidor.";
             }
             if (!connected) {
@@ -156,6 +156,7 @@ public class ShizukuPlusUtils {
 
     private static String describe(Throwable error) {
         String message = error.getMessage();
+        if (message != null) message = message.replaceAll("(?i)shizuku", "CodeService");
         return "No se pudo enlazar CodeService: "
                 + (message == null || message.trim().isEmpty()
                 ? error.getClass().getSimpleName() : message.trim());
@@ -208,7 +209,7 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.manageSystemApp(packageName, action);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "No se pudo administrar la app: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -219,9 +220,9 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheDetailedWithEstimate(packageName, estimatedCacheBytes);
-            return result == null ? "Shizuku no devolvió el resultado de Package Manager." : result;
+            return result == null ? "El administrador de paquetes no devolvió resultado." : result;
         } catch (Exception e) {
-            return "Shizuku no pudo ejecutar la limpieza: "
+            return "CodeService no pudo ejecutar la limpieza: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
@@ -236,9 +237,9 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheBinder(packageName);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
-            return "Shizuku no pudo ejecutar binder: "
+            return "CodeService no pudo ejecutar la operación Binder: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
@@ -247,9 +248,9 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.clearAppCacheShell(packageName, user, estimatedCacheBytes);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
-            return "Shizuku no pudo ejecutar shell: "
+            return "CodeService no pudo ejecutar la operación de sistema: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
@@ -258,7 +259,7 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.freeStorageAndNotify();
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "freeStorageAndNotify: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -269,7 +270,7 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.trimCaches(bytes);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "trim-caches: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -293,7 +294,7 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.setSystemSetting(namespace, key, value);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "settings put: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -305,7 +306,7 @@ public class ShizukuPlusUtils {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         try {
             String result = killAppService.forceDeviceIdle(force);
-            return result == null ? "Shizuku no devolvió resultado." : result;
+            return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "deviceidle: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());

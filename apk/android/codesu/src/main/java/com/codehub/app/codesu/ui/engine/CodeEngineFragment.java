@@ -655,7 +655,7 @@ public class CodeEngineFragment extends Fragment {
                     refreshGames();
                     showResult(success
                             ? "Solicitud completada por el motor. Android decide qué procesos terminarán y si vuelven a iniciarse."
-                            : "No se confirmó la operación. Comprueba el motor Root/Shizuku y sus permisos en Ajustes.");
+                : "No se confirmó la operación. Comprueba el motor Root/CodeService y sus permisos en Ajustes.");
                 });
     }
 

@@ -104,7 +104,7 @@ object SystemOptimizer {
         } catch (t: Throwable) {
             lastShellError = t.message ?: t.toString()
             throw IllegalStateException(
-                "Shell Shizuku no disponible" + lastShellError?.let { " ($it)" }.orEmpty()
+                "La consola del motor no está disponible" + lastShellError?.let { " ($it)" }.orEmpty()
             )
         }
     }
@@ -129,12 +129,12 @@ object SystemOptimizer {
         when (SystemCleaner.refreshStatus()) {
             SystemCleaner.Status.READY -> Unit
             SystemCleaner.Status.NOT_RUNNING -> throw IllegalStateException(
-                "Shizuku/Sui no está corriendo. Actívalo con ADB inalámbrico o root."
+                "El motor de permisos no está activo. Inícialo con ADB inalámbrico o Root."
             )
             SystemCleaner.Status.NEEDS_PERMISSION -> throw SecurityException(
-                "Sin permiso de Shizuku. Concede el permiso antes de usar esta herramienta."
+                "CodeHub no tiene autorización del motor. Concédela antes de usar esta herramienta."
             )
-            else -> throw IllegalStateException("Shizuku no está disponible.")
+            else -> throw IllegalStateException("El motor de permisos no está disponible.")
         }
     }
 
@@ -236,7 +236,7 @@ object SystemOptimizer {
         try {
             requireReady()
             if (!isRootBackend()) {
-                return@runBlocking "{\"error\":\"requiere Shizuku con root\",\"rootOnly\":true}"
+                return@runBlocking "{\"error\":\"requiere acceso Root del motor de permisos\",\"rootOnly\":true}"
             }
             val p = pkg.trim()
             if (p.isEmpty()) return@runBlocking "{\"error\":\"paquete vacío\"}"
@@ -470,7 +470,7 @@ object SystemOptimizer {
             }
             val hint = if (!isRootBackend() && (lastMsg.contains("INTERACT_ACROSS_USERS_FULL", ignoreCase = true) ||
                     lastMsg.contains("SecurityException", ignoreCase = true))) {
-                " (requiere Shizuku con root para apps del sistema)"
+                " (requiere acceso Root para administrar apps del sistema)"
             } else ""
             "{\"error\":${quoteJs(lastMsg.ifEmpty { "exit=$lastCode" } + hint)}}"
         } catch (t: Throwable) {

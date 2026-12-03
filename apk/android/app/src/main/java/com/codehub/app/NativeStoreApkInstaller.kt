@@ -185,7 +185,7 @@ object NativeStoreApkInstaller {
                         error("La firma de CodeHub no coincide con la instalada. No se desinstaló CodeHub ni se modificaron sus datos; instala una compilación firmada con el certificado original.")
                     }
                     pendingApks[appId] = destination
-                    val detail = "La firma digital de ${appName.ifBlank { appId }} cambió. Android bloquea la actualización para proteger la app y sus datos. Si aceptas desinstalarla y reinstalarla, perderás sus datos locales y sesiones. CodeHub intentará hacerlo con Shizuku; Android puede pedir confirmación según la versión y sus políticas."
+                    val detail = "La firma digital de ${appName.ifBlank { appId }} cambió. Android bloquea la actualización para proteger la app y sus datos. Si aceptas desinstalarla y reinstalarla, perderás sus datos locales y sesiones. CodeHub intentará hacerlo con el motor de instalación autorizado; Android puede pedir confirmación según la versión y sus políticas."
                     setState(appId, ApkTransferState.AwaitingUserConfirmation(detail))
                     main.post { listener?.onFinished(Status.SIGNATURE_MISMATCH, detail) }
                     return@launch
@@ -216,8 +216,8 @@ object NativeStoreApkInstaller {
                 var silentInstallFailure = ""
                 if (preferSilent && ShizukuInstaller.isReady()) {
                     val installingDetail = if (relaunchAfterInstall || appId == SELF_UPDATE_ID)
-                        "Instalando por Shizuku… CodeHub se reiniciará al finalizar."
-                    else "Instalando por Shizuku…"
+                        "Instalando con el motor autorizado… CodeHub se reiniciará al finalizar."
+                    else "Instalando con el motor autorizado…"
                     setState(appId, ApkTransferState.Installing(installingDetail))
                     main.post { listener?.onInstalling(installingDetail) }
                     try {
@@ -241,21 +241,21 @@ object NativeStoreApkInstaller {
                         return@launch
                     } catch (error: Exception) {
                         // Keep the real Package Manager reason visible when we fall back.
-                        silentInstallFailure = error.message?.take(240)
-                            ?.takeIf { it.isNotBlank() } ?: "Shizuku no devolvió un resultado válido."
+                        silentInstallFailure = error.message?.replace(Regex("(?i)shizuku"), "CodeService")?.take(240)
+                            ?.takeIf { it.isNotBlank() } ?: "El motor no devolvió un resultado válido."
                         if (isSignatureMismatch(silentInstallFailure)) {
                             if (relaunchAfterInstall || appId == SELF_UPDATE_ID) {
                                 throw IOException("Android rechazó la actualización de CodeHub por una firma distinta. No se desinstaló la app ni se borraron sus datos. Instala una versión firmada con el certificado original.")
                             }
                             pendingApks[appId] = destination
-                            val detail = "La firma digital de ${appName.ifBlank { appId }} cambió. Android bloquea la actualización para proteger la app y sus datos. Si aceptas desinstalarla y reinstalarla, se borrarán sus datos locales y sesiones; la nueva versión se instalará con Shizuku si Android lo permite."
+                            val detail = "La firma digital de ${appName.ifBlank { appId }} cambió. Android bloquea la actualización para proteger la app y sus datos. Si aceptas desinstalarla y reinstalarla, se borrarán sus datos locales y sesiones; la nueva versión se instalará con el motor autorizado si Android lo permite."
                             setState(appId, ApkTransferState.AwaitingUserConfirmation(detail))
                             main.post { listener?.onFinished(Status.SIGNATURE_MISMATCH, detail) }
                             return@launch
                         }
                     }
                 } else if (preferSilent) {
-                    silentInstallFailure = "Shizuku no está activo o CodeHub no tiene permiso."
+                    silentInstallFailure = "El motor de instalación no está activo o CodeHub no tiene autorización."
                 }
 
                 val alive = activity != null && !activity.isFinishing && !activity.isDestroyed
@@ -266,7 +266,7 @@ object NativeStoreApkInstaller {
                     // Keep it long enough for Package Installer and clean stale APKs later.
                     scheduleApkCleanup(appId, destination)
                     val detail = silentInstallFailure.takeIf { it.isNotBlank() }
-                        ?.let { "Shizuku no completó la instalación automática: $it" }.orEmpty()
+                        ?.let { "El motor no completó la instalación automática: $it" }.orEmpty()
                     setState(appId, ApkTransferState.AwaitingUserConfirmation(detail))
                     main.post { listener?.onFinished(Status.INSTALLER_OPENED, detail) }
                 } else {
@@ -276,7 +276,7 @@ object NativeStoreApkInstaller {
                     pendingApks[appId] = destination
                     scheduleApkCleanup(appId, destination, installerFileMaxAgeMs)
                     val detail = silentInstallFailure.takeIf { it.isNotBlank() }
-                        ?.let { "Shizuku no completó la instalación automática: $it" }.orEmpty()
+                        ?.let { "El motor no completó la instalación automática: $it" }.orEmpty()
                     setState(appId, ApkTransferState.AwaitingUserConfirmation(detail))
                     main.post { listener?.onFinished(Status.READY_BACKGROUND, detail) }
                 }
@@ -289,7 +289,7 @@ object NativeStoreApkInstaller {
             } catch (error: Exception) {
                 partial.delete()
                 destination.delete()
-                val message = error.message ?: "Falló la descarga"
+                val message = error.message?.replace(Regex("(?i)shizuku"), "CodeService") ?: "Falló la descarga"
                 setState(appId, ApkTransferState.Failed(message))
                 main.post { listener?.onFinished(Status.FAILED, message) }
             } finally {
@@ -346,13 +346,13 @@ object NativeStoreApkInstaller {
             return
         }
         if (!ShizukuInstaller.isReady()) {
-            main.post { listener.onFinished(Status.FAILED, "Para reinstalar sin el instalador, Shizuku debe estar activo y autorizado.") }
+            main.post { listener.onFinished(Status.FAILED, "Para reinstalar sin el instalador, el motor de instalación debe estar activo y autorizado.") }
             return
         }
         scope.launch {
             var previousVersionRemoved = false
-            setState(appId, ApkTransferState.Installing("Instalando por Shizuku…"))
-            main.post { listener.onInstalling("Instalando por Shizuku…") }
+            setState(appId, ApkTransferState.Installing("Instalando con el motor autorizado…"))
+            main.post { listener.onInstalling("Instalando con el motor autorizado…") }
             try {
                 withContext(Dispatchers.IO) {
                     ShizukuInstaller.uninstallSilently(packageName)
@@ -365,7 +365,7 @@ object NativeStoreApkInstaller {
                 main.post { listener.onFinished(Status.INSTALLED, "App reinstalada. Android eliminó sus datos locales junto con la versión anterior.") }
             } catch (error: Exception) {
                 if (!previousVersionRemoved) {
-                    val detail = "Shizuku no pudo desinstalar la versión anterior. No se borraron sus datos. ${error.message ?: "Revisa los permisos e inténtalo otra vez."}"
+                    val detail = "El motor no pudo desinstalar la versión anterior. No se borraron sus datos. ${error.message ?: "Revisa los permisos e inténtalo otra vez."}"
                     setState(appId, ApkTransferState.Failed(detail))
                     main.post { listener.onFinished(Status.FAILED, detail) }
                     return@launch

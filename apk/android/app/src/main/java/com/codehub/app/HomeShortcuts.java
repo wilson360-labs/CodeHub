@@ -60,7 +60,7 @@ public final class HomeShortcuts {
                 R.drawable.ic_shortcut_codebeat, null, "codebeat"),
             new Option("codestream", "CodeStream", "Videos, música y Shorts",
                 R.drawable.ic_shortcut_codestream, null, "codestream"),
-            new Option("codesu", "CodeSu", "Optimización Android con Shizuku",
+        new Option("codesu", "CodeSu", "Herramientas avanzadas con CodeService",
                 R.drawable.ic_shortcut_codesu, null, "codesu"),
             new Option("perfil", "Perfil", "Mi cuenta CodeHub",
                 R.drawable.ic_shortcut_profile, null, "profile")

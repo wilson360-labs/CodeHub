@@ -566,7 +566,7 @@ public class MainActivity extends Activity {
         if (!shizukuPermissionResolved && ShizukuInstaller.isBinderAlive()
                 && !ShizukuInstaller.hasPermission()) {
             appUpdateRunning = true;
-            String authorize = isEnglishDevice() ? "Authorize CodeHub in Shizuku…" : "Autoriza CodeHub en Shizuku…";
+            String authorize = isEnglishDevice() ? "Authorize CodeHub in the permission engine…" : "Autoriza CodeHub en el motor de permisos…";
             setUpdateDialogProgress(null, authorize);
             ShizukuInstaller.requestPermission(granted -> runOnUiThread(() -> {
                 appUpdateRunning = false;
@@ -631,7 +631,7 @@ public class MainActivity extends Activity {
                             }
                             if (updateDialogPercent != null) updateDialogPercent.setVisibility(View.GONE);
                             String msg = (detail == null || detail.isEmpty())
-                                    ? (isEnglishDevice() ? "Installing with Shizuku…" : "Instalando por Shizuku…")
+                                    ? (isEnglishDevice() ? "Installing with the permission engine…" : "Instalando con el motor de permisos…")
                                     : detail;
                             setUpdateDialogStatus(msg);
                             if (updateDialogAction != null) {
@@ -708,8 +708,8 @@ public class MainActivity extends Activity {
         appUpdateSlowInstallRunnable = () -> {
             if (!appUpdateRunning || isFinishing() || isDestroyed()) return;
             setUpdateDialogStatus(isEnglishDevice()
-                    ? "Shizuku is taking longer than usual… keep CodeHub open."
-                    : "Shizuku está tardando más de lo normal… mantén CodeHub abierta.");
+                    ? "The permission engine is taking longer than usual… keep CodeHub open."
+                    : "El motor de permisos está tardando más de lo normal… mantén CodeHub abierta.");
         };
         appUpdateUiHandler.postDelayed(appUpdateSlowInstallRunnable, 45_000L);
     }
@@ -742,8 +742,8 @@ public class MainActivity extends Activity {
             clearPendingSelfUpdate();
             dismissUpdateDialog();
             Toast.makeText(this, isEnglishDevice()
-                    ? "Update completed with Shizuku. CodeHub restarted."
-                    : "Actualización completada por Shizuku. CodeHub se reinició.", Toast.LENGTH_LONG).show();
+                    ? "Update completed with the permission engine. CodeHub restarted."
+                    : "Actualización completada con el motor de permisos. CodeHub se reinició.", Toast.LENGTH_LONG).show();
         } catch (Throwable ignored) {}
     }
 
@@ -1600,7 +1600,7 @@ public class MainActivity extends Activity {
         if (shizukuReady) {
             new AlertDialog.Builder(this)
                 .setTitle("Forzar cierre de CodeHub")
-                .setMessage("Shizuku está activo. CodeHub se cerrará directamente y se detendrán sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
+                .setMessage("El motor de permisos está activo. CodeHub se cerrará directamente y se detendrán sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Cerrar ahora", (dialog, which) -> forceStopSelfWithShizuku())
                 .show();
@@ -1608,7 +1608,7 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this)
             .setTitle("Forzar cierre de CodeHub")
-            .setMessage("Android no permite que una app se fuerce a sí misma sin privilegios. Se abrirá Información de la app; toca «Forzar detención» allí. Si activas Shizuku, CodeHub podrá cerrarse directamente.")
+            .setMessage("Android no permite que una app se fuerce a sí misma sin privilegios. Se abrirá Información de la app; toca «Forzar detención» allí. Si activas CodeService, CodeHub podrá cerrarse directamente.")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Abrir ajustes", (dialog, which) -> openAppDetailsForForceStop())
             .show();
@@ -1625,7 +1625,7 @@ public class MainActivity extends Activity {
             }
             try { Thread.sleep(700); } catch (InterruptedException ignored) {}
             runOnUiThread(() -> {
-                Toast.makeText(this, "Shizuku no pudo cerrar la app. Abriendo ajustes...", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "CodeService no pudo cerrar la app. Abriendo ajustes...", Toast.LENGTH_LONG).show();
                 openAppDetailsForForceStop();
             });
         }, "ch-force-stop").start();
@@ -1757,8 +1757,8 @@ public class MainActivity extends Activity {
                         .getBoolean(AppUpdateChecker.PREF_SELF_UPDATE_SHIZUKU, false);
                 clearPendingSelfUpdate();
                 Toast.makeText(this, isEnglishDevice()
-                    ? "CodeHub " + pendingAppUpdate.version + " installed" + (byShizuku ? " with Shizuku." : ".")
-                    : "CodeHub " + pendingAppUpdate.version + " instalado" + (byShizuku ? " por Shizuku." : "."), Toast.LENGTH_LONG).show();
+                    ? "CodeHub " + pendingAppUpdate.version + " installed" + (byShizuku ? " with the permission engine." : ".")
+                    : "CodeHub " + pendingAppUpdate.version + " instalado" + (byShizuku ? " con el motor de permisos." : "."), Toast.LENGTH_LONG).show();
             } else {
                 clearPendingSelfUpdate();
                 if (pendingAppUpdate.required) {

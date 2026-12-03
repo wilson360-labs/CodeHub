@@ -295,7 +295,7 @@ public final class CodeEngine {
             } else if (!tune) {
                 log.append(restoreSettings(prefs));
             } else {
-                log.append("Shizuku inactivo: ajustes del sistema sin cambios. ");
+                log.append("CodeService inactivo: ajustes del sistema sin cambios. ");
             }
             log.append(applyDoze(app, prefs, profile, shizuku));
             log.append(applyDnd(app, prefs));

@@ -400,12 +400,12 @@ object SystemCleaner {
         when (refreshStatus()) {
             Status.READY -> Unit
             Status.NOT_RUNNING -> throw IllegalStateException(
-                "Shizuku/Sui no está corriendo. Actívalo con ADB inalámbrico o root."
+                "El motor de permisos no está activo. Inícialo con ADB inalámbrico o Root."
             )
             Status.NEEDS_PERMISSION -> throw SecurityException(
-                "Sin permiso de Shizuku. Concede el permiso antes de usar esta herramienta."
+                "CodeHub no tiene autorización del motor. Concédela antes de usar esta herramienta."
             )
-            else -> throw IllegalStateException("Shizuku no está disponible.")
+            else -> throw IllegalStateException("El motor de permisos no está disponible.")
         }
     }
 
@@ -569,7 +569,7 @@ object SystemCleaner {
     /** Variante con errores visibles para pantallas nativas que deben explicar el fallo. */
     suspend fun processesByMemoryStrict(): List<PkgMem> = withContext(Dispatchers.IO) {
         val uidToPkg = uidToPackageMap()
-        if (uidToPkg.isEmpty()) throw IllegalStateException("Shizuku no pudo consultar las aplicaciones instaladas.")
+        if (uidToPkg.isEmpty()) throw IllegalStateException("El motor de permisos no pudo consultar las aplicaciones instaladas.")
         val rssByUid = scanProcRss()
         if (rssByUid.isEmpty()) return@withContext emptyList()
         val perPkg = HashMap<String, Long>()

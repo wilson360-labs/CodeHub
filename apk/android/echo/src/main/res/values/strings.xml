@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name" translatable="false">CodeHub</string>
-    <string name="app_github_repo" translatable="false">brahmkshatriya/echo</string>
     <string name="okay">Okay</string>
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>

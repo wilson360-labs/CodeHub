@@ -207,12 +207,6 @@
                     app:icon="@drawable/ic_info" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/contributors"
-                    style="@style/SideBarButton"
-                    android:text="@string/contributors"
-                    app:icon="@drawable/ic_person" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/donate"
                     style="@style/SideBarButton"
                     android:backgroundTint="?colorSecondary"
@@ -240,13 +234,6 @@
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/github"
-                    style="@style/IconButtonTonalBig"
-                    android:contentDescription="Github"
-                    app:icon="@drawable/ic_github"
-                    tools:ignore="HardcodedText" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/telegram"
                     style="@style/IconButtonTonalBig"
                     android:contentDescription="Telegram"
@@ -265,14 +252,6 @@
                 android:paddingVertical="20dp"
                 android:text="@string/version"
                 android:textAlignment="center" />
-
-            <ImageView
-                android:id="@+id/shivam"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                android:src="@drawable/art_shivam"
-                tools:ignore="ContentDescription" />
         </LinearLayout>
 
     </androidx.core.widget.NestedScrollView>

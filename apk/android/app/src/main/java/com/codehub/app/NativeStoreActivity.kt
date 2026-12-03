@@ -1383,7 +1383,7 @@ class NativeStoreActivity : Activity() {
 
                     override fun onInstalling(detail: String) {
                         if (isFinishing || isDestroyed) return
-                        val msg = detail.ifBlank { "Instalando por Shizuku…" }
+                        val msg = detail.ifBlank { "Instalando con el motor autorizado…" }
                         transferViews[app.id]?.let { (bar, text) ->
                             bar.isIndeterminate = true
                             text.text = msg.uppercase(Locale.getDefault())

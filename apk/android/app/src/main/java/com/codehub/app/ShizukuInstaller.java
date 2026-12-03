@@ -77,7 +77,7 @@ public class ShizukuInstaller {
         String state;
         if (!binder) {
             state = "El servidor integrado está detenido. Abre CodeSu > Motor CodeSu e inícialo con Root o ADB autorizado.";
-        } else if (Shizuku.isPreV11()) state = "El servicio está conectado, pero su API es anterior a Shizuku 11 y no permite solicitar el permiso.";
+        } else if (Shizuku.isPreV11()) state = "El servicio está conectado, pero su versión no permite solicitar el permiso requerido.";
         else if (!hasPermission()) state = "Servidor conectado · vuelve a Motor CodeSu para comprobar el acceso.";
         else try {
             String mode = Shizuku.getUid() == 0 ? "root" : Shizuku.getUid() == 2000 ? "ADB / shell" : "UID " + Shizuku.getUid();
@@ -147,7 +147,7 @@ public class ShizukuInstaller {
 
     /** Preferred installer: UserService avoids reflection into Shizuku.newProcess. */
     public static boolean installSilently(Context context, String apkPath) throws Exception {
-        if (!isReady()) throw new IllegalStateException("Shizuku no disponible o sin permiso");
+        if (!isReady()) throw new IllegalStateException("El motor de instalación no está disponible o carece de autorización.");
         File apk = new File(apkPath);
         if (!apk.isFile() || apk.length() <= 0L) throw new IllegalArgumentException("El APK no existe o está vacío");
         return installThroughUserService(context, apk, null);
@@ -155,7 +155,7 @@ public class ShizukuInstaller {
 
     /** Removes one explicitly confirmed third-party package before a signature-changing reinstall. */
     public static boolean uninstallSilently(String packageName) throws Exception {
-        if (!isReady()) throw new IllegalStateException("Shizuku no disponible o sin permiso");
+        if (!isReady()) throw new IllegalStateException("El motor de instalación no está disponible o carece de autorización.");
         if (packageName == null || !packageName.matches("[A-Za-z0-9_.]+")
                 || "com.codehub.app".equals(packageName)) {
             throw new IllegalArgumentException("Paquete no válido para desinstalación");
@@ -179,7 +179,7 @@ public class ShizukuInstaller {
     /** Self-update path with package, version and signing-certificate checks. */
     public static boolean installSilentlyAndRelaunch(Context context, String apkPath,
                                                        String activityComponent) throws Exception {
-        if (!isReady()) throw new IllegalStateException("Shizuku no disponible o sin permiso");
+        if (!isReady()) throw new IllegalStateException("El motor de instalación no está disponible o carece de autorización.");
         if (activityComponent == null || !activityComponent.matches("[A-Za-z0-9._]+/[A-Za-z0-9._]+")) {
             throw new IllegalArgumentException("Componente de inicio no válido");
         }
@@ -217,7 +217,7 @@ public class ShizukuInstaller {
             Shizuku.bindUserService(args, connection);
             bound = true;
             if (!connected.await(20L, TimeUnit.SECONDS) || remote.get() == null) {
-                throw new IllegalStateException("Shizuku no inició el servicio de instalación en 20 segundos.");
+                throw new IllegalStateException("El motor no inició el servicio de instalación en 20 segundos.");
             }
             installer = remote.get();
             long expectedSize = apk.length();
@@ -226,14 +226,14 @@ public class ShizukuInstaller {
                 byte[] buffer = new byte[256 * 1024];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (!isBinderAlive()) throw new IllegalStateException("Se perdió la conexión con Shizuku durante la transferencia.");
+                    if (!isBinderAlive()) throw new IllegalStateException("Se perdió la conexión con el motor durante la transferencia.");
                     byte[] chunk = count == buffer.length ? buffer.clone() : java.util.Arrays.copyOf(buffer, count);
                     installer.appendInstallChunk(chunk);
                 }
             }
             String result = installer.commitInstall(relaunchComponent);
             if (result == null || !result.startsWith("OK:")) {
-                throw new Exception(result == null ? "Shizuku no devolvió el resultado de Package Manager." : result.replaceFirst("^ERROR:", ""));
+                throw new Exception(result == null ? "El administrador de paquetes no devolvió resultado." : result.replaceFirst("^ERROR:", ""));
             }
             return true;
         } catch (Exception error) {

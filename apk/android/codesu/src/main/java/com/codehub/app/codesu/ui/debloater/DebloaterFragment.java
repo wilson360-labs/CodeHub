@@ -186,7 +186,7 @@ public final class DebloaterFragment extends Fragment {
         try {
             Shizuku.requestPermission(REQ_SHIZUKU);
         } catch (RuntimeException e) {
-            Toast.makeText(requireContext(), "No se pudo pedir el permiso de Shizuku.",
+            Toast.makeText(requireContext(), "No se pudo solicitar acceso al motor CodeService.",
                     Toast.LENGTH_LONG).show();
         }
     }

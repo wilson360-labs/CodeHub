@@ -42,7 +42,7 @@ public final class ShizukuApkInstallerUserService extends ICodeHubApkInstaller.S
             writtenBytes = 0L;
         } catch (Exception error) {
             abortInstall();
-            throw new android.os.RemoteException("No se pudo preparar el APK en el servicio Shizuku: " + safe(error));
+            throw new android.os.RemoteException("No se pudo preparar el APK en el servicio de instalación: " + safe(error));
         }
     }
 
@@ -60,7 +60,7 @@ public final class ShizukuApkInstallerUserService extends ICodeHubApkInstaller.S
             writtenBytes += chunk.length;
         } catch (IOException error) {
             abortInstall();
-            throw new android.os.RemoteException("No se pudo transferir el APK a Shizuku: " + safe(error));
+            throw new android.os.RemoteException("No se pudo transferir el APK al servicio de instalación: " + safe(error));
         }
     }
 
@@ -117,7 +117,7 @@ public final class ShizukuApkInstallerUserService extends ICodeHubApkInstaller.S
             }
             return "OK:" + result;
         } catch (Exception error) {
-            throw new android.os.RemoteException("Falló la instalación Shizuku: " + safe(error));
+            throw new android.os.RemoteException("Falló la instalación del APK: " + safe(error));
         } finally {
             abortInstall();
         }

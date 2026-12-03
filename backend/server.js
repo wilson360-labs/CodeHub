@@ -27,6 +27,7 @@ const multer    = require('multer');
 const Busboy    = require('busboy');   // dep transitiva de multer — parseo multipart sin buffer
 const crypto    = require('crypto');
 const http      = require('http');
+const { Readable } = require('stream');
 const fs        = require('fs');
 const os        = require('os');
 const path      = require('path');
@@ -3488,8 +3489,8 @@ app.post('/api/requests', publicPostLimiter, async (req, res) => {
   } catch { res.status(500).json({ error: 'Error guardando solicitud' }); }
 });
 
-// Download APK — link firmado con expiración (Supabase Storage) para no
-// exponer una URL pública permanente del binario.
+// Branded APK download endpoint. The browser stays on this backend route;
+// the release host is resolved and streamed server-side.
 const latestCodeHubApkCache = new Map();
 
 async function resolveLatestCodeHubApkUrl(assetName) {
@@ -3499,7 +3500,7 @@ async function resolveLatestCodeHubApkUrl(assetName) {
   // CodeHub also publishes extension releases. Do not use /releases/latest:
   // it may point to an extension instead of the APK release.
   const response = await fetch('https://api.github.com/repos/wilson360-labs/CodeHub/releases?per_page=100', {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CodeHub-APK-Redirect' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CodeHub-APK-Download' },
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) return null;
@@ -3536,13 +3537,36 @@ app.get('/api/download/:fileName', async (req, res) => {
           broadcast('download', { fileName: key });
           trackEvent('download', null, { app_name: key });
           tgAlert('download', () => `⬇️ <b>Descarga</b>: ${key}`, { windowMs: 15000 });
-          res.setHeader('Cache-Control', 'no-store');
-          return res.redirect(302, githubUrl);
+          // Keep the public download endpoint stable and proxy the APK stream so
+          // clients never receive a redirect to the repository/release origin.
+          const upstream = await fetch(githubUrl, {
+            headers: { 'User-Agent': 'CodeHub-APK-Download', Accept: 'application/octet-stream' },
+            redirect: 'follow',
+            signal: AbortSignal.timeout(600_000),
+          });
+          if (!upstream.ok || !upstream.body) {
+            console.error('CodeHub APK upstream failed:', upstream.status, key);
+            return res.status(502).json({ error: 'No se pudo iniciar la descarga. Inténtalo de nuevo.' });
+          }
+          res.status(200);
+          res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+          res.setHeader('Content-Disposition', `attachment; filename="${key}"`);
+          res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          const contentLength = upstream.headers.get('content-length');
+          if (contentLength && /^\d+$/.test(contentLength)) res.setHeader('Content-Length', contentLength);
+          const body = Readable.fromWeb(upstream.body);
+          res.on('close', () => { if (!res.writableEnded) body.destroy(); });
+          body.on('error', error => {
+            console.error('CodeHub APK stream failed:', error.message);
+            if (!res.headersSent) res.status(502).end(); else res.destroy(error);
+          });
+          return body.pipe(res);
         }
       } catch (error) {
         console.error('GitHub APK resolution failed:', error.message);
       }
-      return res.status(503).json({ error: 'No se encontró esa variante en GitHub Releases.' });
+      return res.status(503).json({ error: 'No encontramos una descarga disponible para este dispositivo.' });
     }
     if (!supabase) return res.status(503).json({ error: 'Storage no disponible' });
     let target = null;

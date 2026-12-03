@@ -95,11 +95,6 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
                         true
                     }
 
-                    R.id.menu_repo -> {
-                        requireActivity().openLink(metadata.repoUrl!!)
-                        true
-                    }
-
                     R.id.menu_update -> {
                         extensionsViewModel.update(extension)
                         true
@@ -111,7 +106,6 @@ class ExtensionInfoFragment : BaseSettingsFragment() {
             if (metadata.importType != ImportType.BuiltIn) {
                 binding.toolBar.menu.clear()
                 binding.toolBar.inflateMenu(R.menu.extensions_menu)
-                if (metadata.repoUrl == null) binding.toolBar.menu.removeItem(R.id.menu_repo)
             }
         }
     }
