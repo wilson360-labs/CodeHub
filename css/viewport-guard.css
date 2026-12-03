@@ -2531,66 +2531,127 @@ body.has-dock {
 @media (max-width:380px) { .product-shell { width:calc(100% - 24px); }.product-hero h1 { font-size:2.15rem; }.product-device { width:min(82vw,260px); }.product-shot-empty { padding:1rem; }.product-shot-empty strong { font-size:1.25rem; }.product-carousel-footer>span:last-child { display:none; } }
 @media (prefers-reduced-motion:reduce) { .product-button,.product-carousel-track { transition:none; }.product-device { transform:none; } }
 
-/* CodeHub Android landing — estilos finales después de las reglas globales */
-.codehub-product-home { background:#101820; color:#f2f5f4; }
-.codehub-product-home .product-hero h1 {
-  color:#67dbc9;
-  background:linear-gradient(100deg,#39ff88 0%,#38a8ff 34%,#ff4f68 67%,#39ff88 100%);
-  background-size:260% 100%;
-  background-clip:text;
-  -webkit-background-clip:text;
-  -webkit-text-fill-color:transparent;
-  animation:codehubRgbTitle 9s ease-in-out infinite alternate;
+/* CodeHub product home: clear editorial hierarchy and native icon system. */
+.codehub-product-home {
+  --product-ink:#0b1015;
+  --product-panel:#121a21;
+  --product-line:#293640;
+  --product-text:#f3f6f7;
+  --product-muted:#aab7c0;
+  --product-accent:#49db91;
+  --product-blue:#55a9f5;
+  --product-coral:#ff806f;
+  background:var(--product-ink);
+  color:var(--product-text);
 }
-.codehub-product-home .product-eyebrow { color:#72e0cf; }
-.codehub-product-home .product-feature-icon,.codehub-product-home .product-shot-icon { color:#66d9c7; }
-@keyframes codehubRgbTitle { from { background-position:0% 50%; } to { background-position:100% 50%; } }
-@media (prefers-reduced-motion:reduce) {
-  .codehub-product-home .product-hero h1 { animation:none; background-position:50% 50%; }
+.codehub-product-home > header { position:sticky; top:0; z-index:100; border-bottom:1px solid #202a32; background:rgba(11,16,21,.96); box-shadow:none; backdrop-filter:blur(16px); }
+.codehub-product-home .product-brand-symbol { display:grid; flex:0 0 40px; place-items:center; width:40px; height:40px; margin-right:.15rem; border:1px solid #30433a; border-radius:13px; background:#14221b; color:#49db91; }
+.codehub-product-home .product-brand-symbol svg { display:block; width:25px; height:25px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.codehub-product-home .header-logo-desc { color:#aab7c0; }
+.codehub-product-home .product-top-nav { display:flex; align-items:center; justify-content:center; gap:clamp(.8rem,2vw,1.8rem); margin-inline:auto; }
+.codehub-product-home .product-top-nav a { color:#b9c4cb; font-size:.84rem; text-decoration:none; transition:color .16s ease; }
+.codehub-product-home .product-top-nav a:hover,.codehub-product-home .product-top-nav a:focus-visible { color:var(--product-accent); }
+.codehub-product-home .product-main { padding-bottom:0; }
+.codehub-product-home .product-hero { padding:clamp(3.5rem,7vw,6.4rem) 0 clamp(4rem,7vw,6rem); border-bottom:1px solid #202a32; }
+.codehub-product-home .product-hero-grid { grid-template-columns:minmax(0,1.02fr) minmax(300px,.78fr); gap:clamp(2.5rem,7vw,6rem); }
+.codehub-product-home .product-mark { width:34px; height:34px; border:1px solid #49db91; border-radius:11px; background:#13291f; color:#49db91; }
+.codehub-product-home .product-mark svg,.codehub-product-home .product-icon,.codehub-product-home .product-feature-icon svg,.codehub-product-home .product-shot-icon svg,.codehub-product-home .product-preview-cards svg,.codehub-product-home .product-tools-icon svg {
+  display:block; width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
 }
-
-/* Portada de producto: paleta viva, iconos autocontenidos y contacto claro. */
-.codehub-product-home .product-hero h1,
-.codehub-product-home main h2.tw-split .tw-word {
-  background:linear-gradient(100deg,#39ff88 0%,#38a8ff 34%,#ff4f68 67%,#39ff88 100%);
-  background-size:260% 100%;
-  background-clip:text;
-  -webkit-background-clip:text;
-  -webkit-text-fill-color:transparent;
-  animation:codehubRgbTitle 9s ease-in-out infinite alternate;
-}
-.codehub-product-home main h2.tw-split .tw-word { color:transparent; }
-.codehub-product-home .product-tools-icon svg,
-.codehub-product-home .product-feature-icon-svg svg,
-.codehub-product-home .product-shot-icon-svg svg {
-  width:1.35em;
-  height:1.35em;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:1.8;
-  stroke-linecap:round;
-  stroke-linejoin:round;
-}
-.codehub-product-home .product-tools-icon svg { width:1.6rem; height:1.6rem; }
-.codehub-product-home .product-contact { padding:clamp(3.5rem,7vw,6rem) 0; border-top:1px solid rgba(174,187,192,.12); }
-.codehub-product-home .product-contact-grid { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:clamp(1.5rem,5vw,4rem); align-items:start; }
-.codehub-product-home .product-contact-copy h2 { margin:0; font-size:clamp(1.8rem,3.6vw,2.8rem); line-height:1.12; letter-spacing:-.04em; }
-.codehub-product-home .product-contact-copy>p:not(.product-eyebrow) { color:var(--product-muted); line-height:1.7; }
-.codehub-product-home .product-contact-email { display:inline-flex; gap:.6rem; align-items:center; margin-top:1rem; color:#7ce9d9; font-weight:650; text-decoration:none; overflow-wrap:anywhere; }
-.codehub-product-home .product-contact-email:hover { color:#38a8ff; text-decoration:underline; text-underline-offset:4px; }
-.codehub-product-home .product-contact .contact-form-wrap { background:#17232a; border-color:#34434d; }
-.codehub-product-home .product-contact .form-label { color:#d6e0e2; }
-.codehub-product-home .product-contact .form-input { background:#101820; border-color:#34434d; color:#f2f5f4; }
-.codehub-product-home .product-contact .form-input:focus { border-color:#38a8ff; box-shadow:0 0 0 3px rgba(56,168,255,.15); }
-.codehub-product-home .product-contact .form-input::placeholder { color:#87969c; }
-.codehub-product-home .product-contact .form-submit { background:linear-gradient(100deg,#39ff88,#38a8ff 55%,#ff4f68); color:#071519; box-shadow:none; }
+.codehub-product-home .product-mark svg { width:1.15rem; height:1.15rem; }
+.codehub-product-home .product-eyebrow { color:#64e7a4; font-size:.72rem; letter-spacing:.08em; }
+.codehub-product-home .product-hero h1 { max-width:700px; font-size:clamp(2.8rem,5.6vw,5.25rem); line-height:1.01; letter-spacing:-.06em; font-weight:720; color:#f3f6f7; }
+.codehub-product-home .product-accent-word { color:#49db91; white-space:nowrap; }
+.codehub-product-home .product-lead { max-width:590px; margin-top:1.3rem; color:#b4c0c7; font-size:clamp(1.03rem,1.5vw,1.18rem); line-height:1.72; }
+.codehub-product-home .product-actions { margin-top:1.7rem; }
+.codehub-product-home .product-button { min-height:50px; border-radius:10px; }
+.codehub-product-home .product-button:focus-visible,.codehub-product-home .product-carousel-arrow:focus-visible,.codehub-product-home .product-carousel-dots button:focus-visible { outline:3px solid var(--product-blue); outline-offset:3px; }
+.codehub-product-home .product-button-primary { background:#49db91; border-color:#49db91; color:#07140d; }
+.codehub-product-home .product-button-primary:hover { background:#6de8a8; border-color:#6de8a8; }
+.codehub-product-home .product-button-secondary { background:#17212a; border-color:#364651; color:#e7eef1; }
+.codehub-product-home .product-button-secondary:hover { border-color:var(--product-blue); color:#8fc9ff; }
+.codehub-product-home .product-meta { color:#9eabb4; }
+.codehub-product-home .product-meta span:first-child { color:#83c5ff; }
+.codehub-product-home .product-hero-art { position:relative; }
+.codehub-product-home .product-device { width:min(100%,350px); min-height:488px; padding:10px; transform:rotate(0); border:1px solid #43515c; border-radius:30px; background:#080c10; box-shadow:0 24px 60px rgba(0,0,0,.38); }
+.codehub-product-home .product-device-camera { height:19px; }
+.codehub-product-home .product-device-camera span { background:#202a31; }
+.codehub-product-home .product-device-screen { min-height:456px; padding:1.15rem; border:1px solid #27333c; border-radius:21px; background:#111920; }
+.codehub-product-home .product-preview-top { color:#f3f6f7; font-size:.85rem; }
+.codehub-product-home .product-preview-date { color:#8e9ca6; font-size:.66rem; font-weight:500; }
+.codehub-product-home .product-preview-greeting { gap:.55rem; margin:2.5rem 0 2rem; }
+.codehub-product-home .product-preview-greeting small { color:#63e3a1; font-size:.62rem; font-weight:700; letter-spacing:.08em; }
+.codehub-product-home .product-preview-greeting strong { max-width:240px; font-size:2.2rem; line-height:1.05; letter-spacing:-.06em; }
+.codehub-product-home .product-preview-section-title { margin-bottom:.7rem; color:#d6dfe4; font-size:.82rem; font-weight:650; }
+.codehub-product-home .product-preview-cards { gap:.65rem; }
+.codehub-product-home .product-preview-cards span { min-height:87px; gap:.55rem; border-color:#2b3944; border-radius:13px; background:#172129; color:#ecf2f4; }
+.codehub-product-home .product-preview-cards span:nth-child(2) svg { color:#49db91; }
+.codehub-product-home .product-preview-cards span:nth-child(3) svg { color:#55a9f5; }
+.codehub-product-home .product-preview-cards span:nth-child(4) svg { color:#ff806f; }
+.codehub-product-home .product-preview-cards span:first-child svg { color:#f2c86e; }
+.codehub-product-home .product-preview-cards svg { width:1.45rem; height:1.45rem; }
+.codehub-product-home .product-preview-cards b { font-size:.77rem; }
+.codehub-product-home .product-preview-status { display:flex; align-items:center; gap:.55rem; margin-top:auto; padding-top:1.2rem; color:#aab7c0; font-size:.69rem; }
+.codehub-product-home .product-preview-status>span:first-child { width:7px; height:7px; border-radius:50%; background:#49db91; }
+.codehub-product-home .product-art-caption { margin-top:.8rem; color:#82909a; font-size:.7rem; }
+.codehub-product-home .product-gallery-section,.codehub-product-home .product-features,.codehub-product-home .product-origin,.codehub-product-home .product-tools { padding:clamp(4rem,7vw,6rem) 0; }
+.codehub-product-home .product-section-heading h2,.codehub-product-home .product-origin h2,.codehub-product-home .product-tools h2,.codehub-product-home .product-contact-copy h2 { color:#f1f5f6; }
+.codehub-product-home .product-section-heading>p { color:#aab7c0; }
+.codehub-product-home .product-carousel { grid-template-columns:48px minmax(0,1fr) 48px; gap:1rem; }
+.codehub-product-home .product-shot { border-color:#34434d; border-radius:20px; background:#111920; box-shadow:none; }
+.codehub-product-home .product-shot-empty { gap:.8rem; background:#111920; }
+.codehub-product-home .product-shot-empty>span:not(.product-shot-icon) { max-width:260px; color:#9aaab4; font-size:.9rem; font-weight:450; letter-spacing:0; line-height:1.5; }
+.codehub-product-home .product-shot-empty small { color:#7e8c96; }
+.codehub-product-home .product-shot-icon { width:64px; height:64px; border-color:#355645; border-radius:18px; background:#15251d; color:#63e3a1; }
+.codehub-product-home .product-shot-icon svg { width:1.7rem; height:1.7rem; }
+.codehub-product-home .product-slide:nth-child(2) .product-shot-icon { color:#ff806f; border-color:#61433f; background:#261a19; }
+.codehub-product-home .product-slide:nth-child(3) .product-shot-icon { color:#49db91; }
+.codehub-product-home .product-slide:nth-child(4) .product-shot-icon { color:#f2c86e; border-color:#554a30; background:#242116; }
+.codehub-product-home .product-slide:nth-child(5) .product-shot-icon { color:#55a9f5; border-color:#344e66; background:#17212b; }
+.codehub-product-home .product-shot-empty strong { font-size:1.7rem; }
+.codehub-product-home .product-carousel-arrow { width:44px; height:44px; border-color:#364651; background:#151e25; color:#eaf0f2; }
+.codehub-product-home .product-carousel-arrow:hover { border-color:#55a9f5; color:#8fc9ff; }
+.codehub-product-home .product-carousel-footer { color:#9eabb4; }
+.codehub-product-home .product-carousel-dots button { background:#52616a; }
+.codehub-product-home .product-carousel-dots button[aria-current="true"] { background:#49db91; }
+.codehub-product-home .product-feature-list { border-color:#2c3942; }
+.codehub-product-home .product-feature { padding:1.35rem .35rem; border-color:#2c3942; }
+.codehub-product-home .product-feature-index { color:#55a9f5; font-variant-numeric:tabular-nums; }
+.codehub-product-home .product-feature-icon { width:46px; height:46px; border-color:#34434d; border-radius:13px; background:#151e25; color:#49db91; }
+.codehub-product-home .product-feature:nth-child(2) .product-feature-icon { color:#49db91; }
+.codehub-product-home .product-feature:nth-child(3) .product-feature-icon { color:#f2c86e; }
+.codehub-product-home .product-feature:nth-child(4) .product-feature-icon { color:#55a9f5; }
+.codehub-product-home .product-feature h3 { color:#f2f6f7; font-size:1.05rem; }
+.codehub-product-home .product-feature p { color:#aab7c0; }
+.codehub-product-home .product-feature-tag { border-color:#34434d; color:#9fadb6; }
+.codehub-product-home .product-origin { border-color:#202a32; background:#10171d; }
+.codehub-product-home .product-origin-copy { color:#b0bcc4; }
+.codehub-product-home .product-origin-place { color:#e3eaed; }
+.codehub-product-home .product-origin-place .product-icon { flex:0 0 1.25rem; margin-top:.25rem; color:#49db91; }
+.codehub-product-home .product-tools { padding-bottom:clamp(4rem,7vw,6rem); }
+.codehub-product-home .product-tools-card { grid-template-columns:56px minmax(0,1fr) auto; gap:1.5rem; border-color:#2b3943; border-radius:17px; background:#121a21; }
+.codehub-product-home .product-tools-icon { width:54px; height:54px; border-radius:15px; background:#15271f; color:#49db91; }
+.codehub-product-home .product-contact { padding:clamp(4rem,7vw,6rem) 0; border-top:1px solid #202a32; background:#0e1419; }
+.codehub-product-home .product-contact-grid { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(2rem,6vw,5rem); align-items:start; }
+.codehub-product-home .product-contact-copy h2 { margin:0; max-width:480px; font-size:clamp(2rem,4vw,3.1rem); line-height:1.06; letter-spacing:-.055em; }
+.codehub-product-home .product-contact-copy>p:not(.product-eyebrow) { max-width:430px; color:#aab7c0; line-height:1.7; }
+.codehub-product-home .product-contact-email { display:inline-flex; gap:.65rem; align-items:center; margin-top:1rem; color:#73e6a6; font-weight:650; text-decoration:none; overflow-wrap:anywhere; }
+.codehub-product-home .product-contact-email:hover { color:#8fc9ff; text-decoration:underline; text-underline-offset:4px; }
+.codehub-product-home .product-contact .contact-form-wrap { border:1px solid #2b3943; border-radius:16px; background:#121a21; }
+.codehub-product-home .product-contact .form-label { color:#dce4e8; }
+.codehub-product-home .product-contact .form-input { border-color:#34434d; background:#0c1217; color:#f3f6f7; }
+.codehub-product-home .product-contact .form-input:focus { border-color:#55a9f5; box-shadow:0 0 0 3px rgba(85,169,245,.14); }
+.codehub-product-home .product-contact .form-input::placeholder { color:#82909a; }
+.codehub-product-home .product-contact .form-submit { background:#49db91; color:#07140d; box-shadow:none; }
+.codehub-product-home .product-contact .form-submit:hover { background:#6de8a8; }
 .codehub-product-home .product-contact .cf-turnstile { margin-block:.8rem; min-height:0; }
+.codehub-product-home .product-contact-spinner { display:inline-block; width:1rem; height:1rem; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:product-contact-spin .7s linear infinite; vertical-align:middle; }
+@keyframes product-contact-spin { to { transform:rotate(360deg); } }
 .codehub-product-home #chw-widget,.codehub-product-home .chw-widget { display:none!important; }
-@media (max-width:860px) { .codehub-product-home .product-contact-grid { grid-template-columns:1fr; } }
-@media (max-width:480px) { .codehub-product-home .product-contact .contact-form-wrap { padding:1rem; } }
-@media (prefers-reduced-motion:reduce) {
-  .codehub-product-home .product-hero h1,
-  .codehub-product-home main h2.tw-split .tw-word { animation:none; background-position:50% 50%; }
-}
-:root[data-anim="0"] .codehub-product-home .product-hero h1,
-:root[data-anim="0"] .codehub-product-home main h2.tw-split .tw-word { animation:none; background-position:50% 50%; }
+@media (max-width:1080px) { .codehub-product-home .product-top-nav { gap:.9rem; }.codehub-product-home .product-top-nav a { font-size:.78rem; } }
+@media (max-width:860px) { .codehub-product-home .product-top-nav { display:none; }.codehub-product-home .product-hero-grid { grid-template-columns:minmax(0,1fr) minmax(260px,.75fr); gap:2rem; }.codehub-product-home .product-device { min-height:465px; }.codehub-product-home .product-device-screen { min-height:433px; }.codehub-product-home .product-contact-grid { grid-template-columns:1fr; gap:1.5rem; } }
+@media (max-width:768px) { .codehub-product-home .product-shell { width:min(calc(100% - 36px),640px); }.codehub-product-home .product-hero { padding:3.5rem 0 4rem; }.codehub-product-home .product-hero-grid { grid-template-columns:1fr; }.codehub-product-home .product-hero-art { order:0; }.codehub-product-home .product-device { width:min(78vw,330px); min-height:465px; }.codehub-product-home .product-device-screen { min-height:433px; }.codehub-product-home .product-hero-copy { order:1; }.codehub-product-home .product-hero-art { order:2; }.codehub-product-home .product-origin-grid { grid-template-columns:1fr; gap:1rem; }.codehub-product-home .product-tools-card { grid-template-columns:48px minmax(0,1fr); }.codehub-product-home .product-tools-card>.product-button { grid-column:2; justify-self:start; } }
+@media (max-width:640px) { .codehub-product-home .product-shell { width:calc(100% - 32px); }.codehub-product-home .product-carousel { grid-template-columns:32px minmax(0,1fr) 32px; gap:.35rem; }.codehub-product-home .product-carousel-arrow { width:32px; height:32px; }.codehub-product-home .product-carousel-arrow .product-icon { width:1rem; }.codehub-product-home .product-carousel-footer { margin-inline:40px; }.codehub-product-home .product-tools-card { gap:1rem; padding:1.2rem; } }
+@media (max-width:480px) { .codehub-product-home .product-shell { width:calc(100% - 28px); }.codehub-product-home .product-hero { padding:2.6rem 0 3.6rem; }.codehub-product-home .product-hero h1 { font-size:clamp(2.4rem,12vw,3.55rem); }.codehub-product-home .product-lead { font-size:1rem; }.codehub-product-home .product-actions { display:grid; grid-template-columns:1fr; }.codehub-product-home .product-actions .product-button { width:100%; }.codehub-product-home .product-device { width:min(84vw,320px); }.codehub-product-home .product-section-heading { display:block; }.codehub-product-home .product-section-heading>p { margin-top:.8rem; }.codehub-product-home .product-feature { grid-template-columns:30px 40px minmax(0,1fr); gap:.75rem; }.codehub-product-home .product-feature-tag { grid-column:3; justify-self:start; }.codehub-product-home .product-tools-card { grid-template-columns:40px minmax(0,1fr); }.codehub-product-home .product-tools-icon { width:40px; height:40px; }.codehub-product-home .product-tools-card>.product-button { grid-column:1/-1; width:100%; }.codehub-product-home .product-contact .contact-form-wrap { padding:1rem; } }
+@media (max-width:380px) { .codehub-product-home .product-shell { width:calc(100% - 24px); }.codehub-product-home .product-hero h1 { font-size:2.3rem; }.codehub-product-home .product-device { width:min(88vw,300px); }.codehub-product-home .product-preview-greeting strong { font-size:1.9rem; }.codehub-product-home .product-carousel-footer>span:last-child { display:none; } }
+@media (prefers-reduced-motion:reduce) { .codehub-product-home .product-button,.codehub-product-home .product-carousel-track,.codehub-product-home .product-top-nav a { transition:none; }.codehub-product-home .product-contact-spinner { animation:none; } }

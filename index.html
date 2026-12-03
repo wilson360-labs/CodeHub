@@ -260,12 +260,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="stylesheet" href="css/index-responsive.css?v=20260809a">
     <link rel="stylesheet" href="css/site-tour.css?v=20261019a">
     <!-- Widgets CodeHub (carpeta widgets/) — siempre entre site-tour y viewport-guard -->
-    <link rel="stylesheet" href="widgets/weather/weather-widget.css?v=20261021a">
     <!-- VIEWPORT GUARD — última capa CSS: red de seguridad de responsividad
          (evita roturas en 380–720px). SIEMPRE al final de la cadena. -->
 <link rel="stylesheet" href="css/sys-tools.css?v=20261016a">
 <link rel="stylesheet" href="css/native-feel.css?v=20261019a">
-<link rel="stylesheet" href="css/viewport-guard.css?v=20261203c">
+<link rel="stylesheet" href="css/viewport-guard.css?v=20261203d">
     <!-- Personalización de estilos (acento/esquinas/densidad/...). Última capa CSS -->
 <link rel="stylesheet" href="css/prefs.css?v=20261120a">
     <!-- prefs.js en head: aplica atributos de personalización antes del render -->
@@ -378,7 +377,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="header-inner">
             <!-- Logo -->
     <a class="header-logo" href="#top" id="logo-egg">
-
+                <span class="product-brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M11 7 4 16l7 9M21 7l7 9-7 9"/><path d="M16 4v24"/></svg></span>
                 <span class="header-logo-copy">
                     <span class="header-logo-meta">
                         <span class="header-logo-badge" id="liq-logo-codehub" aria-label="CodeHub: Developer, Full Stack, Freelancer, Guatemala">
@@ -392,6 +391,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     </span>
                 </span>
             </a>
+
+            <nav class="product-top-nav" aria-label="Navegación de CodeHub" data-i18n-title="productNavLabel">
+                <a href="#app-gallery" data-i18n="productNavApp">La app</a>
+                <a href="#app-features" data-i18n="productNavFeatures">Funciones</a>
+                <a href="#app-origin" data-i18n="productNavOrigin">Historia</a>
+                <a href="#online-tools" data-i18n="productNavTools">Herramientas</a>
+                <a href="#contact-developer" data-i18n="productNavContact">Contacto</a>
+            </nav>
 
             <!-- Acciones derecha -->
             <div class="header-actions">
@@ -766,12 +773,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <section class="product-hero" id="hero" aria-labelledby="product-title">
         <div class="product-shell product-hero-grid">
           <div class="product-hero-copy">
-            <p class="product-eyebrow"><span class="product-mark" aria-hidden="true">CH</span><span data-i18n="productEyebrow">CodeHub para Android · Guatemala</span></p>
-            <h1 id="product-title" data-i18n="productHeroTitle">Una app que crece con las necesidades de sus usuarios</h1>
+            <p class="product-eyebrow"><span class="product-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5 3 12l5 7M16 5l5 7-5 7"/></svg></span><span data-i18n="productEyebrow">CodeHub para Android · Guatemala</span></p>
+            <h1 id="product-title" data-i18n="productHeroTitle">Herramientas Android, clima y entretenimiento en <span class="product-accent-word">CodeHub</span></h1>
             <p class="product-lead" data-i18n="productHeroLead">CodeHub reúne herramientas para el día a día, funciones avanzadas para Android y una experiencia que sigue evolucionando desde San Luis Jilotepeque.</p>
             <div class="product-actions">
-              <a class="product-button product-button-primary" href="#" id="hero-install-apk" onclick="installCodeHubAPK(event)"><i class="fas fa-download" aria-hidden="true"></i><span data-i18n="productDownload">Descargar CodeHub</span></a>
-              <a class="product-button product-button-secondary" href="#app-gallery"><span data-i18n="productSeeScreens">Ver la app</span><i class="fas fa-arrow-down" aria-hidden="true"></i></a>
+              <a class="product-button product-button-primary" href="#" id="hero-install-apk" onclick="installCodeHubAPK(event)"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg><span data-i18n="productDownload">Descargar CodeHub</span></a>
+              <a class="product-button product-button-secondary" href="#app-gallery"><span data-i18n="productSeeScreens">Ver la app</span><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m0 0 6-6m-6 6-6-6"/></svg></a>
             </div>
             <div class="product-meta"><span>Android</span><span>·</span><span data-i18n="productMadeIn">Diseñada y desarrollada en Guatemala</span></div>
           </div>
@@ -779,10 +786,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <div class="product-device">
               <div class="product-device-camera"><span></span></div>
               <div class="product-device-screen">
-                <div class="product-preview-top"><span>CodeHub</span><span class="product-preview-signal"><i></i><i></i><i></i></span></div>
-                <div class="product-preview-greeting"><small data-i18n="productPreviewLabel">TU ESPACIO DIGITAL</small><strong>CodeHub</strong><span data-i18n="productPreviewSubtitle">Una app. Muchas posibilidades.</span></div>
-                <div class="product-preview-cards"><span><i class="fas fa-cloud-sun"></i><b data-i18n="productPreviewWeather">Clima</b></span><span><i class="fas fa-bolt"></i><b>CodeSu</b></span><span><i class="fas fa-music"></i><b>CodeBeat</b></span><span><i class="fas fa-wand-magic-sparkles"></i><b>JARVIS</b></span></div>
-                <div class="product-preview-bottom"><span></span><span></span><span></span><span></span></div>
+              <div class="product-preview-top"><span>CodeHub</span><span class="product-preview-date" data-i18n="productPreviewDate">Tu espacio Android</span></div>
+                <div class="product-preview-greeting"><small data-i18n="productPreviewLabel">TODO EN UN SOLO LUGAR</small><strong data-i18n="productPreviewSubtitle">Hecho para tu Android</strong></div>
+                <div class="product-preview-section-title" data-i18n="productPreviewSection">Explora CodeHub</div>
+                <div class="product-preview-cards">
+                  <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.5" cy="7.5" r="3.5"/><path d="M4 15a5 5 0 0 1 9.6-2 4.5 4.5 0 0 1 6.4 4.2H4z"/></svg><b data-i18n="productPreviewWeather">Clima</b></span>
+                  <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-13h-6z"/></svg><b>CodeSu</b></span>
+                  <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3h3m12 1a3 3 0 1 1-3-3h3"/></svg><b>CodeBeat</b></span>
+                  <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg><b>JARVIS</b></span>
+                </div>
+                <div class="product-preview-status"><span></span><span data-i18n="productPreviewStatus">Cuatro áreas, una sola app</span></div>
               </div>
             </div>
             <span class="product-art-caption" data-i18n="productPreviewCaption">Vista conceptual · las capturas reales vienen a continuación</span>
@@ -793,38 +806,38 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="product-shell">
           <div class="product-section-heading"><div><p class="product-eyebrow" data-i18n="productGalleryEyebrow">EN EL TELÉFONO</p><h2 id="gallery-title" data-i18n="productGalleryTitle">CodeHub, por dentro</h2></div><p data-i18n="productGalleryIntro">Explora las pantallas principales. Las imágenes se agregarán cuando estén listos sus enlaces.</p></div>
           <div class="product-carousel" id="app-carousel" aria-roledescription="carrusel" aria-label="Capturas de CodeHub">
-            <button class="product-carousel-arrow" type="button" data-carousel-prev aria-label="Captura anterior"><i class="fas fa-arrow-left"></i></button>
+            <button class="product-carousel-arrow" type="button" data-carousel-prev aria-label="Captura anterior" data-i18n-title="productGalleryPrev"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
             <div class="product-carousel-viewport"><div class="product-carousel-track" id="app-carousel-track">
-              <figure class="product-slide is-active" data-title="Inicio" data-image-url=""><div class="product-shot"><img alt="Pantalla de inicio de CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i></span><strong>Inicio</strong><span>Acceso claro a tus funciones principales</span><small>Vista conceptual de CodeHub</small></div></div><figcaption><span>01</span><b>Inicio</b><small>Acceso a las funciones principales</small></figcaption></figure>
-              <figure class="product-slide" data-title="JARVIS móvil" data-image-url=""><div class="product-shot"><img alt="JARVIS dentro de la app CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><i class="fas fa-comments" aria-hidden="true"></i></span><strong>JARVIS móvil</strong><span>Asistencia por voz y texto en CodeHub</span><small>Vista conceptual de CodeHub</small></div></div><figcaption><span>02</span><b>JARVIS</b><small>Asistente integrado en la app Android</small></figcaption></figure>
-              <figure class="product-slide" data-title="CodeSu" data-image-url=""><div class="product-shot"><img alt="Herramientas CodeSu en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><i class="fas fa-bolt" aria-hidden="true"></i></span><strong>CodeSu</strong><span>Herramientas Android y CodeService</span><small>Vista conceptual de CodeHub</small></div></div><figcaption><span>03</span><b>CodeSu</b><small>Funciones avanzadas para Android</small></figcaption></figure>
-              <figure class="product-slide" data-title="Clima" data-image-url=""><div class="product-shot"><img alt="Pronóstico del clima en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><i class="fas fa-cloud-sun" aria-hidden="true"></i></span><strong>Clima</strong><span>Pronóstico y alertas locales</span><small>Vista conceptual de CodeHub</small></div></div><figcaption><span>04</span><b>Clima</b><small>Pronóstico y alertas en la app</small></figcaption></figure>
-              <figure class="product-slide" data-title="CodeBeat" data-image-url=""><div class="product-shot"><img alt="Reproductor CodeBeat en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon product-shot-icon-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h3l2-7 4 12 2-8 2 3h3"/></svg></span><strong>CodeBeat</strong><span>Reproducción musical dentro de la app</span><small>Vista conceptual de CodeHub</small></div></div><figcaption><span>05</span><b>CodeBeat</b><small>Música y funciones multimedia</small></figcaption></figure>
+              <figure class="product-slide is-active" data-title="Inicio" data-image-url=""><div class="product-shot"><img alt="Pantalla de inicio de CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 18.5h4"/></svg></span><strong>Inicio</strong><span>Acceso a las áreas principales de CodeHub</span><small>Vista de la app para Android</small></div></div><figcaption><span>01</span><b>Inicio</b><small>Acceso a las funciones principales</small></figcaption></figure>
+              <figure class="product-slide" data-title="JARVIS móvil" data-image-url=""><div class="product-shot"><img alt="JARVIS dentro de la app CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></span><strong>JARVIS móvil</strong><span>Asistencia por voz y texto integrada</span><small>Disponible en CodeHub Android</small></div></div><figcaption><span>02</span><b>JARVIS</b><small>Asistente integrado en la app Android</small></figcaption></figure>
+              <figure class="product-slide" data-title="CodeSu" data-image-url=""><div class="product-shot"><img alt="Herramientas CodeSu en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-13h-6z"/></svg></span><strong>CodeSu</strong><span>Herramientas Android y CodeService</span><small>Disponible en CodeHub Android</small></div></div><figcaption><span>03</span><b>CodeSu</b><small>Funciones avanzadas para Android</small></figcaption></figure>
+              <figure class="product-slide" data-title="Clima" data-image-url=""><div class="product-shot"><img alt="Pronóstico del clima en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.5" cy="7.5" r="3.5"/><path d="M4 15a5 5 0 0 1 9.6-2 4.5 4.5 0 0 1 6.4 4.2H4z"/></svg></span><strong>Clima</strong><span>Pronóstico y alertas para consultar en el teléfono</span><small>Disponible en CodeHub Android</small></div></div><figcaption><span>04</span><b>Clima</b><small>Pronóstico y alertas en la app</small></figcaption></figure>
+              <figure class="product-slide" data-title="CodeBeat" data-image-url=""><div class="product-shot"><img alt="Reproductor CodeBeat en CodeHub" loading="lazy"><div class="product-shot-empty"><span class="product-shot-icon product-shot-icon-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h3l2-7 4 12 2-8 2 3h3"/></svg></span><strong>CodeBeat</strong><span>Reproducción musical dentro de la app</span><small>Disponible en CodeHub Android</small></div></div><figcaption><span>05</span><b>CodeBeat</b><small>Música y funciones multimedia</small></figcaption></figure>
             </div></div>
-            <button class="product-carousel-arrow" type="button" data-carousel-next aria-label="Siguiente captura"><i class="fas fa-arrow-right"></i></button>
-            <div class="product-carousel-footer"><span id="app-carousel-count" aria-live="polite">01 / 05</span><div class="product-carousel-dots" id="app-carousel-dots" role="group" aria-label="Elegir captura"></div><span data-i18n="productGalleryHint">Desliza o usa las flechas</span></div>
+            <button class="product-carousel-arrow" type="button" data-carousel-next aria-label="Siguiente captura" data-i18n-title="productGalleryNext"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <div class="product-carousel-footer"><span id="app-carousel-count" aria-live="polite">01 / 05</span><div class="product-carousel-dots" id="app-carousel-dots" role="group" aria-label="Elegir captura" data-i18n-title="productGalleryChoose"></div><span data-i18n="productGalleryHint">Desliza o usa las flechas</span></div>
           </div>
         </div>
       </section>
       <section class="product-features" id="app-features" aria-labelledby="features-title">
         <div class="product-shell"><div class="product-section-heading"><div><p class="product-eyebrow" data-i18n="productFeaturesEyebrow">UNA APP, DISTINTAS ÁREAS</p><h2 id="features-title" data-i18n="productFeaturesTitle">Hecha para ser útil todos los días</h2></div><p data-i18n="productFeaturesIntro">Cada área tiene su propósito y su propio diseño dentro de CodeHub.</p></div>
           <div class="product-feature-list">
-            <article class="product-feature"><span class="product-feature-index">01</span><div class="product-feature-icon"><i class="fas fa-wand-magic-sparkles"></i></div><div><h3>JARVIS</h3><p data-i18n="productJarvisDesc">Asistente de voz y texto disponible dentro de la app móvil.</p></div><span class="product-feature-tag" data-i18n="productMobileOnly">Solo en la app</span></article>
-            <article class="product-feature"><span class="product-feature-index">02</span><div class="product-feature-icon"><i class="fas fa-bolt"></i></div><div><h3>CodeSu</h3><p data-i18n="productCodeSuDesc">Herramientas Android con CodeService y permisos administrados desde CodeSu.</p></div><span class="product-feature-tag">Android</span></article>
-            <article class="product-feature"><span class="product-feature-index">03</span><div class="product-feature-icon"><i class="fas fa-cloud-sun"></i></div><div><h3 data-i18n="productWeatherTitle">Clima y alertas</h3><p data-i18n="productWeatherDesc">Pronóstico y avisos pensados para consultar desde el teléfono.</p></div><span class="product-feature-tag" data-i18n="productMobileOnly">Solo en la app</span></article>
+            <article class="product-feature"><span class="product-feature-index">01</span><div class="product-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></div><div><h3>JARVIS</h3><p data-i18n="productJarvisDesc">Asistente de voz y texto disponible dentro de la app móvil.</p></div><span class="product-feature-tag" data-i18n="productMobileOnly">Solo en la app</span></article>
+            <article class="product-feature"><span class="product-feature-index">02</span><div class="product-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-13h-6z"/></svg></div><div><h3>CodeSu</h3><p data-i18n="productCodeSuDesc">Herramientas Android con CodeService y permisos administrados desde CodeSu.</p></div><span class="product-feature-tag">Android</span></article>
+            <article class="product-feature"><span class="product-feature-index">03</span><div class="product-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16.5" cy="7.5" r="3.5"/><path d="M4 15a5 5 0 0 1 9.6-2 4.5 4.5 0 0 1 6.4 4.2H4z"/></svg></div><div><h3 data-i18n="productWeatherTitle">Clima y alertas</h3><p data-i18n="productWeatherDesc">Pronóstico y avisos pensados para consultar desde el teléfono.</p></div><span class="product-feature-tag" data-i18n="productMobileOnly">Solo en la app</span></article>
             <article class="product-feature"><span class="product-feature-index">04</span><div class="product-feature-icon product-feature-icon-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h3l2-7 4 12 2-8 2 3h3"/></svg></div><div><h3>CodeBeat</h3><p data-i18n="productCodeBeatDesc">Reproductor musical integrado con una experiencia propia de CodeHub.</p></div><span class="product-feature-tag">Android</span></article>
           </div>
         </div>
       </section>
-      <section class="product-origin" id="app-origin" aria-labelledby="origin-title"><div class="product-shell product-origin-grid"><div><p class="product-eyebrow" data-i18n="productOriginEyebrow">EL COMIENZO</p><h2 id="origin-title" data-i18n="productOriginTitle">Una idea local, construida paso a paso</h2></div><div class="product-origin-copy"><p data-i18n="productOriginStory">CodeHub nació como un proyecto personal para reunir herramientas digitales en un solo lugar. Al llevarlo al teléfono, la idea creció: una app Android propia, con funciones cotidianas y módulos que se desarrollan según lo que necesitan sus usuarios.</p><p class="product-origin-place"><i class="fas fa-location-dot" aria-hidden="true"></i><span data-i18n="productOriginPlace">Diseñada y desarrollada desde San Luis Jilotepeque, Jalapa, Guatemala.</span></p></div></div></section>
-      <section class="product-tools" id="online-tools" aria-labelledby="tools-title"><div class="product-shell product-tools-card"><div class="product-tools-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3z"/><path d="m14 4 6 6"/></svg></div><div class="product-tools-copy"><p class="product-eyebrow" data-i18n="productToolsEyebrow">TAMBIÉN EN LA WEB</p><h2 id="tools-title" data-i18n="productToolsTitle">¿Buscas una herramienta rápida?</h2><p data-i18n="productToolsDesc">CodeHub mantiene una colección de utilidades en línea para visitantes. Ábrelas cuando las necesites, sin salir de tu navegador.</p></div><a class="product-button product-button-secondary" href="/tools"><span data-i18n="productToolsCta">Explorar herramientas</span><i class="fas fa-arrow-right" aria-hidden="true"></i></a></div></section>
+      <section class="product-origin" id="app-origin" aria-labelledby="origin-title"><div class="product-shell product-origin-grid"><div><p class="product-eyebrow" data-i18n="productOriginEyebrow">El comienzo</p><h2 id="origin-title" data-i18n="productOriginTitle">Una idea local, construida paso a paso</h2></div><div class="product-origin-copy"><p data-i18n="productOriginStory">CodeHub nació como un proyecto personal para reunir herramientas digitales en un solo lugar. Al llevarlo al teléfono, la idea creció: una app Android propia, con funciones cotidianas y módulos que se desarrollan según lo que necesitan sus usuarios.</p><p class="product-origin-place"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="productOriginPlace">Diseñada y desarrollada desde San Luis Jilotepeque, Jalapa, Guatemala.</span></p></div></div></section>
+      <section class="product-tools" id="online-tools" aria-labelledby="tools-title"><div class="product-shell product-tools-card"><div class="product-tools-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3z"/><path d="m14 4 6 6"/></svg></div><div class="product-tools-copy"><p class="product-eyebrow" data-i18n="productToolsEyebrow">TAMBIÉN EN LA WEB</p><h2 id="tools-title" data-i18n="productToolsTitle">¿Buscas una herramienta rápida?</h2><p data-i18n="productToolsDesc">CodeHub mantiene una colección de utilidades en línea para visitantes. Ábrelas cuando las necesites, sin salir de tu navegador.</p></div><a class="product-button product-button-secondary" href="/tools"><span data-i18n="productToolsCta">Explorar herramientas</span><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></a></div></section>
       <section class="product-contact" id="contact-developer" aria-labelledby="contact-title">
         <div class="product-shell product-contact-grid">
           <div class="product-contact-copy">
             <p class="product-eyebrow" data-i18n="productContactEyebrow">CONTACTO DIRECTO</p>
             <h2 id="contact-title" data-i18n="contactTitle">¿Tienes un proyecto en mente?</h2>
             <p data-i18n="contactSub">Escríbeme sobre CodeHub, una colaboración o una idea. Respondo personalmente.</p>
-            <a class="product-contact-email" href="mailto:wilson.e360labs@gmail.com"><i class="fas fa-envelope" aria-hidden="true"></i><span>wilson.e360labs@gmail.com</span></a>
+            <a class="product-contact-email" href="mailto:wilson.e360labs@gmail.com"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>wilson.e360labs@gmail.com</span></a>
           </div>
           <div class="contact-form-wrap">
             <form id="contact-form" onsubmit="sendEmail(event)" novalidate>
@@ -835,7 +848,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <div class="form-group"><label class="form-label" for="cf-subject" data-i18n="cfSubject">Asunto</label><select class="form-input form-select" id="cf-subject" name="subject"><option value="CodeHub">CodeHub</option><option value="Colaboración" data-i18n="productContactOpt2">Colaboración</option><option value="Otro" data-i18n="productContactOpt3">Otro</option></select></div>
               <div class="form-group"><label class="form-label" for="cf-msg" data-i18n="cfMsg">Mensaje</label><textarea class="form-input form-textarea" id="cf-msg" name="message" placeholder="Escribe tu mensaje…" data-i18n-placeholder="cfMsgPh" required rows="5" maxlength="500"></textarea><div class="form-err" id="err-msg"></div><div class="form-char"><span id="char-count">0</span>/500</div></div>
               <div class="cf-turnstile" data-sitekey="0x4AAAAAAClKd5T1R81GltW_" data-theme="dark" data-language="es" data-error-callback="tsContactError" id="turnstile-contact"></div>
-              <button type="submit" class="form-submit" id="form-submit"><span id="submit-text"><i class="fas fa-paper-plane" aria-hidden="true"></i> <span data-i18n="cfSubmit">Enviar mensaje</span></span><span id="submit-loading" style="display:none"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span data-i18n="cfSending">Enviando…</span></span></button>
+              <button type="submit" class="form-submit" id="form-submit"><span id="submit-text"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg> <span data-i18n="cfSubmit">Enviar mensaje</span></span><span id="submit-loading" style="display:none"><span class="product-contact-spinner" aria-hidden="true"></span> <span data-i18n="cfSending">Enviando…</span></span></button>
               <div id="form-feedback" class="form-feedback" role="status" aria-live="polite"></div>
             </form>
           </div>
@@ -3993,13 +4006,14 @@ const i18n = {
         // Header
         headerDesc: 'La app Android, su historia y sus herramientas',
         productEyebrow: 'CodeHub para Android · Guatemala',
-        productHeroTitle: 'Una app que crece con las necesidades de sus usuarios',
+        productNavLabel: 'Navegación de CodeHub', productNavApp: 'La app', productNavFeatures: 'Funciones', productNavOrigin: 'Historia', productNavTools: 'Herramientas', productNavContact: 'Contacto',
+        productHeroTitle: 'Herramientas Android, clima y entretenimiento en <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub reúne herramientas para el día a día, funciones avanzadas para Android y una experiencia que sigue evolucionando desde San Luis Jilotepeque.',
         productDownload: 'Descargar CodeHub', productSeeScreens: 'Ver la app', productMadeIn: 'Diseñada y desarrollada en Guatemala',
-        productPreviewLabel: 'TU ESPACIO DIGITAL', productPreviewSubtitle: 'Una app. Muchas posibilidades.', productPreviewWeather: 'Clima',
+        productPreviewDate: 'Tu espacio Android', productPreviewLabel: 'TODO EN UN SOLO LUGAR', productPreviewSubtitle: 'Hecho para tu Android', productPreviewSection: 'Explora CodeHub', productPreviewStatus: 'Cuatro áreas, una sola app', productPreviewWeather: 'Clima',
         productPreviewCaption: 'Vista conceptual · las capturas reales vienen a continuación',
         productGalleryEyebrow: 'EN EL TELÉFONO', productGalleryTitle: 'CodeHub, por dentro',
-        productGalleryIntro: 'Explora las pantallas principales. Las imágenes se agregarán cuando estén listos sus enlaces.', productGalleryHint: 'Desliza o usa las flechas',
+        productGalleryIntro: 'Explora las pantallas principales. Las imágenes se agregarán cuando estén listos sus enlaces.', productGalleryHint: 'Desliza o usa las flechas', productGalleryPrev: 'Captura anterior', productGalleryNext: 'Siguiente captura', productGalleryChoose: 'Elegir captura',
         productFeaturesEyebrow: 'UNA APP, DISTINTAS ÁREAS', productFeaturesTitle: 'Hecha para ser útil todos los días',
         productFeaturesIntro: 'Cada área tiene su propósito y su propio diseño dentro de CodeHub.',
         productJarvisDesc: 'Asistente de voz y texto disponible dentro de la app móvil.', productMobileOnly: 'Solo en la app',
@@ -4121,13 +4135,14 @@ const i18n = {
         // Header
         headerDesc: 'The Android app, its story and its tools',
         productEyebrow: 'CodeHub for Android · Guatemala',
-        productHeroTitle: 'An app that grows with its users',
+        productNavLabel: 'CodeHub navigation', productNavApp: 'The app', productNavFeatures: 'Features', productNavOrigin: 'Story', productNavTools: 'Tools', productNavContact: 'Contact',
+        productHeroTitle: 'Android tools, weather and entertainment in <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub brings together everyday tools, advanced Android features and an experience that keeps evolving from San Luis Jilotepeque.',
         productDownload: 'Download CodeHub', productSeeScreens: 'Explore the app', productMadeIn: 'Designed and built in Guatemala',
-        productPreviewLabel: 'YOUR DIGITAL SPACE', productPreviewSubtitle: 'One app. Many possibilities.', productPreviewWeather: 'Weather',
+        productPreviewDate: 'Your Android space', productPreviewLabel: 'ALL IN ONE PLACE', productPreviewSubtitle: 'Made for your Android', productPreviewSection: 'Explore CodeHub', productPreviewStatus: 'Four areas, one app', productPreviewWeather: 'Weather',
         productPreviewCaption: 'Concept preview · real screenshots will appear here',
         productGalleryEyebrow: 'ON YOUR PHONE', productGalleryTitle: 'Inside CodeHub',
-        productGalleryIntro: 'Explore the main screens. Images will be added when their links are ready.', productGalleryHint: 'Swipe or use the arrows',
+        productGalleryIntro: 'Explore the main screens. Images will be added when their links are ready.', productGalleryHint: 'Swipe or use the arrows', productGalleryPrev: 'Previous screenshot', productGalleryNext: 'Next screenshot', productGalleryChoose: 'Choose screenshot',
         productFeaturesEyebrow: 'ONE APP, DISTINCT AREAS', productFeaturesTitle: 'Built to be useful every day',
         productFeaturesIntro: 'Each area has its own purpose and design within CodeHub.',
         productJarvisDesc: 'Voice and text assistant available inside the mobile app.', productMobileOnly: 'Mobile app only',
@@ -5420,7 +5435,6 @@ if (_defMood) setAIMood(_defMood);
 <script src="/dist/assets/js/lazy-features.8414c42005.min.js" defer></script>
   <script src="/dist/assets/js/offline-queue.6b72f7a657.min.js" defer></script>
 <script src="/dist/assets/js/wx-oneui.ee9b944291.min.js" defer></script>
-<script src="/dist/assets/widgets/weather/weather-widget.73c63ba70a.min.js" defer></script>
 
 <script>
 /* Puntero nativo del sistema — sin cursor personalizado */
