@@ -97,7 +97,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     })();
     </script>
     <!-- ✅ CSP corregida: incluye todos los dominios necesarios para Google AdSense -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://challenges.cloudflare.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://unpkg.com https://maps.googleapis.com https://maps.gstatic.com https://www.googleapis.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; media-src 'self' https: blob:; img-src 'self' https: data: blob:; connect-src 'self' https://challenges.cloudflare.com https://*.challenges.cloudflare.com https://codehub-98s6.onrender.com wss://codehub-98s6.onrender.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.openweathermap.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com https://www.google-analytics.com https://www.googletagmanager.com https://res.cloudinary.com https://*.supabase.co https://*.basemaps.cartocdn.com https://*.arcgisonline.com https://*.tile.openstreetmap.org https://api.maptiler.com https://mt0.google.com https://mt1.google.com https://api.ipify.org https://ipapi.co https://ipwho.is; frame-src https://challenges.cloudflare.com https://www.youtube.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://*.supabase.co; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://challenges.cloudflare.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://unpkg.com https://maps.googleapis.com https://maps.gstatic.com https://www.googleapis.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; media-src 'self' https: blob:; img-src 'self' https: data: blob:; connect-src 'self' https://challenges.cloudflare.com https://*.challenges.cloudflare.com https://codehub-98s6.onrender.com wss://codehub-98s6.onrender.com https://api.github.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.openweathermap.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com https://www.google-analytics.com https://www.googletagmanager.com https://res.cloudinary.com https://*.supabase.co https://*.basemaps.cartocdn.com https://*.arcgisonline.com https://*.tile.openstreetmap.org https://api.maptiler.com https://mt0.google.com https://mt1.google.com https://api.ipify.org https://ipapi.co https://ipwho.is; frame-src https://challenges.cloudflare.com https://www.youtube.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>CodeHub — App Android de herramientas, clima y música | Guatemala</title>
     <meta name="description" content="CodeHub es una app Android creada en Guatemala con catorce áreas: CodeSu (CodeService, caché y debloater), CodeHub Store, JARVIS, clima con alertas de sismos, CodeBeat, CodeStream, widgets y escudo DNS. Descarga el APK y usa las 40 herramientas web gratis.">
     <meta name="keywords" content="CodeHub, CodeHub Android, descargar CodeHub APK, app Android Guatemala, herramientas online gratis, clima Guatemala, reproductor de música Android, CodeSu, CodeBeat, CodeHub Store, JARVIS IA, debloater Android">
@@ -830,8 +830,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <h1 id="product-title" data-i18n="productHeroTitle">Catorce áreas, una sola <span class="product-accent-word">CodeHub</span></h1>
             <p class="product-lead" data-i18n="productHeroLead">CodeHub reúne el motor Android con CodeService, la tienda de apps open source, el asistente JARVIS, clima con alertas de sismos, música, widgets y más. Todo en una app hecha en San Luis Jilotepeque.</p>
             <div class="product-actions">
-              <a class="product-button product-button-primary" href="#" id="hero-install-apk" onclick="installCodeHubAPK(event)"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg><span data-i18n="productDownload">Descargar CodeHub</span></a>
+              <a class="product-button product-button-primary" href="#" id="hero-install-apk" onclick="installCodeHubAPK(event)"><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg><span data-i18n="productDownload" data-apk-label>Descargar CodeHub</span></a>
               <a class="product-button product-button-secondary" href="#app-gallery"><span data-i18n="productSeeScreens">Ver la app</span><svg class="product-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m0 0 6-6m-6 6-6-6"/></svg></a>
+            </div>
+            <div class="product-apk-box" id="hero-apk-info">
+              <p class="product-apk-status" data-apk-status aria-live="polite">Detectando tu dispositivo…</p>
+              <a class="product-apk-manual" data-apk-manual href="https://github.com/wilson360-labs/CodeHub/releases/latest" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga manual en GitHub Releases</a>
             </div>
             <div class="product-meta"><span>Android</span><span>·</span><span data-i18n="productMadeIn">Diseñada y desarrollada en Guatemala</span></div>
           </div>
@@ -3214,6 +3218,7 @@ async function chNotifWeatherCheck(lat, lon) {
 <script src="/dist/assets/js/script.40e4e0e08a.min.js"></script>
 <script src="/dist/assets/js/codehub-product.19ec5c4a5e.min.js" defer></script>
 <script src="/dist/assets/js/product-motion.fb499c6a5d.min.js" defer></script>
+<script src="/dist/assets/js/apk-download.ed1b27a6b9.min.js" defer></script>
 
 <!-- EmailJS SDK — self-host local (sin depender del CDN en el APK/WebView) -->
 <script src="js/emailjs.min.js?v=20260831"></script>
@@ -4123,6 +4128,7 @@ const i18n = {
         productHeroTitle: 'Catorce áreas, una sola <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub reúne el motor Android con CodeService, la tienda de apps open source, el asistente JARVIS, clima con alertas de sismos, música, widgets y más. Todo en una app hecha en San Luis Jilotepeque.',
         productDownload: 'Descargar CodeHub', productSeeScreens: 'Ver la app', productMadeIn: 'Diseñada y desarrollada en Guatemala',
+        productApkDetecting: 'Detectando tu dispositivo…', productApkManual: 'Descarga manual en GitHub Releases',
         productPreviewDate: 'Tu espacio Android', productPreviewLabel: 'TODO EN UN SOLO LUGAR', productPreviewSubtitle: 'Hecho para tu Android', productPreviewSection: 'Explora CodeHub', productPreviewStatus: 'Catorce áreas, una sola app', productPreviewWeather: 'Clima',
         productPreviewCaption: 'Vista conceptual · las capturas reales vienen a continuación',
         productGalleryEyebrow: 'EN EL TELÉFONO', productGalleryTitle: 'CodeHub, por dentro',
@@ -4285,6 +4291,7 @@ const i18n = {
         productHeroTitle: 'Fourteen areas, one <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub brings together the Android engine with CodeService, the open-source app store, the JARVIS assistant, weather with earthquake alerts, music, widgets and more. All in one app built in San Luis Jilotepeque.',
         productDownload: 'Download CodeHub', productSeeScreens: 'Explore the app', productMadeIn: 'Designed and built in Guatemala',
+        productApkDetecting: 'Detecting your device…', productApkManual: 'Manual download on GitHub Releases',
         productPreviewDate: 'Your Android space', productPreviewLabel: 'ALL IN ONE PLACE', productPreviewSubtitle: 'Made for your Android', productPreviewSection: 'Explore CodeHub', productPreviewStatus: 'Fourteen areas, one app', productPreviewWeather: 'Weather',
         productPreviewCaption: 'Concept preview · real screenshots will appear here',
         productGalleryEyebrow: 'ON YOUR PHONE', productGalleryTitle: 'Inside CodeHub',
@@ -4531,15 +4538,17 @@ document.addEventListener('DOMContentLoaded', () => {
       <div id="app-steps-desktop" style="display:none;margin-bottom:1rem;padding:.7rem;border:1px dashed rgba(47,128,237,.25);border-radius:10px;background:rgba(47,128,237,.04)">
         <div style="font-size:.68rem;font-weight:700;color:#60a5fa;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.04em">Instalar en tu móvil</div>
         <div style="font-size:.72rem;color:var(--text-soft,#aaa);line-height:1.6">
-          Abre esta página en el navegador de tu <strong style="color:#fff">celular Android</strong> y toca "Descargar APK".<br>
+          Descarga el <strong style="color:#fff">APK universal</strong> (sirve en cualquier teléfono o emulador) o abre esta página en el navegador de tu <strong style="color:#fff">celular Android</strong> para recibir el APK de tu arquitectura.<br>
           En <strong style="color:#fff">iPhone</strong>: abre en Safari → Compartir → Añadir a pantalla de inicio.
         </div>
       </div>
       <!-- Buttons -->
       <div style="display:flex;gap:.5rem">
-        <button id="app-install-btn" onclick="appInstallAction()" style="flex:1;padding:.65rem 1rem;background:linear-gradient(135deg,#7c4dff,#2f80ed);color:#fff;border:none;border-radius:var(--radius-sm,10px);font-weight:700;font-size:.82rem;cursor:pointer;transition:filter .15s">Descargar APK</button>
+        <button id="app-install-btn" onclick="appInstallAction(event)" style="flex:1;padding:.65rem 1rem;background:linear-gradient(135deg,#7c4dff,#2f80ed);color:#fff;border:none;border-radius:var(--radius-sm,10px);font-weight:700;font-size:.82rem;cursor:pointer;transition:filter .15s">Descargar APK</button>
         <button onclick="appInstallDismiss()" style="padding:.65rem 1rem;background:rgba(255,255,255,.06);color:var(--muted,#888);border:1px solid rgba(255,255,255,.08);border-radius:var(--radius-sm,10px);font-size:.82rem;cursor:pointer">Ahora no</button>
       </div>
+      <p class="apk-download-status" data-apk-status aria-live="polite">Detectando tu dispositivo…</p>
+      <a class="apk-download-manual" data-apk-manual href="https://github.com/wilson360-labs/CodeHub/releases/latest" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga manual en GitHub Releases</a>
     </div>
   </div>
 
@@ -4568,59 +4577,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   window.addEventListener('appinstalled', () => { window.__deferredPrompt = null; });
 
-  // El backend entrega el asset exacto de la última release de CodeHub;
-  // la copia opcional a Supabase se usa solo si cabe en su límite.
-  // Los APK por ABI reducen la descarga; universal queda como respaldo.
-  const APK_ASSETS = {
-    'arm64-v8a': 'app-release-arm64-v8a.apk',
-    'armeabi-v7a': 'app-release-armeabi-v7a.apk',
-    x86_64: 'app-release-x86_64.apk',
-    x86: 'app-release-x86.apk',
-    universal: 'app-release-signed.apk'
-  };
-  let selectedCodeHubApkAbi = 'universal';
-  let recommendedCodeHubApkAbi = 'universal';
-  let codeHubApkAbiDetected = false;
-
-  async function detectCodeHubApkAbi() {
-    let abis = '';
-    try {
-      if (typeof CodeHubNative !== 'undefined' && typeof CodeHubNative.getSupportedAbis === 'function') {
-        abis = CodeHubNative.getSupportedAbis() || '';
-      }
-    } catch {}
-    if (!abis && navigator.userAgentData?.getHighEntropyValues) {
-      try {
-        const data = await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness']);
-        if (data.architecture === 'arm' && data.bitness === '64') abis = 'arm64-v8a';
-        else if (data.architecture === 'arm') abis = 'armeabi-v7a';
-        else if (data.architecture === 'x86' && data.bitness === '64') abis = 'x86_64';
-        else if (data.architecture === 'x86') abis = 'x86';
-      } catch {}
-    }
-    if (!abis) {
-      const ua = (navigator.userAgent || '').toLowerCase();
-      if (/arm64|aarch64|armv8/.test(ua)) abis = 'arm64-v8a';
-      else if (/armv7|armeabi/.test(ua)) abis = 'armeabi-v7a';
-      else if (/x86_64|amd64/.test(ua)) abis = 'x86_64';
-      else if (/i686|i386|x86/.test(ua)) abis = 'x86';
-    }
-    recommendedCodeHubApkAbi = /arm64-v8a|aarch64/.test(abis) ? 'arm64-v8a'
-      : /armeabi-v7a|armv7/.test(abis) ? 'armeabi-v7a'
-      : /x86_64|amd64/.test(abis) ? 'x86_64'
-      : /x86|i686|i386/.test(abis) ? 'x86' : 'universal';
-    codeHubApkAbiDetected = true;
-    return recommendedCodeHubApkAbi;
-  }
-
-  async function getAPKUrl() {
-    if (!codeHubApkAbiDetected) {
-      const detectedAbi = await detectCodeHubApkAbi();
-      selectedCodeHubApkAbi = detectedAbi;
-    }
-    const asset = APK_ASSETS[selectedCodeHubApkAbi] || APK_ASSETS.universal;
-    return BACKEND_URL + '/api/download/' + encodeURIComponent(asset);
-  }
+  // El APK se resuelve en js/apk-download.js consultando GitHub Releases
+  // (asset por arquitectura + respaldo universal). No hay nombres de
+  // versión fijos aquí, así que una release nueva no produce 404.
 
 
   function isPublicInstallPage() {
@@ -4647,11 +4606,10 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('app-install-title').textContent = '\uD83D\uDCF1 Instalar CodeHub';
       document.getElementById('app-install-sub').textContent = 'App nativa Android \u2014 APK firmado';
       btn.textContent = 'Descargar APK';
-      detectCodeHubApkAbi().then(abi => { selectedCodeHubApkAbi = abi; });
     } else {
       document.getElementById('app-install-title').textContent = '\uD83D\uDCF1 Instalar CodeHub';
-      document.getElementById('app-install-sub').textContent = 'Abre esta p\u00E1gina en tu celular';
-      btn.textContent = 'Copiar link';
+      document.getElementById('app-install-sub').textContent = 'APK universal para PC, emulador o teléfono';
+      btn.textContent = 'Descargar APK universal';
     }
     overlay.style.display = 'flex';
   }
@@ -4662,28 +4620,16 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('ch_install_dismissed', '1');
   }
 
-  async function appInstallAction() {
-    const btn = document.getElementById('app-install-btn');
+  async function appInstallAction(ev) {
+    const source = ev && (ev.currentTarget || ev.target);
+    const btn = (source && source.closest ? source.closest('a,button') : source) ||
+      document.getElementById('app-install-btn');
     if (_isIOS) { appInstallDismiss(); return; }
-    if (!_isMobile) {
-      try { await navigator.clipboard.writeText(window.location.href); if (typeof toast === 'function') toast('\uD83D\uDCCB Link copiado \u2014 \u00E1brelo en tu celular'); } catch {}
-      appInstallDismiss();
+    if (window.CodeHubApk && typeof window.CodeHubApk.download === 'function') {
+      await window.CodeHubApk.download({ button: btn });
       return;
     }
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Descargando...';
-    btn.disabled = true;
-    try {
-      const url = await getAPKUrl();
-      if (url) {
-        window.location.href = url;
-        if (typeof toast === 'function') toast('\uD83D\uDCF1 APK descargado \u2014 abre el archivo para instalar', 'success', 5000);
-      } else { showAPKGuide(); }
-    } catch (e) { showAPKGuide(); }
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.style.background = '';
-      btn.textContent = _isAndroid ? 'Descargar APK' : 'Entendido';
-    }, 3000);
+    showAPKGuide();
   }
 
   window.appInstallShow = appInstallShow;
@@ -4756,13 +4702,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const overlay = document.createElement('div');
     overlay.id = 'apk-guide-overlay';
     overlay.className = 'perms-overlay';
-    overlay.innerHTML = '<div class="perms-card"><div class="perms-card-glow"></div><div class="perms-card-header"><div class="perms-card-icon">\uD83D\uDCF1</div><h2>Instalar CodeHub</h2><p>App nativa Android \u2014 sin navegador, sin restricciones</p></div><div class="apk-guide-steps"><div class="apk-step"><span class="apk-step-num">1</span><span>Toca <strong>Descargar APK</strong></span></div><div class="apk-step"><span class="apk-step-num">2</span><span>Abre el archivo descargado</span></div><div class="apk-step"><span class="apk-step-num">3</span><span>Acepta instalar desde fuentes desconocidas</span></div><div class="apk-step"><span class="apk-step-num">4</span><span>\u00A1CodeHub se instala como app nativa!</span></div></div><div class="perms-card-actions"><button class="perms-btn perms-btn-primary" onclick="appInstallAction()"><i class="fas fa-download"></i> Descargar APK</button><button class="perms-btn perms-btn-secondary" onclick="this.closest(\'.perms-overlay\')?.classList.remove(\'active\');setTimeout(()=>this.closest(\'.perms-overlay\')?.remove(),400)">Cerrar</button></div></div>';
+    overlay.innerHTML = '<div class="perms-card"><div class="perms-card-glow"></div><div class="perms-card-header"><div class="perms-card-icon">\uD83D\uDCF1</div><h2>Instalar CodeHub</h2><p>App nativa Android \u2014 sin navegador, sin restricciones</p></div><div class="apk-guide-steps"><div class="apk-step"><span class="apk-step-num">1</span><span>Toca <strong>Descargar APK</strong></span></div><div class="apk-step"><span class="apk-step-num">2</span><span>Abre el archivo descargado</span></div><div class="apk-step"><span class="apk-step-num">3</span><span>Acepta instalar desde fuentes desconocidas</span></div><div class="apk-step"><span class="apk-step-num">4</span><span>\u00A1CodeHub se instala como app nativa!</span></div></div><div class="perms-card-actions"><button class="perms-btn perms-btn-primary" onclick="appInstallAction(event)"><i class="fas fa-download"></i> Descargar APK</button><button class="perms-btn perms-btn-secondary" onclick="this.closest(\'.perms-overlay\')?.classList.remove(\'active\');setTimeout(()=>this.closest(\'.perms-overlay\')?.remove(),400)">Cerrar</button></div></div>';
     document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('active'));
     overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.classList.remove('active'); setTimeout(() => overlay.remove(), 400); } });
   }
 
-  function installCodeHubAPK(e) { if (e) e.preventDefault(); if (_isIOS) { appInstallShow(); return; } appInstallAction(); }
+  function installCodeHubAPK(e) { if (e) e.preventDefault(); if (_isIOS) { appInstallShow(); return; } appInstallAction(e); }
   function hidePWA() {}
   function showPWA() { appInstallShow(); }
   function installPWA() { appInstallAction(); }

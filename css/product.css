@@ -164,6 +164,30 @@
 .product-meta { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.5rem; color: var(--product-muted-2); font-size: .82rem; }
 .product-meta span:first-child { color: var(--product-blue); }
 
+/* ── Descarga del APK: estado detectado + enlace manual ───────── */
+.product-apk-box { display: grid; gap: .35rem; margin-top: .9rem; max-width: 560px; }
+.product-apk-status { margin: 0; color: var(--product-muted-2); font-size: .8rem; line-height: 1.5; }
+.product-apk-status.is-ready { color: var(--product-sage); }
+.product-apk-status.is-error { color: var(--product-clay); }
+.product-apk-manual,
+.apk-download-manual {
+  width: fit-content;
+  color: var(--product-muted);
+  font-size: .78rem;
+  line-height: 1.5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.product-apk-manual:hover,
+.apk-download-manual:hover { color: var(--product-accent); }
+.product-apk-manual.is-highlight,
+.apk-download-manual.is-highlight { color: var(--product-accent); font-weight: 650; }
+.product-button.is-loading { cursor: progress; opacity: .8; pointer-events: none; }
+.apk-download-status { margin: .75rem 0 0; color: var(--muted, #888); font-size: .72rem; line-height: 1.5; }
+.apk-download-status.is-ready { color: #22c55e; }
+.apk-download-status.is-error { color: #f87171; }
+.apk-download-manual { display: inline-block; margin-top: .35rem; font-size: .72rem; }
+
 /* ── Teléfono / preview ───────────────────────────────────────── */
 .product-hero-art { position: relative; display: grid; place-items: center; isolation: isolate; }
 .product-hero-art::before {
