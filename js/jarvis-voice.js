@@ -533,9 +533,9 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 229, 255, .25);
-  background: rgba(0, 229, 255, .08);
-  color: var(--c, #00e5ff);
+  border: 1px solid rgba(247,208,138, .25);
+  background: rgba(247,208,138, .08);
+  color: var(--c, #f7d08a);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -546,14 +546,14 @@
   overflow: hidden;
 }
 #jarvis-mic-btn:hover {
-  background: rgba(0, 229, 255, .16);
-  border-color: rgba(0, 229, 255, .5);
+  background: rgba(247,208,138, .16);
+  border-color: rgba(247,208,138, .5);
   transform: scale(1.06);
 }
 #jarvis-mic-btn.jarvis-mic-active {
   background: rgba(255, 69, 0, .18);
   border-color: rgba(255, 69, 0, .7);
-  color: #2f80ed;
+  color: #d98a1f;
   box-shadow: 0 0 16px rgba(255, 69, 0, .35);
   animation: jarvis-mic-pulse 1.4s ease-in-out infinite;
 }
@@ -569,7 +569,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(47,128,237,.3) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(217,138,31,.3) 0%, transparent 70%);
   opacity: 0;
   transform: scale(0);
   transition: none;
@@ -607,7 +607,7 @@
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
-.jarvis-voice-toast.error  { border-color: rgba(47,128,237,.5); color: #ff9a7a; }
-.jarvis-voice-toast.warn   { border-color: rgba(56,189,248,.5); color: var(--a, #38bdf8); }
+.jarvis-voice-toast.error  { border-color: rgba(217,138,31,.5); color: #ff9a7a; }
+.jarvis-voice-toast.warn   { border-color: rgba(240,185,90,.5); color: var(--a, #f0b95a); }
 
 ═══════════════════════════════════════════════════════════ */

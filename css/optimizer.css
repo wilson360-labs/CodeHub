@@ -138,8 +138,8 @@
 .opt-row-r span { color: var(--muted); }
 
 .opt-note {
-  background: rgba(56,189,248,.07);
-  border: 1px solid rgba(56,189,248,.18);
+  background: rgba(240,185,90,.07);
+  border: 1px solid rgba(240,185,90,.18);
   border-radius: 11px;
   padding: .7rem .8rem;
   font-size: .76rem;
@@ -180,7 +180,7 @@
   width: 1.35rem;
   height: 1.35rem;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--a, #6366f1), #4f46e5);
+  background: linear-gradient(135deg, var(--a, #d98a1f), #d98a1f);
   color: #fff;
   font-size: .68rem;
   font-weight: 700;

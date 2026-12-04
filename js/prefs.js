@@ -23,6 +23,14 @@
     } catch (e) { return DEFAULTS[key]; }
   }
 
+  function hexToRgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(h)) return '240, 185, 90';
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255);
+  }
+
   function deepen(hex) {
     var h = String(hex || '').replace('#', '');
     if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(h)) return '#2563eb';
@@ -52,10 +60,16 @@
       el.style.setProperty('--accent', accent);
       el.style.setProperty('--primary', accent);
       el.style.setProperty('--primary-deep', deepen(accent));
+      el.style.setProperty('--gold', accent);
+      el.style.setProperty('--accent-rgb', hexToRgb(accent));
+      el.style.setProperty('--primary-rgb', hexToRgb(accent));
     } else {
       el.style.removeProperty('--accent');
       el.style.removeProperty('--primary');
       el.style.removeProperty('--primary-deep');
+      el.style.removeProperty('--gold');
+      el.style.removeProperty('--accent-rgb');
+      el.style.removeProperty('--primary-rgb');
     }
     markPanel();
   }

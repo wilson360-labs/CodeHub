@@ -46,7 +46,7 @@
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
       --bg: #05050f; --surface: #0c0c1e;
-      --primary: #2f80ed; --accent: #38bdf8; --cyan: #00e5ff; --green: #00e676;
+      --primary: #d98a1f; --accent: #f0b95a; --cyan: #f7d08a; --green: #00e676;
       --text: #f0f0fa; --muted: rgba(240,240,250,.45);
       --border: rgba(255,255,255,.08);
       --font: 'Syne', sans-serif; --mono: 'JetBrains Mono', monospace;
@@ -57,14 +57,14 @@
     }
     body::before {
       content: ''; position: fixed; inset: 0;
-      background-image: linear-gradient(rgba(47,128,237,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(47,128,237,.025) 1px, transparent 1px);
+      background-image: linear-gradient(rgba(217,138,31,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(217,138,31,.025) 1px, transparent 1px);
       background-size: 50px 50px; pointer-events: none; z-index: 0;
     }
 
     /* ── HEADER ── */
     .cv-header {
       background: rgba(5,5,15,.95); backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(47,128,237,.15);
+      border-bottom: 1px solid rgba(217,138,31,.15);
       padding: .8rem 2rem;
       display: flex; align-items: center; justify-content: space-between;
       position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: .6rem;
@@ -102,18 +102,18 @@
 
     /* ── HERO SECTION ── */
     .cv-hero {
-      background: linear-gradient(135deg, rgba(47,128,237,.12), rgba(108,58,245,.08), rgba(0,229,255,.06));
+      background: linear-gradient(135deg, rgba(217,138,31,.12), rgba(217,138,31,.08), rgba(247,208,138,.06));
       border-bottom: 1px solid var(--border);
       padding: 2.5rem 2.5rem 2rem;
       display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap;
     }
     .cv-avatar {
       width: 90px; height: 90px; border-radius: 50%;
-      background: linear-gradient(135deg, var(--primary), #6c3af5);
-      border: 3px solid rgba(47,128,237,.4);
+      background: linear-gradient(135deg, var(--primary), #d98a1f);
+      border: 3px solid rgba(217,138,31,.4);
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0; overflow: hidden;
-      box-shadow: 0 0 32px rgba(47,128,237,.3);
+      box-shadow: 0 0 32px rgba(217,138,31,.3);
     }
     .cv-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
     .cv-hero-info { flex: 1; min-width: 200px; }
@@ -165,7 +165,7 @@
       font-family: var(--mono); font-size: .65rem; letter-spacing: .18em;
       text-transform: uppercase; color: var(--primary);
       margin-bottom: 1rem; padding-bottom: .4rem;
-      border-bottom: 1px solid rgba(47,128,237,.2);
+      border-bottom: 1px solid rgba(217,138,31,.2);
       display: flex; align-items: center; gap: .4rem;
     }
 
@@ -207,7 +207,7 @@
     /* Idiomas */
     .cv-lang-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
     .cv-lang-name { font-size: .82rem; }
-    .cv-lang-level { font-size: .65rem; font-family: var(--mono); color: var(--accent); background: rgba(56,189,248,.1); padding: .1rem .5rem; border-radius: 20px; }
+    .cv-lang-level { font-size: .65rem; font-family: var(--mono); color: var(--accent); background: rgba(240,185,90,.1); padding: .1rem .5rem; border-radius: 20px; }
 
     /* Footer del CV */
     .cv-footer {
@@ -220,7 +220,7 @@
     /* Toast */
     #toast {
       position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(20px);
-      background: rgba(15,15,30,.97); border: 1px solid rgba(56,189,248,.3);
+      background: rgba(15,15,30,.97); border: 1px solid rgba(240,185,90,.3);
       color: var(--text); padding: .65rem 1.4rem; border-radius: 12px;
       font-size: .82rem; font-family: var(--mono);
       opacity: 0; transition: all .3s; z-index: 9999; white-space: nowrap;
@@ -267,7 +267,7 @@
 
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://wilson360-labs.vercel.app/cv">
-  <meta name="theme-color" content="#2f80ed">
+  <meta name="theme-color" content="#d98a1f">
   <meta property="og:type" content="profile">
   <meta property="og:url" content="https://wilson360-labs.vercel.app/cv">
   <meta property="og:title" content="CV — Wilson.E | Desarrollador Web Full Stack Guatemala">
@@ -290,9 +290,9 @@
   <div class="cv-logo">// wilson.cv · 2026</div>
   <div class="cv-actions">
     <a href="/" class="btn-back"><i class="fas fa-arrow-left"></i> Portfolio</a>
-    <a href="/cv-generador" class="btn-dl" style="background:rgba(124,45,255,.15);border:1px solid rgba(124,45,255,.35);color:#c7a5ff"><i class="fas fa-wand-magic-sparkles"></i> Crear tu CV con IA</a>
+    <a href="/cv-generador" class="btn-dl" style="background:rgba(217,160,143,.15);border:1px solid rgba(217,160,143,.35);color:#c7a5ff"><i class="fas fa-wand-magic-sparkles"></i> Crear tu CV con IA</a>
     <button class="btn-dl" onclick="downloadCV()"><i class="fas fa-download"></i> Descargar PDF</button>
-    <button class="btn-dl" style="background:rgba(0,229,255,.15);border:1px solid rgba(0,229,255,.3);color:var(--cyan)" onclick="shareCV()"><i class="fas fa-share-nodes"></i> Compartir</button>
+    <button class="btn-dl" style="background:rgba(247,208,138,.15);border:1px solid rgba(247,208,138,.3);color:var(--cyan)" onclick="shareCV()"><i class="fas fa-share-nodes"></i> Compartir</button>
   </div>
 </div>
 
@@ -460,11 +460,11 @@ document.getElementById('cv-date').textContent =
 
 // ── SKILLS BARS ──────────────────────────────────────────
 const skills = [
-  { name: 'HTML / CSS',        icon: 'fab fa-html5',       pct: 90, color: '#2f80ed' },
-  { name: 'JavaScript',        icon: 'fab fa-js',          pct: 78, color: '#38bdf8' },
+  { name: 'HTML / CSS',        icon: 'fab fa-html5',       pct: 90, color: '#d98a1f' },
+  { name: 'JavaScript',        icon: 'fab fa-js',          pct: 78, color: '#f0b95a' },
   { name: 'Node.js / Express', icon: 'fab fa-node-js',     pct: 72, color: '#00e676' },
-  { name: 'Python',            icon: 'fab fa-python',      pct: 65, color: '#00e5ff' },
-  { name: 'MongoDB',           icon: 'fas fa-database',    pct: 68, color: '#a855f7' },
+  { name: 'Python',            icon: 'fab fa-python',      pct: 65, color: '#f7d08a' },
+  { name: 'MongoDB',           icon: 'fas fa-database',    pct: 68, color: '#d9a08f' },
   { name: 'Git / Deploy',      icon: 'fab fa-git-alt',     pct: 75, color: '#22c55e' },
 ];
 const grid = document.getElementById('skills-grid');
@@ -543,8 +543,8 @@ function copyUrl(url) {
 <footer>
   <a href="/">&lt;Wilson.E/&gt;</a> · CV · <a href="/privacy">Privacidad</a> · <a href="/terms">Términos</a> · <a href="/guias">Guías</a>
 </footer>
-<script src="../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../js/consent-banner.js?v=20261204b" defer></script>
 <script src="../js/connection-alert.js?v=20260810a" defer></script>
-<script src="../js/sw-update.js?v=20261015a" defer></script>
+<script src="../js/sw-update.js?v=20261204b" defer></script>
 </body>
 </html>

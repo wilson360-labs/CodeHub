@@ -68,19 +68,19 @@
 
   function typeColor(type) {
     var colors = {
-      app_update:   'rgba(47,128,237,.16)',
-      weather:      'rgba(56,189,248,.16)',
+      app_update:   'rgba(217,138,31,.16)',
+      weather:      'rgba(240,185,90,.16)',
       announcement: 'rgba(234,179,8,.14)',
       system:       'rgba(139,92,246,.16)',
       activity:     'rgba(34,197,94,.14)',
       security:     'rgba(248,113,113,.14)',
-      release:      'rgba(168,85,247,.18)',
+      release:      'rgba(217,160,143,.18)',
       feature:      'rgba(34,197,94,.16)',
-      fix:          'rgba(59,130,246,.16)',
+      fix:          'rgba(217,138,31,.16)',
       maintenance:  'rgba(234,179,8,.16)',
       seismic:      'rgba(234,88,12,.16)',
     };
-    return colors[type] || 'rgba(47,128,237,.12)';
+    return colors[type] || 'rgba(217,138,31,.12)';
   }
 
   // ── Badge (no leídas) ────────────────────────────────

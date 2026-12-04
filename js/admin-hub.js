@@ -196,7 +196,7 @@ function previewLink(input, spanId) {
 
   if (converted !== raw) {
     // Link convertible — mostrar resultado
-    span.innerHTML = `${platformBadge}<span style="color:#00e5ff;font-size:.55rem">⚡ Convertido →</span> <span style="opacity:.6;font-size:.52rem;word-break:break-all">${escapeHtml(converted)}</span>`;
+    span.innerHTML = `${platformBadge}<span style="color:#f7d08a;font-size:.55rem">⚡ Convertido →</span> <span style="opacity:.6;font-size:.52rem;word-break:break-all">${escapeHtml(converted)}</span>`;
   } else if (info.direct === false) {
     // Plataforma sin descarga directa
     span.innerHTML = `${platformBadge}<span style="color:var(--a);font-size:.55rem">⚠️ Sin descarga directa — el usuario verá la página de ${escapeHtml(info.label)}</span>`;
@@ -833,7 +833,7 @@ function renderLiveFeed(data) {
     wfBox.innerHTML = wfList.map(f => {
       const r = workflows[f];
       if (!r) return `<div class="live-wf"><span style="font-size:1rem">🤖</span><span class="wfn">${escapeHtml(f)}</span><span class="wfr">sin runs</span></div>`;
-      const run = r.status === 'in_progress' ? `<span class="pulse" style="color:#38bdf8">●</span>` : (r.conclusion === 'success' ? '✅' : (r.conclusion ? '❌' : '⚠️'));
+      const run = r.status === 'in_progress' ? `<span class="pulse" style="color:#f0b95a">●</span>` : (r.conclusion === 'success' ? '✅' : (r.conclusion ? '❌' : '⚠️'));
       return `
         <div class="live-wf">
           <span style="font-size:1rem">${run}</span>
@@ -1802,7 +1802,7 @@ function renderApps() {
         <div id="img-hint-${app.appId}" style="font-size:.55rem;color:var(--muted);margin-top:.2rem;word-break:break-all"></div>
         <div style="display:flex;gap:.3rem;margin-top:.35rem">
           <input class="ver-input" type="text" id="srcurl-${app.appId}" placeholder="🔗 Repo GitHub / F-Droid / Play Store / imagen" style="flex:1;font-size:.55rem">
-          <button onclick="extractIcon('${app.appId}')" id="extract-btn-${app.appId}" title="Extraer el ícono real y subirlo a img/ en tu repo" style="padding:.28rem .5rem;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);color:var(--c);font-family:var(--mono);font-size:.55rem;cursor:pointer;white-space:nowrap;flex-shrink:0">
+          <button onclick="extractIcon('${app.appId}')" id="extract-btn-${app.appId}" title="Extraer el ícono real y subirlo a img/ en tu repo" style="padding:.28rem .5rem;border-radius:8px;background:rgba(247,208,138,.08);border:1px solid rgba(247,208,138,.2);color:var(--c);font-family:var(--mono);font-size:.55rem;cursor:pointer;white-space:nowrap;flex-shrink:0">
             <i class="fas fa-download"></i> Extraer
           </button>
         </div>
@@ -1841,7 +1841,7 @@ function renderApps() {
           <i class="fas fa-save"></i> Guardar
         </button>
         <label style="cursor:pointer;display:block">
-          <span style="display:flex;align-items:center;justify-content:center;gap:.35rem;padding:.3rem .5rem;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);color:var(--c);font-family:var(--mono);font-size:.6rem;font-weight:700">
+          <span style="display:flex;align-items:center;justify-content:center;gap:.35rem;padding:.3rem .5rem;border-radius:8px;background:rgba(247,208,138,.08);border:1px solid rgba(247,208,138,.2);color:var(--c);font-family:var(--mono);font-size:.6rem;font-weight:700">
             <i class="fas fa-cloud-arrow-up"></i> APK → Storage
           </span>
           <input type="file" accept=".apk" style="display:none" onchange="uploadAPK('${app.appId}','main',this)">
@@ -2305,7 +2305,7 @@ function renderAddForm() {
     <div class="card" style="max-width:640px">
       <div style="margin-bottom:1rem">
         <label style="font-family:var(--mono);font-size:.58rem;color:var(--muted);display:block;margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.08em">Catálogo</label>
-        <div id="dest-hint" style="font-size:.68rem;color:var(--c, #00e5ff);padding:.55rem .75rem;border-radius:10px;background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.18)"><i class="fab fa-github"></i> Todas las apps se publican en el catálogo <strong>Open Source</strong> (aparecen en /opensource y activan el monitor automático de GitHub Releases).</div>
+        <div id="dest-hint" style="font-size:.68rem;color:var(--c, #f7d08a);padding:.55rem .75rem;border-radius:10px;background:rgba(247,208,138,.06);border:1px solid rgba(247,208,138,.18)"><i class="fab fa-github"></i> Todas las apps se publican en el catálogo <strong>Open Source</strong> (aparecen en /opensource y activan el monitor automático de GitHub Releases).</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin-bottom:1rem">
         <div>
@@ -2350,7 +2350,7 @@ function renderAddForm() {
           <div id="new-imagen-hint" style="font-size:.62rem;color:var(--muted);margin-top:.35rem"></div>
           <div style="display:flex;gap:.5rem;margin-top:.5rem">
             <input class="ver-input" type="text" id="new-srcurl" placeholder="🔗 O pegá acá: repo GitHub / F-Droid / Play Store / imagen" style="flex:1">
-            <button type="button" onclick="extractIconNew()" id="extract-btn-new" title="Extraer el ícono real y subirlo a img/ en tu repo (necesita el AppId cargado arriba)" style="padding:.4rem .7rem;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);color:var(--c);font-family:var(--mono);font-size:.62rem;cursor:pointer;white-space:nowrap">
+            <button type="button" onclick="extractIconNew()" id="extract-btn-new" title="Extraer el ícono real y subirlo a img/ en tu repo (necesita el AppId cargado arriba)" style="padding:.4rem .7rem;border-radius:8px;background:rgba(247,208,138,.08);border:1px solid rgba(247,208,138,.2);color:var(--c);font-family:var(--mono);font-size:.62rem;cursor:pointer;white-space:nowrap">
               <i class="fas fa-download"></i> Extraer
             </button>
           </div>
@@ -2419,7 +2419,7 @@ function updateCatalogBadge() {
   const repo  = document.getElementById('new-source-repo')?.value.trim();
   const badge = document.getElementById('new-catalog-badge');
   if (!badge) return;
-  if (repo) { badge.textContent = '🌐 Open Source'; badge.style.color = 'var(--c, #00e5ff)'; }
+  if (repo) { badge.textContent = '🌐 Open Source'; badge.style.color = 'var(--c, #f7d08a)'; }
   else      { badge.textContent = '💎 Premium';      badge.style.color = 'var(--p, #ff0080)'; }
 }
 
@@ -2705,7 +2705,7 @@ async function loadSupabaseStats() {
 const _charts = {};
 function renderCharts(data) {
   if (typeof Chart === 'undefined') return;
-  const palette   = ['#2f80ed','#00e676','#00e5ff','#38bdf8','#a855f7','#ff5f56','#22c55e','#22c55e'];
+  const palette   = ['#d98a1f','#00e676','#f7d08a','#f0b95a','#d9a08f','#ff5f56','#22c55e','#22c55e'];
   const gridColor = 'rgba(255,255,255,.05)';
   const tickFont  = { size: 10, family: 'JetBrains Mono' };
   const tickColor = 'rgba(240,240,250,.4)';
@@ -2740,7 +2740,7 @@ function renderCharts(data) {
     });
   };
 
-  if (data.daily_visits?.length)   mkBar('chart-visits',     data.daily_visits.map(d => d.date?.slice(5) || ''),   data.daily_visits.map(d => d.visits || 0),      '#00e5ff');
+  if (data.daily_visits?.length)   mkBar('chart-visits',     data.daily_visits.map(d => d.date?.slice(5) || ''),   data.daily_visits.map(d => d.visits || 0),      '#f7d08a');
   if (data.top_tools?.length)      mkDoughnut('chart-tools',     data.top_tools.map(t => t.tool_name),              data.top_tools.map(t => t.uses));
   if (data.top_downloads?.length)  mkDoughnut('chart-downloads', data.top_downloads.map(t => t.app_name),           data.top_downloads.map(t => t.downloads));
 }
@@ -2917,7 +2917,7 @@ function renderVisitors(list) {
       <td>
         ${v.is_vpn   ? '<span class="flag-badge" style="background:rgba(255,189,46,.15);color:#ffbd2e">VPN</span>'   : ''}
         ${v.is_proxy ? '<span class="flag-badge" style="background:rgba(255,95,86,.15);color:#ff5f56">PROXY</span>' : ''}
-        ${v.is_bot   ? '<span class="flag-badge" style="background:rgba(168,85,247,.15);color:#a855f7">BOT</span>'  : ''}
+        ${v.is_bot   ? '<span class="flag-badge" style="background:rgba(217,160,143,.15);color:#d9a08f">BOT</span>'  : ''}
         ${(!v.is_vpn && !v.is_proxy && !v.is_bot) ? '<span style="color:var(--muted);font-size:.65rem">—</span>' : ''}
       </td>
       <td style="font-family:var(--mono);font-size:.65rem;color:var(--muted)">${escapeHtml(v.page || '/')}</td>

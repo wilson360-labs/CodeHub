@@ -11,8 +11,8 @@
      - Registra /sw.js con updateViaCache:'none' → el navegador SIEMPRE
        revalida el propio sw.js (no lo sirve de la caché HTTP).
      - Busca actualización al cargar, al volver a primer plano y cada 60 s.
-     - Cuando hay una versión nueva: SKIP_WAITING + recarga única (solo en
-       actualizaciones reales, nunca en la primera instalación).
+     - Cuando hay una versión nueva, queda en espera: se activa en la
+       siguiente visita completa (sin recargar la pestaña a la fuerza).
      - Expone window.chForceUpdate(): desregistra el SW, borra TODAS las
        cachés y recarga sin caché. También se dispara con la URL ?force=1
        (útil como deep link desde el APK).
@@ -63,33 +63,11 @@
   // index.html ya gestiona el registro/recarga por su cuenta.
   if (window.__chSwInline) return;
 
-  let refreshing = false;
-  const hadController = !!navigator.serviceWorker.controller;
-
+  // Sin SKIP_WAITING ni recarga automática: el SW nuevo espera y se
+  // activa en la siguiente visita completa. Evita mezclar HTML nuevo
+  // con CSS/JS viejos (o al revés) a mitad de sesión.
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     .then(reg => {
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // Solo recargamos si YA había un SW controlando: es una actualización
-        // real, no la primera instalación (evita un refresco en la 1ª visita).
-        if (refreshing || !hadController) return;
-        refreshing = true;
-        location.reload();
-      });
-
-      function activateWaiting() {
-        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      }
-
-      if (reg.waiting) activateWaiting();
-
-      reg.addEventListener('updatefound', () => {
-        const sw = reg.installing;
-        if (!sw) return;
-        sw.addEventListener('statechange', () => {
-          if (sw.state === 'installed' && navigator.serviceWorker.controller) activateWaiting();
-        });
-      });
-
       const check = () => reg.update().catch(() => {});
       check();
       setInterval(check, 60 * 1000);

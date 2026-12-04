@@ -162,8 +162,8 @@
   function magColor(mag) {
     if (mag >= 6) return '#e11d48';
     if (mag >= 5) return '#f59e0b';
-    if (mag >= 4) return '#38bdf8';
-    return '#2f80ed';
+    if (mag >= 4) return '#f0b95a';
+    return '#d98a1f';
   }
 
   function magLabel(mag) { return 'M' + mag.toFixed(1); }
@@ -286,7 +286,7 @@
     var legend = L.control({ position: 'bottomleft' });
     legend.onAdd = function () {
       var d = L.DomUtil.create('div', 'sismos-legend');
-      d.innerHTML = '<span><i style="background:#38bdf8"></i> M4–4.9</span>' +
+      d.innerHTML = '<span><i style="background:#f0b95a"></i> M4–4.9</span>' +
         '<span><i style="background:#f59e0b"></i> M5–5.9</span>' +
         '<span><i style="background:#e11d48"></i> M6+</span>';
       return d;

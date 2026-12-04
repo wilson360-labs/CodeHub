@@ -7,17 +7,27 @@
    aquí NO se añade ninguna animación nueva. */
 
 /* ── Acento de color ─────────────────────────────────────────── */
-:root[data-accent="azul"]    { --primary: #2f6fe0; --primary-deep: #1d4ed8; --accent: #8ab4f8; }
-:root[data-accent="cian"]    { --primary: #0e8fb8; --primary-deep: #0369a1; --accent: #7dd3fc; }
-:root[data-accent="verde"]   { --primary: #1f9d55; --primary-deep: #15803d; --accent: #6ee7a0; }
-:root[data-accent="violeta"] { --primary: #7c4dff; --primary-deep: #5b21b6; --accent: #b9a2ff; }
-:root[data-accent="rosa"]    { --primary: #db2777; --primary-deep: #be185d; --accent: #f9a8d4; }
-:root[data-accent="rojo"]    { --primary: #dc2626; --primary-deep: #b91c1c; --accent: #fca5a5; }
-:root[data-accent="ambar"]   { --primary: #d98a1f; --primary-deep: #b45309; --accent: #f0b95a; }
+/* Un solo tema: `--accent-rgb` es la fuente de todos los tintes
+   (fondos, bordes, halos). Ningún componente debe tener azul/cian
+   fijo: si cambia el acento, cambia toda la interfaz. */
+:root {
+  --accent-rgb: 240, 185, 90;
+  --primary-rgb: 217, 138, 31;
+  --gold: #f0b95a;
+  --accent-color: var(--accent, #f0b95a);
+}
+:root[data-accent="azul"]    { --primary: #2f6fe0; --primary-deep: #1d4ed8; --accent: #8ab4f8; --gold: #8ab4f8; --accent-rgb: 138, 180, 248; --primary-rgb: 47, 111, 224; }
+:root[data-accent="cian"]    { --primary: #0e8fb8; --primary-deep: #0369a1; --accent: #7dd3fc; --gold: #7dd3fc; --accent-rgb: 125, 211, 252; --primary-rgb: 14, 143, 184; }
+:root[data-accent="verde"]   { --primary: #1f9d55; --primary-deep: #15803d; --accent: #6ee7a0; --gold: #6ee7a0; --accent-rgb: 110, 231, 160; --primary-rgb: 31, 157, 85; }
+:root[data-accent="violeta"] { --primary: #7c4dff; --primary-deep: #5b21b6; --accent: #b9a2ff; --gold: #b9a2ff; --accent-rgb: 185, 162, 255; --primary-rgb: 124, 77, 255; }
+:root[data-accent="rosa"]    { --primary: #db2777; --primary-deep: #be185d; --accent: #f9a8d4; --gold: #f9a8d4; --accent-rgb: 249, 168, 212; --primary-rgb: 219, 39, 119; }
+:root[data-accent="rojo"]    { --primary: #dc2626; --primary-deep: #b91c1c; --accent: #fca5a5; --gold: #fca5a5; --accent-rgb: 252, 165, 165; --primary-rgb: 220, 38, 38; }
+:root[data-accent="ambar"]   { --primary: #d98a1f; --primary-deep: #b45309; --accent: #f0b95a; --gold: #f0b95a; --accent-rgb: 240, 185, 90; --primary-rgb: 217, 138, 31; }
 /* Acero: paleta industrial apagada. Sin cian flúor, sin violeta, sin glow. */
 :root[data-accent="acero"] {
   --primary: #5c707c; --primary-deep: #3c4a53; --accent: #d6a756;
   --gold: #d6a756; --mint: #7d9180; --a: #d6a756; --secondary: #7d9180;
+  --accent-rgb: 214, 167, 86; --primary-rgb: 92, 112, 124;
   --shadow-focus: 0 0 0 2px rgba(92,112,124,.45);
 }
 /* Bordes finos en vez de sombras: acabado más herramienta que plantilla. */

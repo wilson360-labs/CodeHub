@@ -13,8 +13,8 @@
   * { margin:0; padding:0; box-sizing:border-box; }
   :root {
     --bg:#07070f; --surface:#0d0d1f; --panel:#111126;
-    --text:#eef; --muted:#9aa0c0; --border:rgba(160,160,255,.14);
-    --primary:#2f80ed; --accent:#38bdf8; --cyan:#00e5ff; --green:#00e676; --red:#ff5a7a;
+    --text:#eef; --muted:#a8a49a; --border:rgba(240,185,90,.14);
+    --primary:#d98a1f; --accent:#f0b95a; --cyan:#f7d08a; --green:#00e676; --red:#ff5a7a;
   }
   body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
   .mono { font-family:ui-monospace,Menlo,Consolas,monospace; }
@@ -25,8 +25,8 @@
   .head .nav { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin-left:auto; }
   .btn { display:inline-flex; align-items:center; gap:.4rem; padding:.42rem .8rem; border-radius:10px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:.78rem; cursor:pointer; transition:all .15s; text-decoration:none; }
   .btn:hover { border-color:var(--primary); }
-  .btn.primary { background:linear-gradient(135deg,var(--primary),#6c3af5); border:none; font-weight:700; }
-  .btn.ai { background:linear-gradient(135deg,#7c2dff,#00b4d8); border:none; font-weight:700; }
+  .btn.primary { background:linear-gradient(135deg,var(--primary),#d98a1f); border:none; font-weight:700; }
+  .btn.ai { background:linear-gradient(135deg,#d98a1f,#f0b95a); border:none; font-weight:700; }
   .btn.ghost { background:transparent; }
   .btn:disabled { opacity:.5; cursor:default; }
 
@@ -47,7 +47,7 @@
   .field-ai .btn { white-space:nowrap; }
 
   .chipbar { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.4rem; }
-  .chip { display:inline-flex; align-items:center; gap:.3rem; padding:.22rem .6rem; font-size:.72rem; font-family:ui-monospace,Menlo,Consolas,monospace; background:rgba(56,189,248,.1); border:1px solid rgba(56,189,248,.25); border-radius:20px; cursor:pointer; }
+  .chip { display:inline-flex; align-items:center; gap:.3rem; padding:.22rem .6rem; font-size:.72rem; font-family:ui-monospace,Menlo,Consolas,monospace; background:rgba(240,185,90,.1); border:1px solid rgba(240,185,90,.25); border-radius:20px; cursor:pointer; }
   .chip b { color:var(--cyan); font-weight:800; }
   .chip-add { display:flex; gap:.35rem; }
   .chip-add input { flex:1; }
@@ -97,7 +97,7 @@
   .cv-paper[data-tpl="minimal"] .pv-h { color:var(--cv); }
 
   .status-line { font-size:.72rem; color:var(--muted); margin-top:.5rem; min-height:1.1em; }
-  .intro-banner { margin:1rem 0; padding:1rem; border:1px solid rgba(56,189,248,.25); border-radius:14px; background:linear-gradient(120deg,rgba(47,128,237,.12),rgba(56,189,248,.04)); }
+  .intro-banner { margin:1rem 0; padding:1rem; border:1px solid rgba(240,185,90,.25); border-radius:14px; background:linear-gradient(120deg,rgba(217,138,31,.12),rgba(240,185,90,.04)); }
   .intro-banner strong { display:block; margin-bottom:.25rem; font-size:.95rem; }
   .intro-banner p,.hint { color:var(--muted); font-size:.78rem; line-height:1.55; }
   .private-note { display:flex; gap:.5rem; align-items:flex-start; margin:.6rem 0 1rem; color:var(--muted); font-size:.7rem; line-height:1.5; }
@@ -111,7 +111,7 @@
   .checklist ul { margin:.55rem 0 0 1.2rem; color:var(--muted); font-size:.75rem; line-height:1.7; }
   .checklist li.done { color:#b8f5d0; }
   .checklist li::marker { color:var(--accent); }
-  dialog.ai-dialog { width:min(92vw,620px); max-height:85vh; overflow:auto; border:1px solid rgba(120,140,255,.3); border-radius:18px; padding:0; color:var(--text); background:#111126; box-shadow:0 24px 80px rgba(0,0,0,.65); }
+  dialog.ai-dialog { width:min(92vw,620px); max-height:85vh; overflow:auto; border:1px solid rgba(240,185,90,.3); border-radius:18px; padding:0; color:var(--text); background:#111126; box-shadow:0 24px 80px rgba(0,0,0,.65); }
   dialog.ai-dialog::backdrop { background:rgba(2,3,12,.78); backdrop-filter:blur(4px); }
   .ai-dialog-head,.ai-dialog-body,.ai-dialog-actions { padding:1rem 1.1rem; }
   .ai-dialog-head { border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.7rem; }
@@ -220,10 +220,10 @@
         <div class="tpl-card" id="tpl-minimal" onclick="setTpl('minimal')"><i class="fas fa-bars"></i> Minimal<small>moderno · limpio</small></div>
       </div>
       <div class="colors" id="color-pick">
-        <div class="sw on" data-c="#2f80ed" style="background:#2f80ed" onclick="setColor(this)"></div>
+        <div class="sw on" data-c="#d98a1f" style="background:#d98a1f" onclick="setColor(this)"></div>
         <div class="sw" data-c="#0f9d58" style="background:#0f9d58" onclick="setColor(this)"></div>
         <div class="sw" data-c="#e91e63" style="background:#e91e63" onclick="setColor(this)"></div>
-        <div class="sw" data-c="#7c2dff" style="background:#7c2dff" onclick="setColor(this)"></div>
+        <div class="sw" data-c="#d98a1f" style="background:#d98a1f" onclick="setColor(this)"></div>
         <div class="sw" data-c="#111827" style="background:#111827" onclick="setColor(this)"></div>
       </div>
 
@@ -267,7 +267,7 @@ var LS_KEY = 'ch_cvgen_v1';
 
 var def = {
   nombre: '', rol: '', email: '', tel: '', ubi: '', link: '', sobre: '', job: '',
-  guide: { activities: '', proudOf: '', learning: '' }, skills: [], tpl: 'clasico', color: '#2f80ed',
+  guide: { activities: '', proudOf: '', learning: '' }, skills: [], tpl: 'clasico', color: '#d98a1f',
   exp: [], edu: [], lang: [], projects: [], certifications: []
 };
 
@@ -594,8 +594,8 @@ if (!data.exp.length) renderExp();
   <a href="/" style="color:var(--accent);text-decoration:none">&lt;Wilson.E/&gt;</a> · Generador de CV con IA · <a href="/privacy" style="color:var(--accent);text-decoration:none">Privacidad</a> · <a href="/terms" style="color:var(--accent);text-decoration:none">Términos</a>
 </footer>
 <script src="../js/auth.js?v=20260808j" defer></script>
-<script src="../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../js/consent-banner.js?v=20261204b" defer></script>
 <script src="../js/connection-alert.js?v=20260810a" defer></script>
-<script src="../js/sw-update.js?v=20261015a" defer></script>
+<script src="../js/sw-update.js?v=20261204b" defer></script>
 </body>
 </html>

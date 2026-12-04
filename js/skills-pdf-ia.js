@@ -48,7 +48,7 @@
           return '<button class="img-chip pdfia-preset" data-prompt="' + esc(p.prompt_suffix) + '" title="' + esc(p.description) + '" onclick="selectPdfIaPreset(this)">' + p.icon + ' ' + esc(p.label) + '</button>';
         }).join('')}
       </div>
-      <div id="pdfia-hint" style="font-family:var(--mono);font-size:.74rem;color:var(--p);background:rgba(47,128,237,.07);border-left:3px solid var(--p);padding:.45rem .75rem;border-radius:0 8px 8px 0;margin-bottom:.7rem">${esc(ui.hint || 'Adjunta el PDF en el chat (botón 📎) y hazme preguntas. El texto se lee en tu navegador.')}</div>
+      <div id="pdfia-hint" style="font-family:var(--mono);font-size:.74rem;color:var(--p);background:rgba(217,138,31,.07);border-left:3px solid var(--p);padding:.45rem .75rem;border-radius:0 8px 8px 0;margin-bottom:.7rem">${esc(ui.hint || 'Adjunta el PDF en el chat (botón 📎) y hazme preguntas. El texto se lee en tu navegador.')}</div>
       <button class="tb primary" onclick="openPdfIaChat()"><i class="fas fa-comment-dots"></i> ${esc(ui.cta || 'Chatear con el PDF')}</button>
       <div style="font-size:.66rem;color:var(--muted);font-family:var(--mono);margin-top:.6rem">⚡ 0 tokens de extracción: pdf.js lee el documento en tu navegador. Solo la respuesta usa IA.</div>
     `;

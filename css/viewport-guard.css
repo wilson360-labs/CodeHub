@@ -401,7 +401,7 @@ section, main, .container, .wrap, .inner, .section-wrap {
   transform: translateX(-50%);
   width: 20px;
   height: 3px;
-  background: linear-gradient(135deg, #7c4dff, #2f80ed);
+  background: linear-gradient(135deg, #d9a08f, #d98a1f);
   border-radius: 2px;
   animation: navIndicator 0.3s ease;
 }
@@ -549,7 +549,7 @@ section, main, .container, .wrap, .inner, .section-wrap {
 }
 .wx-map-search .wx-search-btn {
   border: none; width: 44px; min-width: 44px; border-radius: 12px;
-  background: linear-gradient(135deg,#2f80ed,#22c55e); color: #fff; cursor: pointer;
+  background: linear-gradient(135deg,#d98a1f,#22c55e); color: #fff; cursor: pointer;
 }
 .wx-minimap {
   width: 100%; height: 260px; border-radius: 14px;
@@ -743,7 +743,7 @@ section, main, .container, .wrap, .inner, .section-wrap {
    Nota: cuando la escena carga (.wxs-on) estas reglas quedan anuladas
    por el bloque de escena, que tiene mayor especificidad. */
 html[data-theme="light"] #wx-card:not(.wxs-on) {
-  background: linear-gradient(170deg, #2f7bff 0%, #5aa9ff 55%, #a9d8ff 100%);
+  background: linear-gradient(170deg, #2f7bff 0%, #5aa9ff 55%, #f7d08a 100%);
   color: #0b2545;
 }
 html[data-theme="light"] #wx-card:not(.wxs-on) .wx-city,
@@ -764,7 +764,7 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-hourly {
   background: rgba(255,255,255,.52); border-color: rgba(255,255,255,.72);
 }
 html[data-theme="light"] #wx-card:not(.wxs-on) .wx-hr { color: #0b2545; }
-html[data-theme="light"] #wx-card:not(.wxs-on) .wx-hr-r { color: #1d4ed8; }
+html[data-theme="light"] #wx-card:not(.wxs-on) .wx-hr-r { color: #92400e; }
 html[data-theme="light"] #wx-card:not(.wxs-on) .wx-sun {
   background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.72);
 }
@@ -800,7 +800,7 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
   transition: all .15s;
 }
 .wx-int-btn.active {
-  background: linear-gradient(135deg,#2f80ed,#22c55e);
+  background: linear-gradient(135deg,#d98a1f,#22c55e);
   color: #fff; border-color: transparent; font-weight: 700;
 }
 .wx-interval-hint {
@@ -830,10 +830,10 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
   font-size: .72rem; font-weight: 600; cursor: pointer;
   transition: all .15s;
 }
-.ai-mode-chip:hover { border-color: rgba(124,77,255,.45); color: var(--ai-text, #ECECF3); }
+.ai-mode-chip:hover { border-color: rgba(217,160,143,.45); color: var(--ai-text, #ECECF3); }
 .ai-mode-chip.active {
-  background: linear-gradient(135deg, #7C4DFF, #00B0FF);
-  color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(124,77,255,.35);
+  background: linear-gradient(135deg, #d9a08f, #f0b95a);
+  color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(217,160,143,.35);
 }
 
 /* ── JARVIS: pantalla completa ────────────────────────────────── */
@@ -882,7 +882,7 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
 .jarvis-drawer-head {
   flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
   padding: 1rem 1rem .9rem; border-bottom: 1px solid var(--ai-border2, rgba(255,255,255,.07));
-  background: linear-gradient(135deg, rgba(124,77,255,.16), rgba(0,176,255,.1));
+  background: linear-gradient(135deg, rgba(217,160,143,.16), rgba(240,185,90,.1));
 }
 .jarvis-drawer-title {
   font-size: .9rem; font-weight: 800; color: var(--ai-text, #ECECF3);
@@ -905,7 +905,7 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
 
 .jarvis-sec {
   font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--ai-accent, #7C4DFF); margin: 1rem 0 .4rem;
+  color: var(--ai-accent, #d9a08f); margin: 1rem 0 .4rem;
 }
 .jarvis-sec:first-child { margin-top: .3rem; }
 
@@ -915,8 +915,8 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
   font-size: .8rem; text-align: left; padding: .62rem .7rem;
   border-radius: var(--radius-sm, 10px); cursor: pointer; transition: background .15s;
 }
-.jarvis-item i { width: 17px; text-align: center; color: var(--ai-accent, #7C4DFF); font-size: .9rem; }
-.jarvis-item:hover { background: rgba(124,77,255,.14); }
+.jarvis-item i { width: 17px; text-align: center; color: var(--ai-accent, #d9a08f); font-size: .9rem; }
+.jarvis-item:hover { background: rgba(217,160,143,.14); }
 .jarvis-item.danger i { color: #ff5c6c; }
 .jarvis-item.danger:hover { background: rgba(255,92,108,.12); }
 
@@ -926,11 +926,11 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
   font-size: .78rem; text-align: left; padding: .55rem .7rem;
   border-radius: var(--radius-sm, 10px); cursor: pointer; transition: all .15s; margin-bottom: .25rem;
 }
-.jarvis-mode:hover { background: rgba(124,77,255,.1); }
-.jarvis-mode.is-active { background: linear-gradient(135deg, rgba(124,77,255,.22), rgba(0,176,255,.16)); border-color: rgba(124,77,255,.35); }
+.jarvis-mode:hover { background: rgba(217,160,143,.1); }
+.jarvis-mode.is-active { background: linear-gradient(135deg, rgba(217,160,143,.22), rgba(240,185,90,.16)); border-color: rgba(217,160,143,.35); }
 .jarvis-mode-ico { font-size: 1rem; }
 .jarvis-mode-lbl { flex: 1; }
-.jarvis-mode-check { color: #7C4DFF; font-weight: 800; }
+.jarvis-mode-check { color: #d9a08f; font-weight: 800; }
 
 .jarvis-usage {
   background: rgba(255,255,255,.035); border: 1px solid var(--ai-border, rgba(255,255,255,.07));
@@ -939,7 +939,7 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
 .jarvis-usage-top { display: flex; justify-content: space-between; font-size: .74rem; color: var(--ai-muted, rgba(210,210,225,.5)); }
 .jarvis-usage-top b { color: var(--ai-text, #ECECF3); }
 .jarvis-usage-bar { height: 6px; border-radius: 50px; background: rgba(255,255,255,.08); overflow: hidden; margin: .45rem 0 .35rem; }
-.jarvis-usage-bar > span { display: block; height: 100%; border-radius: 50px; background: linear-gradient(90deg,#7C4DFF,#00B0FF); }
+.jarvis-usage-bar > span { display: block; height: 100%; border-radius: 50px; background: linear-gradient(90deg,#d9a08f,#f0b95a); }
 .jarvis-usage-hint { font-size: .66rem; color: var(--ai-muted, rgba(210,210,225,.5)); }
 
 .jarvis-opt-row { display: flex; gap: .4rem; padding: 0 .1rem; }
@@ -949,18 +949,18 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
   border: 1px solid var(--ai-border, rgba(255,255,255,.09));
   background: transparent; color: var(--ai-muted, rgba(210,210,225,.5)); transition: all .15s;
 }
-.jarvis-pill:hover { border-color: rgba(124,77,255,.45); color: #fff; }
-.jarvis-pill.is-active { background: linear-gradient(135deg,#7C4DFF,#00B0FF); color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(124,77,255,.3); }
+.jarvis-pill:hover { border-color: rgba(217,160,143,.45); color: #fff; }
+.jarvis-pill.is-active { background: linear-gradient(135deg,#d9a08f,#f0b95a); color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(217,160,143,.3); }
 .jarvis-opt-hint { font-size: .64rem; color: var(--ai-muted, rgba(210,210,225,.4)); margin: .4rem 0 .3rem; }
 .jarvis-check {
   display: flex; align-items: center; justify-content: space-between;
   padding: .5rem .1rem; font-size: .76rem; color: var(--ai-text, #ECECF3);
 }
-.jarvis-check input[type="checkbox"] { width: 15px; height: 15px; accent-color: #7C4DFF; cursor: pointer; }
+.jarvis-check input[type="checkbox"] { width: 15px; height: 15px; accent-color: #d9a08f; cursor: pointer; }
 
 /* Botón de menú en el header */
-.ai-menu-trigger { background: rgba(124,77,255,.12); border-color: rgba(124,77,255,.3) !important; color: #fff; }
-.ai-menu-trigger:hover { background: rgba(124,77,255,.25); }
+.ai-menu-trigger { background: rgba(217,160,143,.12); border-color: rgba(217,160,143,.3) !important; color: #fff; }
+.ai-menu-trigger:hover { background: rgba(217,160,143,.25); }
 
 /* ── Sección SISMOS ─────────────────────────────────────────────
    Mapa oscuro estilo centros meteorológicos (Carto dark). Respeto de
@@ -1150,8 +1150,8 @@ html[data-theme="light"] #wx-card:not(.wxs-on) .wx-moon-illum { color: #16324f; 
 .sismos-legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .sismos-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 /* Colores de magnitud (clases compartidas con el JS) */
-.sm-0 { background: #2f80ed; }
-.sm-4 { background: #38bdf8; }
+.sm-0 { background: #d98a1f; }
+.sm-4 { background: #f0b95a; }
 .sm-5 { background: #f59e0b; }
 .sm-6 { background: #e11d48; }
 @media (max-width: 768px) {
@@ -1343,8 +1343,8 @@ body.ch-sismos-sheet-locked { overflow: hidden; }
 }
 .geo-dock-btn:hover { color: var(--text, #eee); }
 .geo-dock-btn.active {
-  background: linear-gradient(135deg, rgba(47,128,237,.2), rgba(34,197,94,.18));
-  border-color: rgba(47,128,237,.4); color: var(--text, #eee);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb, 240, 185, 90),.2), rgba(34,197,94,.18));
+  border-color: rgba(var(--accent-rgb, 240, 185, 90),.4); color: var(--text, #eee);
 }
 
 /* ── Cielo: gradiente por fase (amanecer → día → atardecer → noche) ──
@@ -1359,8 +1359,8 @@ body.ch-sismos-sheet-locked { overflow: hidden; }
   position: relative; height: 100px; border-radius: 14px; overflow: hidden;
   transition: background 2.5s ease;
 }
-.wx-sun-sky[data-sky="day"]   { background: linear-gradient(180deg, rgba(47,123,255,.14), rgba(90,169,255,.10) 55%, rgba(255,255,255,.24)); }
-.wx-sun-sky[data-sky="dawn"]  { background: linear-gradient(180deg, rgba(43,74,124,.22), rgba(232,142,90,.26) 60%, rgba(255,217,138,.34)); }
+.wx-sun-sky[data-sky="day"]   { background: linear-gradient(180deg, rgba(217,138,31,.14), rgba(90,169,255,.10) 55%, rgba(255,255,255,.24)); }
+.wx-sun-sky[data-sky="dawn"]  { background: linear-gradient(180deg, rgba(120,84,40,.22), rgba(232,142,90,.26) 60%, rgba(255,217,138,.34)); }
 .wx-sun-sky[data-sky="dusk"]  { background: linear-gradient(180deg, rgba(29,33,80,.30), rgba(123,43,111,.26) 50%, rgba(232,135,74,.28) 85%, rgba(255,202,122,.34)); }
 .wx-sun-sky[data-sky="night"] { background: linear-gradient(180deg, rgba(7,11,31,.50), rgba(20,33,79,.38) 60%, rgba(42,63,126,.32)); }
 
@@ -1399,9 +1399,9 @@ body.ch-sismos-sheet-locked { overflow: hidden; }
 .wx-moon-disc::before {
   content: ''; position: absolute; inset: 0; border-radius: 50%;
   background:
-    radial-gradient(circle at 30% 28%, rgba(96,110,150,.28) 0 13%, transparent 14%),
-    radial-gradient(circle at 62% 56%, rgba(96,110,150,.24) 0 9%, transparent 10%),
-    radial-gradient(circle at 44% 74%, rgba(96,110,150,.20) 0 6%, transparent 7%),
+    radial-gradient(circle at 30% 28%, rgba(180,140,90,.28) 0 13%, transparent 14%),
+    radial-gradient(circle at 62% 56%, rgba(180,140,90,.24) 0 9%, transparent 10%),
+    radial-gradient(circle at 44% 74%, rgba(180,140,90,.20) 0 6%, transparent 7%),
     radial-gradient(circle at 34% 30%, #fdfdff, #eaeef5 55%, #c9d2e2 100%);
   box-shadow: 0 0 16px 4px rgba(190,208,255,.30);
 }
@@ -1442,7 +1442,7 @@ body.ch-sismos-sheet-locked { overflow: hidden; }
 .wx-sun-sky[data-sky="day"] .wx-cloud { opacity: .5; animation: wx-cloud-drift 46s linear infinite; }
 .wx-cloud span {
   position: absolute; inset: 0; border-radius: 12px; background: rgba(255,255,255,.82);
-  box-shadow: 0 1px 4px rgba(40,80,160,.16);
+  box-shadow: 0 1px 4px rgba(180,110,40,.16);
 }
 .wx-cloud span::before, .wx-cloud span::after {
   content: ''; position: absolute; border-radius: 50%; background: inherit;
@@ -1710,12 +1710,12 @@ body.has-dock {
 
 /* ── Cielos (variables) — día por defecto, noche con data-day="0" ── */
 .wxs-on { --cc: rgba(255,255,255,.92); --blob2: rgba(110,170,255,.55); }
-.wxs-on[data-wx="clear"]  { --wxs-sky: linear-gradient(170deg, #2f7bff 0%, #5aa9ff 55%, #a9d8ff 100%); }
-.wxs-on[data-wx="partly"] { --wxs-sky: linear-gradient(170deg, #3a7fe6 0%, #74a9ec 55%, #c4dbf3 100%); }
-.wxs-on[data-wx="cloudy"] { --wxs-sky: linear-gradient(170deg, #5a6982 0%, #8794a8 55%, #b4becc 100%); --cc: rgba(232,237,245,.9); }
-.wxs-on[data-wx="rain"]   { --wxs-sky: linear-gradient(170deg, #394b69 0%, #55708f 55%, #7b92ae 100%); --cc: rgba(184,197,218,.88); --blob2: rgba(90,140,210,.5); }
-.wxs-on[data-wx="storm"]  { --wxs-sky: linear-gradient(170deg, #272c47 0%, #413f68 55%, #5b5685 100%); --cc: rgba(148,150,190,.85); --blob2: rgba(130,100,200,.5); }
-.wxs-on[data-wx="snow"]   { --wxs-sky: linear-gradient(170deg, #5b7fae 0%, #86a9d2 55%, #bfd3ea 100%); --cc: rgba(246,250,255,.92); }
+.wxs-on[data-wx="clear"]  { --wxs-sky: linear-gradient(170deg, #2f7bff 0%, #5aa9ff 55%, #f7d08a 100%); }
+.wxs-on[data-wx="partly"] { --wxs-sky: linear-gradient(170deg, #d98a1f 0%, #74a9ec 55%, #c4dbf3 100%); }
+.wxs-on[data-wx="cloudy"] { --wxs-sky: linear-gradient(170deg, #5a6982 0%, #a89a86 55%, #b4becc 100%); --cc: rgba(232,237,245,.9); }
+.wxs-on[data-wx="rain"]   { --wxs-sky: linear-gradient(170deg, #394b69 0%, #55708f 55%, #7b92ae 100%); --cc: rgba(210,196,170,.88); --blob2: rgba(90,140,210,.5); }
+.wxs-on[data-wx="storm"]  { --wxs-sky: linear-gradient(170deg, #272c47 0%, #413f68 55%, #5b5685 100%); --cc: rgba(168,164,152,.85); --blob2: rgba(130,100,200,.5); }
+.wxs-on[data-wx="snow"]   { --wxs-sky: linear-gradient(170deg, #5b7fae 0%, #f0b95a 55%, #bfd3ea 100%); --cc: rgba(246,250,255,.92); }
 .wxs-on[data-wx="fog"]    { --wxs-sky: linear-gradient(170deg, #6f7c89 0%, #8d99a6 55%, #b3bcc6 100%); --cc: rgba(235,238,243,.85); }
 
 .wxs-on[data-wx="clear"][data-day="0"]  { --wxs-sky: linear-gradient(170deg, #070b1f 0%, #14214f 55%, #2a3f7e 100%); }
@@ -1725,7 +1725,7 @@ body.has-dock {
 .wxs-on[data-wx="storm"][data-day="0"]  { --wxs-sky: linear-gradient(170deg, #0a0a1a 0%, #1c1736 55%, #33284f 100%); }
 .wxs-on[data-wx="snow"][data-day="0"]   { --wxs-sky: linear-gradient(170deg, #141c33 0%, #2b3c60 55%, #596f94 100%); }
 .wxs-on[data-wx="fog"][data-day="0"]    { --wxs-sky: linear-gradient(170deg, #141a26 0%, #2a3342 55%, #475262 100%); }
-.wxs-on[data-day="0"] { --cc: rgba(160,175,215,.5); --blob2: rgba(70,90,190,.5); }
+.wxs-on[data-day="0"] { --cc: rgba(160,175,215,.5); --blob2: rgba(217,138,31,.5); }
 
 /* ── Capa de escena ── */
 .wxs {
@@ -1740,7 +1740,7 @@ body.has-dock {
 .wxs-blob { position: absolute; border-radius: 50%; filter: blur(38px); will-change: transform; }
 .wxs-blob-a { top: -22%; left: -14%; width: 62%; aspect-ratio: 1; background: rgba(255,255,255,.30); opacity: .6; animation: wxs-blob-a 18s ease-in-out infinite alternate; }
 .wxs-blob-b { bottom: -28%; right: -16%; width: 70%; aspect-ratio: 1; background: var(--blob2); opacity: .55; animation: wxs-blob-b 22s ease-in-out infinite alternate; }
-.wxs-on[data-day="0"] .wxs-blob-a { background: rgba(140,160,255,.22); }
+.wxs-on[data-day="0"] .wxs-blob-a { background: rgba(240,185,90,.22); }
 
 /* Sol */
 .wxs-sun {
@@ -1760,7 +1760,7 @@ body.has-dock {
 .wxs-moon {
   position: absolute; top: 22px; right: 26px; width: 74px; height: 74px; border-radius: 50%;
   background: radial-gradient(circle at 34% 30%, #fffef5 0, #eef0f7 45%, #cfd5e6 100%);
-  box-shadow: 0 0 38px 10px rgba(200,215,255,.32), inset -9px -6px 14px rgba(120,130,170,.35);
+  box-shadow: 0 0 38px 10px rgba(200,215,255,.32), inset -9px -6px 14px rgba(168,150,120,.35);
   animation: wxs-pulse 8s ease-in-out infinite;
 }
 .wxs-moon::before {
@@ -1798,12 +1798,12 @@ body.has-dock {
 /* Relámpagos */
 .wxs-flash {
   position: absolute; inset: 0; opacity: 0;
-  background: radial-gradient(circle at 70% 18%, rgba(255,255,255,.9), rgba(200,210,255,.35) 50%, transparent 75%);
+  background: radial-gradient(circle at 70% 18%, rgba(255,255,255,.9), rgba(247,208,138,.35) 50%, transparent 75%);
   animation: wxs-flash 7s linear infinite;
 }
 .wxs-bolt {
   position: absolute; top: 6%; right: 18%; width: 46px; height: 120px; opacity: 0;
-  background: linear-gradient(#fff, #cfd8ff);
+  background: linear-gradient(#fff, #f7d08a);
   clip-path: polygon(55% 0, 18% 55%, 46% 55%, 30% 100%, 86% 40%, 56% 40%, 78% 0);
   filter: drop-shadow(0 0 12px #fff);
   animation: wxs-flash 7s linear infinite;
@@ -1929,7 +1929,7 @@ body.has-dock {
 .chw-panel.wxs-on .chw-hour.is-now { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.26); }
 .chw-panel.wxs-on .chw-hour.is-night:not(.is-now) { background: rgba(15,23,42,.16); }
 .chw-panel.wxs-on .chw-hour-time, .chw-panel.wxs-on .chw-strip-head, .chw-panel.wxs-on .chw-strip-meta { color: rgba(255,255,255,.82); }
-.chw-panel.wxs-on .chw-hour-rain { color: #dbeafe; }
+.chw-panel.wxs-on .chw-hour-rain { color: #f7d08a; }
 .chw-panel.wxs-on .chw-refresh-btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); color: #fff; }
 .chw-panel.wxs-on .chw-refresh-btn:hover { background: rgba(255,255,255,.22); color: #fff; }
 /* Icono clima flotante/panel: evita recorte en notificación/panel */
@@ -2150,7 +2150,7 @@ body.has-dock {
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-stat i     { color: #1e3a8a; }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-hourly { background: rgba(255,255,255,.52); border-color: rgba(255,255,255,.72); }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-hr { color: #0b2545; text-shadow: none; }
-:is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-hr-r { color: #1d4ed8; }
+:is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-hr-r { color: #92400e; }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-hr.is-now { background: rgba(255,255,255,.72); }
 /* Sol/luna: horas y duración legibles sobre el cristal claro del día. */
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-sun { background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.72); }
@@ -2159,13 +2159,13 @@ body.has-dock {
 :is(html, html[data-theme]) .wx-card.wxs-on[data-wx][data-day="1"] .wx-sun-dur { color: #16324f; }
 /* El mini-cielo interno debe seguir el día/noche de la tarjeta para evitar "mitad oscuro, mitad día". */
 :is(html, html[data-theme]) .wx-card.wxs-on[data-day="1"] .wx-sun-sky[data-sky] {
-  background: linear-gradient(180deg, rgba(47,123,255,.14), rgba(90,169,255,.10) 55%, rgba(255,255,255,.24)) !important;
+  background: linear-gradient(180deg, rgba(217,138,31,.14), rgba(90,169,255,.10) 55%, rgba(255,255,255,.24)) !important;
 }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-day="1"] .wx-sun-sky[data-sky="dawn"] {
   background: linear-gradient(180deg, rgba(255,200,140,.22), rgba(232,142,90,.18) 60%, rgba(255,217,138,.28)) !important;
 }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-day="1"] .wx-sun-sky[data-sky="dusk"] {
-  background: linear-gradient(180deg, rgba(120,90,170,.18), rgba(232,135,74,.18) 55%, rgba(255,202,122,.26)) !important;
+  background: linear-gradient(180deg, rgba(180,110,40,.18), rgba(232,135,74,.18) 55%, rgba(255,202,122,.26)) !important;
 }
 :is(html, html[data-theme]) .wx-card.wxs-on[data-day="0"] .wx-sun-sky[data-sky] {
   background: linear-gradient(180deg, rgba(7,11,31,.50), rgba(20,33,79,.38) 60%, rgba(42,63,126,.32)) !important;
@@ -2229,15 +2229,15 @@ body.has-dock {
    cráteres apenas insinuados (antes se veía "sucia"). ── */
 .wxs-moon {
   box-shadow:
-    0 0 30px 8px rgba(205,220,255,.22),
+    0 0 30px 8px rgba(247,208,138,.22),
     inset -8px -6px 16px rgba(112,124,168,.35);
   animation: wxs-pulse 9s ease-in-out infinite;
 }
 .wxs-moon::before {
   background:
-    radial-gradient(circle at 62% 38%, rgba(118,130,168,.18) 0 9%, transparent 10%),
-    radial-gradient(circle at 40% 66%, rgba(118,130,168,.15) 0 12%, transparent 13%),
-    radial-gradient(circle at 70% 70%, rgba(118,130,168,.13) 0 6%, transparent 7%);
+    radial-gradient(circle at 62% 38%, rgba(180,140,90,.18) 0 9%, transparent 10%),
+    radial-gradient(circle at 40% 66%, rgba(180,140,90,.15) 0 12%, transparent 13%),
+    radial-gradient(circle at 70% 70%, rgba(180,140,90,.13) 0 6%, transparent 7%);
 }
 
 /* ── Nubes con volumen: luz arriba, sombra abajo (sutil) ── */
@@ -2257,10 +2257,10 @@ body.has-dock {
 /* ── Lluvia: gota más fina con tinte nocturno frío ── */
 .wxs-drop {
   width: 1.2px; filter: blur(.2px);
-  background: linear-gradient(to bottom, rgba(200,220,255,0), rgba(255,255,255,.9));
+  background: linear-gradient(to bottom, rgba(247,208,138,0), rgba(255,255,255,.9));
 }
 .wxs-on[data-day="0"] .wxs-drop {
-  background: linear-gradient(to bottom, rgba(170,195,255,0), rgba(185,210,255,.78));
+  background: linear-gradient(to bottom, rgba(247,208,138,0), rgba(247,208,138,.78));
 }
 
 /* ── Nieve: copo luminoso con borde suave ── */
@@ -2316,12 +2316,12 @@ body.has-dock {
 .auth-acc-id {
   display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
   max-width: 100%; padding: .42rem .75rem;
-  border-radius: 999px; border: 1px solid rgba(80,215,232,.32);
-  background: rgba(80,215,232,.09); color: #c7f6ff;
+  border-radius: 999px; border: 1px solid rgba(240,185,90,.32);
+  background: rgba(240,185,90,.09); color: #f7d08a;
   font: inherit; font-size: .72rem; cursor: pointer;
   transition: background .18s, border-color .18s;
 }
-.auth-acc-id:hover { background: rgba(80,215,232,.16); border-color: rgba(80,215,232,.55); }
+.auth-acc-id:hover { background: rgba(240,185,90,.16); border-color: rgba(240,185,90,.55); }
 .auth-acc-id span { font-size: .62rem; text-transform: uppercase; letter-spacing: .07em; opacity: .72; }
 .auth-acc-id code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -2341,7 +2341,7 @@ body.has-dock {
 }
 .auth-acc-meter-track i {
   display: block; width: 0; height: 100%; border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent, #50d7e8), var(--primary, #2f80ed));
+  background: linear-gradient(90deg, var(--accent, #50d7e8), var(--primary, #d98a1f));
   transition: width .35s ease;
 }
 .auth-acc-meta {
@@ -2376,12 +2376,12 @@ body.has-dock {
 .auth-direct-create {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   padding: .68rem .8rem; border-radius: 13px; cursor: pointer;
-  border: 1px solid rgba(80,215,232,.38);
-  background: linear-gradient(135deg, rgba(80,215,232,.15), rgba(146,155,255,.15));
+  border: 1px solid rgba(240,185,90,.38);
+  background: linear-gradient(135deg, rgba(240,185,90,.15), rgba(146,155,255,.15));
   color: #eaffff; font-family: 'Syne', sans-serif; font-size: .82rem; font-weight: 700;
   transition: background .18s, border-color .18s, transform .18s;
 }
-.auth-direct-create:hover { background: linear-gradient(135deg, rgba(80,215,232,.24), rgba(146,155,255,.24)); border-color: rgba(80,215,232,.6); }
+.auth-direct-create:hover { background: linear-gradient(135deg, rgba(240,185,90,.24), rgba(146,155,255,.24)); border-color: rgba(240,185,90,.6); }
 .auth-direct-create:disabled { opacity: .6; cursor: progress; transform: none; }
 .auth-direct-hint {
   margin: 0; font-size: .7rem; line-height: 1.5; text-align: center;
@@ -2432,7 +2432,7 @@ body.has-dock {
   }
 }
 
-[data-theme="light"] .auth-acc-id { color: #0b5d6b; border-color: rgba(11,93,107,.26); background: rgba(11,93,107,.07); }
+[data-theme="light"] .auth-acc-id { color: #0b5d6b; border-color: rgba(90,66,30,.26); background: rgba(90,66,30,.07); }
 [data-theme="light"] .auth-acc-id code { color: #0f172a; }
 [data-theme="light"] .auth-acc-meter-head { color: rgba(15,23,42,.55); }
 [data-theme="light"] .auth-acc-meter-track { background: rgba(15,23,42,.1); }
@@ -2443,8 +2443,8 @@ body.has-dock {
 [data-theme="light"] .auth-recovery-row button { border-color: rgba(15,23,42,.16); background: rgba(15,23,42,.05); color: #0f172a; }
 [data-theme="light"] .auth-recovery p { color: rgba(15,23,42,.55); }
 [data-theme="light"] .auth-direct-hint { color: rgba(15,23,42,.55); }
-[data-theme="light"] .auth-direct-create { color: #073b45; border-color: rgba(11,93,107,.28); }
-[data-theme="light"] .auth-direct-resume { border-color: rgba(47,128,237,.22); background: rgba(47,128,237,.06); color: rgba(15,23,42,.65); }
+[data-theme="light"] .auth-direct-create { color: #073b45; border-color: rgba(90,66,30,.28); }
+[data-theme="light"] .auth-direct-resume { border-color: rgba(var(--accent-rgb, 240, 185, 90),.22); background: rgba(var(--accent-rgb, 240, 185, 90),.06); color: rgba(15,23,42,.65); }
 [data-theme="light"] .auth-direct-resume code { color: #0f172a; }
 [data-theme="light"] .auth-form-direct { border-color: rgba(15,23,42,.08); background: rgba(15,23,42,.03); }
 

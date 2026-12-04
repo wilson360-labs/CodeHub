@@ -49,11 +49,11 @@
       --border:   rgba(255,255,255,.07);
 
       /* Colores por módulo */
-      --c-store:  #2f80ed;   /* naranja — MiniStore */
-      --c-card:   #00e5ff;   /* cyan — DevCard */
-      --c-drop:   #a855f7;   /* morado — DropZone */
+      --c-store:  #d98a1f;   /* naranja — MiniStore */
+      --c-card:   #f7d08a;   /* cyan — DevCard */
+      --c-drop:   #d9a08f;   /* morado — DropZone */
       --c-hub:    #00e676;   /* verde — HubStore */
-      --c-ultra:  #38bdf8;   /* dorado — Ultra */
+      --c-ultra:  #f0b95a;   /* dorado — Ultra */
 
       --text:     #f0f0fa;
       --muted:    rgba(240,240,250,.45);
@@ -82,7 +82,7 @@
     }
     .cursor-ring {
       position: fixed; width: 36px; height: 36px;
-      border: 1.5px solid rgba(56,189,248,.5);
+      border: 1.5px solid rgba(240,185,90,.5);
       border-radius: 50%; pointer-events: none; z-index: 99998;
       transform: translate(-50%,-50%);
       transition: all .12s ease-out;
@@ -111,7 +111,7 @@
     header {
       position: fixed; top: 0; left: 0; right: 0; z-index: 500;
       background: rgba(5,5,15,.92); backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(56,189,248,.15);
+      border-bottom: 1px solid rgba(240,185,90,.15);
       padding: .75rem 2rem;
       display: flex; align-items: center; justify-content: space-between;
     }
@@ -176,7 +176,7 @@
       font-size: .9rem; font-weight: 700; cursor: none;
       transition: all .2s; text-decoration: none; display: inline-flex; align-items: center; gap: .5rem;
     }
-    .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(47,128,237,.4); }
+    .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(217,138,31,.4); }
     .btn-ghost {
       padding: .75rem 2rem; border-radius: 12px;
       background: transparent; border: 1.5px solid rgba(255,255,255,.15);
@@ -191,9 +191,9 @@
       position: absolute; border-radius: 50%; filter: blur(80px);
       pointer-events: none; z-index: 0;
     }
-    .orb1 { width: 500px; height: 500px; background: rgba(47,128,237,.08); top: -100px; left: -200px; }
-    .orb2 { width: 400px; height: 400px; background: rgba(0,229,255,.06); top: 20%; right: -150px; }
-    .orb3 { width: 300px; height: 300px; background: rgba(168,85,247,.07); bottom: 0; left: 30%; }
+    .orb1 { width: 500px; height: 500px; background: rgba(217,138,31,.08); top: -100px; left: -200px; }
+    .orb2 { width: 400px; height: 400px; background: rgba(247,208,138,.06); top: 20%; right: -150px; }
+    .orb3 { width: 300px; height: 300px; background: rgba(217,160,143,.07); bottom: 0; left: 30%; }
 
     /* ── MÓDULOS GRID ── */
     .modules {
@@ -242,25 +242,25 @@
     .mod-half  { grid-column: span 6; }
 
     /* ── MiniStore (naranja) ── */
-    .mod-store { border-color: rgba(47,128,237,.2); }
-    .mod-store:hover { border-color: rgba(47,128,237,.5); box-shadow: 0 20px 60px rgba(47,128,237,.12); }
-    .mod-store::before { background: radial-gradient(circle at 80% 20%, rgba(47,128,237,.08), transparent 60%); }
+    .mod-store { border-color: rgba(217,138,31,.2); }
+    .mod-store:hover { border-color: rgba(217,138,31,.5); box-shadow: 0 20px 60px rgba(217,138,31,.12); }
+    .mod-store::before { background: radial-gradient(circle at 80% 20%, rgba(217,138,31,.08), transparent 60%); }
     .mod-store .mod-accent { color: var(--c-store); }
-    .mod-store .mod-icon { background: rgba(47,128,237,.12); color: var(--c-store); }
+    .mod-store .mod-icon { background: rgba(217,138,31,.12); color: var(--c-store); }
 
     /* ── DevCard (cyan) ── */
-    .mod-devcard { border-color: rgba(0,229,255,.2); }
-    .mod-devcard:hover { border-color: rgba(0,229,255,.5); box-shadow: 0 20px 60px rgba(0,229,255,.08); }
-    .mod-devcard::before { background: radial-gradient(circle at 20% 80%, rgba(0,229,255,.07), transparent 60%); }
+    .mod-devcard { border-color: rgba(247,208,138,.2); }
+    .mod-devcard:hover { border-color: rgba(247,208,138,.5); box-shadow: 0 20px 60px rgba(247,208,138,.08); }
+    .mod-devcard::before { background: radial-gradient(circle at 20% 80%, rgba(247,208,138,.07), transparent 60%); }
     .mod-devcard .mod-accent { color: var(--c-card); }
-    .mod-devcard .mod-icon { background: rgba(0,229,255,.1); color: var(--c-card); }
+    .mod-devcard .mod-icon { background: rgba(247,208,138,.1); color: var(--c-card); }
 
     /* ── DropZone (morado) ── */
-    .mod-drop { border-color: rgba(168,85,247,.2); }
-    .mod-drop:hover { border-color: rgba(168,85,247,.5); box-shadow: 0 20px 60px rgba(168,85,247,.1); }
-    .mod-drop::before { background: radial-gradient(circle at 80% 80%, rgba(168,85,247,.08), transparent 60%); }
+    .mod-drop { border-color: rgba(217,160,143,.2); }
+    .mod-drop:hover { border-color: rgba(217,160,143,.5); box-shadow: 0 20px 60px rgba(217,160,143,.1); }
+    .mod-drop::before { background: radial-gradient(circle at 80% 80%, rgba(217,160,143,.08), transparent 60%); }
     .mod-drop .mod-accent { color: var(--c-drop); }
-    .mod-drop .mod-icon { background: rgba(168,85,247,.1); color: var(--c-drop); }
+    .mod-drop .mod-icon { background: rgba(217,160,143,.1); color: var(--c-drop); }
 
     /* ── HubStore (verde) ── */
     .mod-hub { border-color: rgba(0,230,118,.2); }
@@ -294,9 +294,9 @@
       font-size: .62rem; font-family: var(--mono);
       font-weight: 700; letter-spacing: .08em; margin-top: .8rem;
     }
-    .badge-soon { background: rgba(56,189,248,.12); color: var(--c-ultra); border: 1px solid rgba(56,189,248,.25); }
+    .badge-soon { background: rgba(240,185,90,.12); color: var(--c-ultra); border: 1px solid rgba(240,185,90,.25); }
     .badge-live { background: rgba(0,230,118,.12); color: var(--c-hub); border: 1px solid rgba(0,230,118,.25); }
-    .badge-beta { background: rgba(0,229,255,.12); color: var(--c-card); border: 1px solid rgba(0,229,255,.25); }
+    .badge-beta { background: rgba(247,208,138,.12); color: var(--c-card); border: 1px solid rgba(247,208,138,.25); }
     .badge-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: blink 1.5s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
 
@@ -342,8 +342,8 @@
     /* DevCard preview */
     .devcard-preview {
       margin-top: 1.5rem;
-      background: linear-gradient(135deg, rgba(0,229,255,.08), rgba(168,85,247,.06));
-      border: 1px solid rgba(0,229,255,.15);
+      background: linear-gradient(135deg, rgba(247,208,138,.08), rgba(217,160,143,.06));
+      border: 1px solid rgba(247,208,138,.15);
       border-radius: 16px; padding: 1.2rem;
     }
     .devcard-avatar {
@@ -467,7 +467,7 @@
     /* ── TOAST ── */
     #toast {
       position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(20px);
-      background: rgba(15,15,30,.97); border: 1px solid rgba(56,189,248,.3);
+      background: rgba(15,15,30,.97); border: 1px solid rgba(240,185,90,.3);
       color: var(--text); padding: .65rem 1.4rem; border-radius: 12px;
       font-size: .82rem; font-family: var(--mono);
       opacity: 0; transition: all .3s; z-index: 9999; white-space: nowrap;
@@ -565,7 +565,7 @@
       </ul>
       <div class="mod-mockup">
         <div class="mock-bar">
-          <div class="mock-dot" style="background:#2f80ed"></div>
+          <div class="mock-dot" style="background:#d98a1f"></div>
           <div class="mock-dot" style="background:#ff9500"></div>
           <div class="mock-dot" style="background:#00e676"></div>
         </div>
@@ -802,9 +802,9 @@ function submitNotify() {
 
 // ── MÓDULOS HOVER COLOR CURSOR ───────────────────────
 const modColors = {
-  'mod-store':   '#2f80ed',
-  'mod-devcard': '#00e5ff',
-  'mod-drop':    '#a855f7',
+  'mod-store':   '#d98a1f',
+  'mod-devcard': '#f7d08a',
+  'mod-drop':    '#d9a08f',
   'mod-hub':     '#00e676',
 };
 document.querySelectorAll('.module').forEach(mod => {
@@ -837,7 +837,7 @@ document.querySelectorAll('.module').forEach(mod => {
     });
 })();
 </script>
-<script src="../js/consent-banner.js?v=20260810a" defer></script>
+<script src="../js/consent-banner.js?v=20261204b" defer></script>
 <script src="../js/connection-alert.js?v=20260810a" defer></script>
 </body>
 </html>

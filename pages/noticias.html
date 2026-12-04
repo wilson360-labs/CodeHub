@@ -36,12 +36,12 @@
   <link rel="stylesheet" href="../fonts/codehub-fonts.css?v=20260906">
   <style>
     :root {
-      --primary: #2f80ed;
-      --accent: #38bdf8;
+      --primary: #d98a1f;
+      --accent: #f0b95a;
       --bg: #050510;
       --surface: #0d0d1e;
       --card: #141428;
-      --border: rgba(47,128,237,.18);
+      --border: rgba(217,138,31,.18);
       --success: #4ade80;
       --text: #e8e8f0;
       --text-secondary: rgba(232,232,240,.58);
@@ -110,7 +110,7 @@
     .news-fresh-label {
       display: inline-block; margin-top: .35rem;
       font-family: var(--mono); font-size: .68rem;
-      color: rgba(56,189,248,.8);
+      color: rgba(240,185,90,.8);
     }
     .news-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
@@ -150,14 +150,14 @@
       transition: border-color .18s, background .18s, transform .18s, box-shadow .18s;
     }
     .blogger-card:hover {
-      border-color: rgba(47,128,237,.4);
-      background: rgba(47,128,237,.05);
+      border-color: rgba(217,138,31,.4);
+      background: rgba(217,138,31,.05);
       transform: translateY(-2px);
       box-shadow: var(--shadow-2);
     }
     .blogger-card-thumb {
       width: 100%; height: 158px; flex-shrink: 0; overflow: hidden;
-      background: linear-gradient(135deg, rgba(47,128,237,.15), rgba(56,189,248,.1));
+      background: linear-gradient(135deg, rgba(217,138,31,.15), rgba(240,185,90,.1));
       display: flex; align-items: center; justify-content: center;
       font-size: 2.2rem; color: rgba(255,255,255,.18);
     }
@@ -186,7 +186,7 @@
     .blogger-card-meta i { color: var(--primary); font-size: .9em; }
     .blogger-card-relative {
       display: inline-flex; align-items: center; gap: .3rem;
-      color: rgba(56,189,248,.85);
+      color: rgba(240,185,90,.85);
     }
 
     /* Botón desplegar — solo aparece por debajo de 640px */
@@ -195,12 +195,12 @@
       display: inline-flex; align-items: center; gap: .4rem;
       padding: .55rem 1.2rem;
       background: rgba(255,255,255,.05);
-      border: 1px solid rgba(47,128,237,.35);
+      border: 1px solid rgba(217,138,31,.35);
       color: var(--text); font-family: var(--mono);
       font-size: .72rem; font-weight: 700;
       border-radius: 999px; cursor: pointer;
     }
-    .news-toggle-btn:hover { background: rgba(47,128,237,.14); }
+    .news-toggle-btn:hover { background: rgba(217,138,31,.14); }
     .news-toggle-btn i { transition: transform .25s ease; }
     .news-toggle-btn.expanded i { transform: rotate(180deg); }
 
@@ -228,7 +228,7 @@
       font-size: .85rem; color: var(--text-secondary);
       border: 1px dashed rgba(255,255,255,.12); border-radius: var(--radius-md);
     }
-    .blogger-error i { display: block; font-size: 1.6rem; color: rgba(47,128,237,.6); margin-bottom: .6rem; }
+    .blogger-error i { display: block; font-size: 1.6rem; color: rgba(217,138,31,.6); margin-bottom: .6rem; }
     .blogger-error small { display: block; margin-top: .35rem; opacity: .7; }
 
     .note {
@@ -343,8 +343,8 @@
        que subir este ?v= o los navegadores seguirán usando la copia vieja. -->
   <script src="../js/noticias.js?v=20261019d" defer></script>
   <script src="../js/unity-ads.js?v=20261015c" defer></script>
-  <script src="../js/consent-banner.js?v=20260810a" defer></script>
+  <script src="../js/consent-banner.js?v=20261204b" defer></script>
   <script src="../js/connection-alert.js?v=20260810a" defer></script>
-  <script src="../js/sw-update.js?v=20261015a" defer></script>
+  <script src="../js/sw-update.js?v=20261204b" defer></script>
 </body>
 </html>

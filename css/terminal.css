@@ -47,7 +47,7 @@
 .term-dot[data-s="reconnecting"] { background: #f59e0b; animation: termPulse 1.2s ease-in-out infinite; }
 .term-dot[data-s="closed"] { background: #ff5f56; box-shadow: 0 0 8px rgba(255,95,86,.45); }
 .term-dot[data-s="error"]  { background: #ff5f56; box-shadow: 0 0 8px rgba(255,95,86,.45); }
-.term-dot[data-s="native"] { background: var(--p); box-shadow: 0 0 8px rgba(47,128,237,.55); }
+.term-dot[data-s="native"] { background: var(--p); box-shadow: 0 0 8px rgba(217,138,31,.55); }
 
 .term-state-txt {
   font-family: var(--mono);
@@ -85,7 +85,7 @@
   text-overflow: ellipsis;
   transition: var(--tr);
 }
-.term-tab.on { background: rgba(47,128,237,.16); border-color: var(--border-h); color: var(--text); }
+.term-tab.on { background: rgba(217,138,31,.16); border-color: var(--border-h); color: var(--text); }
 .term-tab:hover { border-color: var(--border); color: var(--text); }
 .term-tab.done { text-decoration: line-through; opacity: .6; }
 

@@ -7,12 +7,12 @@
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  --st-accent: #3b6dff;
-  --st-accent-dark: #2450d6;
-  --st-text: #16213e;
-  --st-text-soft: #4a5578;
+  --st-accent: #d98a1f;
+  --st-accent-dark: #b45309;
+  --st-text: #1a1610;
+  --st-text-soft: #5c5348;
   --st-bg: #ffffff;
-  --st-line: #b9c2e6;
+  --st-line: #f7d08a;
 }
 
 /* Capa base — no bloquea clics fuera de sus propios elementos */
@@ -81,7 +81,7 @@
   gap: .6rem; border-top: 1px solid #edf0fb; padding-top: .7rem;
 }
 .st-dots { display: flex; gap: 5px; }
-.st-dot { width: 6px; height: 6px; border-radius: var(--radius-full, 50%); background: #d7ddf5; transition: background .2s, transform .2s; }
+.st-dot { width: 6px; height: 6px; border-radius: var(--radius-full, 50%); background: #f0e6d2; transition: background .2s, transform .2s; }
 .st-dot.active { background: var(--st-accent); transform: scale(1.25); }
 
 .st-nav { display: flex; gap: .4rem; }
@@ -92,7 +92,7 @@
   transition: var(--btn-transition, all .2s ease);
 }
 .st-btn:active { transform: scale(.97); }
-.st-btn-prev { background: #eef1fb; color: var(--st-text-soft); }
+.st-btn-prev { background: #f7f2e8; color: var(--st-text-soft); }
 .st-btn-prev:disabled { opacity: var(--btn-disabled-opacity, .45); cursor: not-allowed; transform: none; }
 @media (hover: hover) {
   .st-btn-prev:not(:disabled):hover { background: #e2e7fa; }
@@ -105,7 +105,7 @@
   .st-btn-next:hover { filter: brightness(1.06); transform: translateY(-1px); }
 }
 .st-btn-skip {
-  background: transparent; color: #9aa2bf; font-weight: 600;
+  background: transparent; color: #a89a86; font-weight: 600;
   padding: .4rem .3rem;
 }
 @media (hover: hover) {
@@ -133,7 +133,7 @@
 }
 .st-help-btn .st-help-copy { display: flex; flex-direction: column; line-height: 1.2; }
 .st-help-btn .st-help-title { font-size: .78rem; font-weight: 800; }
-.st-help-btn .st-help-sub { font-size: .66rem; color: #9aa2bf; font-weight: 600; }
+.st-help-btn .st-help-sub { font-size: .66rem; color: #a89a86; font-weight: 600; }
 
 /* ── Responsive: 380px–720px (móvil / densidad reducida) ──
    Sin línea guía; la tarjeta se ancla como hoja inferior y el

@@ -35,9 +35,9 @@
   }
 
   function applySilently() {
-    // Actualización silenciosa: sin diálogos en la web. El registro
-    // del SW (index.html) detección de reg.waiting → SKIP_WAITING →
-    // controllerchange → reload, es quien completa el cambio.
+    // Actualización silenciosa: sin diálogos en la web. El SW nuevo
+    // queda en espera y se activa en la siguiente visita completa;
+    // no se recarga la pestaña a la fuerza.
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistration()
         .then(reg => { if (reg) return reg.update(); return null; })

@@ -10,8 +10,8 @@
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
-      --bg: #05050f; --primary: #2f80ed; --accent: #38bdf8;
-      --cyan: #00e5ff; --muted: rgba(240,240,250,.4);
+      --bg: #05050f; --primary: #d98a1f; --accent: #f0b95a;
+      --cyan: #f7d08a; --muted: rgba(240,240,250,.4);
       --font: 'Syne', sans-serif; --mono: 'JetBrains Mono', monospace;
     }
     html, body { height: 100%; }
@@ -29,8 +29,8 @@
       content: '';
       position: fixed; inset: 0;
       background-image:
-        linear-gradient(rgba(47,128,237,.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(47,128,237,.04) 1px, transparent 1px);
+        linear-gradient(rgba(217,138,31,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(217,138,31,.04) 1px, transparent 1px);
       background-size: 50px 50px;
       pointer-events: none;
     }
@@ -40,8 +40,8 @@
       position: fixed; border-radius: 50%;
       filter: blur(100px); pointer-events: none;
     }
-    .orb1 { width: 400px; height: 400px; background: rgba(47,128,237,.1); top: -100px; left: -100px; }
-    .orb2 { width: 300px; height: 300px; background: rgba(0,229,255,.07); bottom: -50px; right: -50px; }
+    .orb1 { width: 400px; height: 400px; background: rgba(217,138,31,.1); top: -100px; left: -100px; }
+    .orb2 { width: 300px; height: 300px; background: rgba(247,208,138,.07); bottom: -50px; right: -50px; }
 
     /* Glitch 404 */
     .error-code {
@@ -50,7 +50,7 @@
       font-weight: 700; line-height: 1;
       color: var(--primary);
       position: relative;
-      text-shadow: 0 0 40px rgba(47,128,237,.4);
+      text-shadow: 0 0 40px rgba(217,138,31,.4);
       animation: glitch 3s infinite;
       margin-bottom: .5rem;
     }
@@ -85,7 +85,7 @@
     /* Terminal block */
     .terminal {
       background: rgba(0,0,0,.6);
-      border: 1px solid rgba(47,128,237,.2);
+      border: 1px solid rgba(217,138,31,.2);
       border-radius: 14px; padding: 1.2rem 1.8rem;
       font-family: var(--mono); font-size: .82rem;
       text-align: left; max-width: 480px; width: 100%;
@@ -132,7 +132,7 @@
       background: linear-gradient(135deg, var(--primary), #22c55e);
       color: #fff;
     }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(47,128,237,.4); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(217,138,31,.4); }
     .btn-ghost {
       background: rgba(255,255,255,.05);
       border: 1px solid rgba(255,255,255,.12);

@@ -85,7 +85,7 @@
     try {
       if (!toastEl) {
         toastEl = document.createElement('div');
-        toastEl.style.cssText = 'position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:rgba(15,15,30,.97);color:#e7ecff;border:1px solid rgba(56,189,248,.35);padding:.6rem 1.2rem;border-radius:12px;font-size:.8rem;font-family:ui-monospace,Menlo,Consolas,monospace;z-index:99999;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .25s;pointer-events:none;max-width:88vw;text-align:center';
+        toastEl.style.cssText = 'position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:rgba(15,15,30,.97);color:#f7d08a;border:1px solid rgba(240,185,90,.35);padding:.6rem 1.2rem;border-radius:12px;font-size:.8rem;font-family:ui-monospace,Menlo,Consolas,monospace;z-index:99999;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .25s;pointer-events:none;max-width:88vw;text-align:center';
         (document.body || document.documentElement).appendChild(toastEl);
       }
       toastEl.textContent = msg;

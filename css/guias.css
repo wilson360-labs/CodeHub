@@ -1,10 +1,10 @@
 
     :root {
-      --primary: #2f80ed;
-      --accent: #38bdf8;
+      --primary: #d98a1f;
+      --accent: #f0b95a;
       --bg: #050510;
       --surface: #0d0d1e;
-      --border: rgba(47,128,237,.18);
+      --border: rgba(217,138,31,.18);
       --text: #e8e8f0;
       --text-secondary: rgba(232,232,240,.55);
       --mono: 'JetBrains Mono', monospace;
@@ -69,8 +69,8 @@
     .meta .sep { color: var(--border); }
     article code {
       font-family: var(--mono); font-size: .88em;
-      color: var(--accent); background: rgba(56,189,248,.08);
-      border: 1px solid rgba(56,189,248,.18); border-radius: 6px;
+      color: var(--accent); background: rgba(240,185,90,.08);
+      border: 1px solid rgba(240,185,90,.18); border-radius: 6px;
       padding: .1em .38em; word-break: break-word;
     }
     article pre {
