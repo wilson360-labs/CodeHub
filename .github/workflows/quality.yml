@@ -23,6 +23,9 @@ jobs:
       - name: Sintaxis JS (node --check)
         run: node scripts/syntax-check.js
 
+      - name: Matriz de arquitectura del APK (movil)
+        run: node scripts/test-apk-arch.js
+
       - name: Referencias locales (HTML + sw.js PRECACHE + manifest)
         run: node scripts/audit-refs.js
 

@@ -10,6 +10,7 @@
     "deploy:assets": "npm run build && npm run wire",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
+    "test:arch": "node scripts/test-apk-arch.js",
     "audit:project": "node scripts/audit-project.js",
     "audit:syntax": "node scripts/syntax-check.js",
     "audit:refs": "node scripts/audit-refs.js",

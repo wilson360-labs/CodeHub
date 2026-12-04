@@ -1,8 +1,9 @@
 {
-  "generatedAt": "2026-12-04T05:28:03.512Z",
+  "generatedAt": "2026-12-04T16:40:20.048Z",
   "bundles": {
     "js/admin-hub.js": "assets/js/admin-hub.1495df64e7.min.js",
-    "js/apk-download.js": "assets/js/apk-download.ed1b27a6b9.min.js",
+    "js/apk-arch.js": "assets/js/apk-arch.9d3c873741.min.js",
+    "js/apk-download.js": "assets/js/apk-download.5b9156b383.min.js",
     "js/auth.js": "assets/js/auth.3ab8bcaa55.min.js",
     "js/bug-reporter.js": "assets/js/bug-reporter.9570ed6f8a.min.js",
     "js/ch-geo.js": "assets/js/ch-geo.77bdb68549.min.js",

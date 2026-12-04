@@ -3491,30 +3491,123 @@ app.post('/api/requests', publicPostLimiter, async (req, res) => {
 
 // Branded APK download endpoint. The browser stays on this backend route;
 // the release host is resolved and streamed server-side.
-const latestCodeHubApkCache = new Map();
+
+// El repo de releases es PRIVADO: el cliente web nunca lo consulta.
+// Todo se resuelve aquí (con GITHUB_TOKEN del servidor) y se sirve por
+// /api/apk/latest + /api/download/<asset>.apk.
+const CODEHUB_APK_OWNER = process.env.APK_GITHUB_OWNER || process.env.GITHUB_OWNER || 'wilson360-labs';
+const CODEHUB_APK_REPO  = process.env.APK_GITHUB_REPO  || process.env.GITHUB_REPO  || 'CodeHub';
+const CODEHUB_APK_ASSETS = {
+  'app-release-arm64-v8a.apk': 'arm64-v8a',
+  'app-release-armeabi-v7a.apk': 'armeabi-v7a',
+  'app-release-x86_64.apk': 'x86_64',
+  'app-release-x86.apk': 'x86',
+  'app-release-signed.apk': 'universal'
+};
+const CODEHUB_APK_TTL_MS = 10 * 60 * 1000;
+let codeHubApkReleaseCache = { ts: 0, release: null };
+
+/* Devuelve la última release de APK (con sus assets) o null.
+   Prioridad: Octokit con token (sin rate limit) → REST con token →
+   REST sin token. Si todo falla, devuelve la copia cacheada (stale). */
+async function fetchCodeHubApkRelease() {
+  const now = Date.now();
+  if (codeHubApkReleaseCache.release && (now - codeHubApkReleaseCache.ts) < CODEHUB_APK_TTL_MS) {
+    return codeHubApkReleaseCache.release;
+  }
+
+  const pickRelease = list => (Array.isArray(list) ? list : []).find(item =>
+    !item?.draft &&
+    String(item?.tag_name || '').startsWith('apk-codehub-') &&
+    (item?.assets || []).some(asset => CODEHUB_APK_ASSETS[asset?.name])
+  ) || null;
+
+  let release = null;
+  let releases = null;
+
+  if (octokit) {
+    try {
+      const { data } = await octokit.rest.repos.listReleases({
+        owner: CODEHUB_APK_OWNER,
+        repo: CODEHUB_APK_REPO,
+        per_page: 30
+      });
+      releases = data;
+    } catch (e) {
+      console.warn('[apk] octokit listReleases falló:', e.message);
+    }
+  }
+
+  if (!releases) {
+    try {
+      const headers = {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'CodeHub-APK-Download'
+      };
+      if (process.env.GITHUB_TOKEN) headers.Authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
+      const response = await fetch(
+        `https://api.github.com/repos/${CODEHUB_APK_OWNER}/${CODEHUB_APK_REPO}/releases?per_page=30`,
+        { headers, signal: AbortSignal.timeout(8000) }
+      );
+      if (response.ok) releases = await response.json();
+      else console.warn('[apk] GitHub API status', response.status);
+    } catch (e) {
+      console.warn('[apk] GitHub API falló:', e.message);
+    }
+  }
+
+  release = pickRelease(releases);
+  if (release) {
+    codeHubApkReleaseCache = { ts: now, release };
+    return release;
+  }
+
+  // Sin red (o sin releases nuevas): se sirve la copia cacheada.
+  if (codeHubApkReleaseCache.release) {
+    console.warn('[apk] usando release cacheada (stale)');
+    return codeHubApkReleaseCache.release;
+  }
+  return null;
+}
+
+/* GET /api/apk/latest — metadatos públicos de la última release.
+   No expone URLs del repo ni tokens: solo nombre de asset, ABI y tamaño. */
+app.get('/api/apk/latest', async (req, res) => {
+  try {
+    const release = await fetchCodeHubApkRelease();
+    if (!release) return res.status(503).json({ ok: false, error: 'Release no disponible' });
+    const assets = (release.assets || [])
+      .filter(asset => CODEHUB_APK_ASSETS[asset?.name])
+      .map(asset => ({
+        abi: CODEHUB_APK_ASSETS[asset.name],
+        name: asset.name,
+        size: Number(asset.size) || 0
+      }));
+    const tag = String(release.tag_name || '');
+    const version = tag.replace(/^apk-codehub-/, '').replace(/^v/, '');
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      ok: true,
+      version,
+      tag,
+      publishedAt: release.published_at || '',
+      assets,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (e) {
+    console.error('[apk] /api/apk/latest error:', e.message);
+    res.status(500).json({ ok: false, error: 'No se pudo leer la release' });
+  }
+});
 
 async function resolveLatestCodeHubApkUrl(assetName) {
-  const now = Date.now();
-  const cached = latestCodeHubApkCache.get(assetName);
-  if (cached && cached.expiresAt > now) return cached.url;
-  // CodeHub also publishes extension releases. Do not use /releases/latest:
-  // it may point to an extension instead of the APK release.
-  const response = await fetch('https://api.github.com/repos/wilson360-labs/CodeHub/releases?per_page=100', {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CodeHub-APK-Download' },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) return null;
-  const releases = await response.json();
-  const release = Array.isArray(releases) && releases.find(item =>
-    !item?.draft && String(item?.tag_name || '').startsWith('apk-codehub-') &&
-    (item.assets || []).some(asset => asset?.name === assetName || asset?.name === 'app-release-signed.apk')
-  );
-  const asset = (release?.assets || []).find(item => item?.name === assetName) ||
-    (release?.assets || []).find(item => item?.name === 'app-release-signed.apk');
+  const release = await fetchCodeHubApkRelease();
+  if (!release) return null;
+  const assets = release.assets || [];
+  const asset = assets.find(item => item?.name === assetName) ||
+    assets.find(item => item?.name === 'app-release-signed.apk');
   const url = asset?.browser_download_url || '';
-  if (!url.startsWith('https://')) return null;
-  latestCodeHubApkCache.set(assetName, { expiresAt: now + 10 * 60 * 1000, url });
-  return url;
+  return url.startsWith('https://') ? url : null;
 }
 
 app.get('/api/download/:fileName', async (req, res) => {

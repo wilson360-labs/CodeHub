@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v7.98';
+const VERSION = 'codehub-v8.03';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -110,7 +110,8 @@ const PRECACHE = [
   '/widgets/weather/weather-widget.css',
   '/widgets/weather/weather-widget.js',
   // dist/ (esbuild Fase 0.1 - bundles hasheados que index.html carga)
-  '/dist/assets/js/apk-download.ed1b27a6b9.min.js',
+  '/dist/assets/js/apk-arch.9d3c873741.min.js',
+  '/dist/assets/js/apk-download.5b9156b383.min.js',
   '/dist/assets/js/auth.3ab8bcaa55.min.js',
   '/dist/assets/js/bug-reporter.9570ed6f8a.min.js',
   '/dist/assets/js/codehub-product.19ec5c4a5e.min.js',

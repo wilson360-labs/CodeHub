@@ -681,6 +681,45 @@
 .codehub-product-home .product-brand-symbol svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .codehub-product-home .header-logo { color: var(--product-text); }
 .codehub-product-home .header-logo-desc { color: var(--product-muted-2); }
+
+/* ── Selector de arquitectura del APK (js/apk-download.js) ────────
+   Permite corregir a mano la ABI detectada. Debe caber en móvil
+   (380px) sin desbordar: el select toma el ancho flexible y el texto
+   puede partirse. */
+.apk-abi-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .5rem;
+  margin: .45rem 0 .15rem;
+  font-size: .72rem;
+  color: var(--product-muted, #a8aaae);
+  min-width: 0;
+}
+.apk-abi-label { white-space: nowrap; }
+.apk-abi-select {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: .3rem .45rem;
+  font: inherit;
+  font-family: var(--mono, monospace);
+  font-size: .7rem;
+  color: var(--product-text, #f4f1ea);
+  background: rgba(var(--product-accent-rgb, 240, 185, 90), .07);
+  border: 1px solid rgba(var(--product-accent-rgb, 240, 185, 90), .28);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.apk-abi-select:focus-visible {
+  outline: 2px solid var(--product-accent, #f0b95a);
+  outline-offset: 1px;
+}
+.apk-abi-hint {
+  flex: 1 1 100%;
+  font-size: .64rem;
+  color: var(--product-muted-2, #7d8085);
+}
 .codehub-product-home .product-mark svg,
 .codehub-product-home .product-icon,
 .codehub-product-home .product-feature-icon svg,

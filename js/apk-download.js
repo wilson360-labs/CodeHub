@@ -1,65 +1,83 @@
 /* apk-download.js — descarga del APK de CodeHub.
  *
- * Resuelve el asset correcto desde la API pública de GitHub Releases,
- * sin nombres de versión fijos (evita 404 al publicar una versión nueva).
+ * IMPORTANTE: el cliente NUNCA habla con GitHub. El repo es privado y no
+ * debe exponerse. La resolución y el streaming del APK pasan por el
+ * backend (codehub-98s6.onrender.com), que:
+ *   - resuelve la última release por su cuenta (con token del servidor),
+ *   - responde GET /api/apk/latest con los assets disponibles,
+ *   - sirve GET /api/download/<archivo>.apk como stream (sin redirecciones
+ *     al origen de la release).
  *
- * CONFIGURACIÓN: si cambias de repositorio, edita solo `owner` y `repo`
- * aquí abajo. El resto de rutas (API y página de releases) se construye
- * a partir de esos dos valores. También puedes definir
- * `window.CodeHubApkConfig = { owner: '...', repo: '...' }` antes de cargar
- * este archivo para sobreescribirlos sin tocar el código.
+ * La arquitectura se detecta con js/apk-arch.js y el usuario puede
+ * corregirla a mano (select) si el dispositivo se reporta mal.
  */
 (function () {
   'use strict';
 
   var CONFIG = {
-    owner: 'wilson360-labs',
-    repo: 'CodeHub',
-    cacheKey: 'ch_apk_release_v2',
+    backend: 'https://codehub-98s6.onrender.com',
+    cacheKey: 'ch_apk_release_v3',
     cacheTtl: 15 * 60 * 1000,
-    timeout: 12000
+    timeout: 12000,
+    abiKey: 'ch_apk_abi'
   };
 
   var override = window.CodeHubApkConfig || {};
-  var OWNER = override.owner || CONFIG.owner;
-  var REPO = override.repo || CONFIG.repo;
-  var RELEASES_API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/releases/latest';
-  var RELEASES_PAGE = 'https://github.com/' + OWNER + '/' + REPO + '/releases/latest';
+  var BACKEND = String(override.backend || CONFIG.backend).replace(/\/+$/, '');
+  var META_URL = BACKEND + '/api/apk/latest';
+  var DOWNLOAD_BASE = BACKEND + '/api/download/';
+
+  var ASSETS = {
+    'arm64-v8a': 'app-release-arm64-v8a.apk',
+    'armeabi-v7a': 'app-release-armeabi-v7a.apk',
+    'x86_64': 'app-release-x86_64.apk',
+    'x86': 'app-release-x86.apk',
+    'universal': 'app-release-signed.apk'
+  };
 
   var TEXT = {
     es: {
       detecting: 'Detectando tu dispositivo…',
       android: 'Detectado: Android {v} ({abi})',
       androidNoVersion: 'Detectado: Android ({abi})',
-      desktop: 'Detectado: escritorio ({abi})',
-      searching: 'Buscando la última versión en GitHub…',
-      searchingShort: 'Buscando…',
+      ios: 'iOS detectado: instalá la app con Safari (Compartir → Añadir a pantalla de inicio).',
+      desktop: 'Detectado: escritorio → APK universal',
+      searching: 'Buscando la última versión…',
       ready: 'APK {v} ({abi}) listo. Iniciando descarga…',
-      error: 'No pudimos consultar GitHub Releases. Usa la descarga manual.',
-      errorNotFound: 'Todavía no hay versiones publicadas. Usa la descarga manual.',
-      errorRate: 'GitHub limitó las consultas por ahora. Usa la descarga manual.',
-      noApk: 'La última versión no incluye un APK. Usa la descarga manual.',
-      versionFallback: 'última'
+      readyNoVersion: 'APK ({abi}) listo. Iniciando descarga…',
+      error: 'No pudimos preparar la descarga. Reintenta en unos segundos.',
+      archLabel: 'Arquitectura',
+      archHint: 'Si no coincide, elige la de tu teléfono.',
+      sourceNative: 'detectado por la app',
+      sourceBrowser: 'detectado por el navegador',
+      sourceDevice: 'detectado por el dispositivo',
+      sourceDefault: 'por defecto (Android 64-bit)',
+      sourceDesktop: 'universal'
     },
     en: {
       detecting: 'Detecting your device…',
       android: 'Detected: Android {v} ({abi})',
       androidNoVersion: 'Detected: Android ({abi})',
-      desktop: 'Detected: desktop ({abi})',
-      searching: 'Finding the latest version on GitHub…',
-      searchingShort: 'Finding…',
+      ios: 'iOS detected: install from Safari (Share → Add to Home Screen).',
+      desktop: 'Detected: desktop → universal APK',
+      searching: 'Finding the latest version…',
       ready: 'APK {v} ({abi}) ready. Starting download…',
-      error: 'We could not reach GitHub Releases. Use the manual download.',
-      errorNotFound: 'No releases published yet. Use the manual download.',
-      errorRate: 'GitHub is rate-limiting requests right now. Use the manual download.',
-      noApk: 'The latest release has no APK attached. Use the manual download.',
-      versionFallback: 'latest'
+      readyNoVersion: 'APK ({abi}) ready. Starting download…',
+      error: 'We could not prepare the download. Retry in a few seconds.',
+      archLabel: 'Architecture',
+      archHint: 'If it does not match, pick your phone architecture.',
+      sourceNative: 'detected by the app',
+      sourceBrowser: 'detected by the browser',
+      sourceDevice: 'detected by the device',
+      sourceDefault: 'by default (Android 64-bit)',
+      sourceDesktop: 'universal'
     }
   };
 
   var devicePromise = null;
   var statusState = { key: 'detecting', vars: {}, kind: '' };
   var started = false;
+  var manualOverride = '';
 
   function lang() {
     var l = (document.documentElement.lang || '').toLowerCase();
@@ -89,9 +107,53 @@
     return document.querySelectorAll('[data-apk-manual]');
   }
 
+  function assetNameForAbi(abi) {
+    if (window.CodeHubArch && typeof window.CodeHubArch.assetNameForAbi === 'function') {
+      return window.CodeHubArch.assetNameForAbi(abi);
+    }
+    return ASSETS[abi] || ASSETS.universal;
+  }
+
+  function downloadUrlForAbi(abi) {
+    return DOWNLOAD_BASE + assetNameForAbi(abi);
+  }
+
+  function readOverride() {
+    if (manualOverride) return manualOverride;
+    try {
+      var value = localStorage.getItem(CONFIG.abiKey) || '';
+      if (ASSETS[value]) manualOverride = value;
+    } catch (e) {}
+    return manualOverride;
+  }
+
+  function writeOverride(abi) {
+    manualOverride = ASSETS[abi] ? abi : '';
+    try {
+      if (manualOverride) localStorage.setItem(CONFIG.abiKey, manualOverride);
+      else localStorage.removeItem(CONFIG.abiKey);
+    } catch (e) {}
+  }
+
+  function sourceLabel(source) {
+    var dict = TEXT[lang()] || TEXT.es;
+    if (source === 'native') return dict.sourceNative;
+    if (source === 'ua-data' || source === 'ua') return dict.sourceBrowser;
+    if (source === 'renderer') return dict.sourceDevice;
+    if (source === 'default') return dict.sourceDefault;
+    return dict.sourceDesktop;
+  }
+
   function setState(key, vars, kind) {
     statusState = { key: key, vars: vars || {}, kind: kind || '' };
     renderState();
+  }
+
+  function currentAbi() {
+    var forced = readOverride();
+    if (forced) return forced;
+    if (statusState.vars && statusState.vars.abi) return statusState.vars.abi;
+    return 'universal';
   }
 
   function renderState() {
@@ -102,125 +164,91 @@
       node.classList.toggle('is-ready', statusState.kind === 'ready');
     });
     Array.prototype.forEach.call(manualNodes(), function (node) {
-      node.href = RELEASES_PAGE;
+      node.href = downloadUrlForAbi(currentAbi());
       node.classList.toggle('is-highlight', statusState.kind === 'error');
+    });
+    syncPicker();
+  }
+
+  /* ── Selector manual de arquitectura ─────────────────────────── */
+  function ensurePicker() {
+    Array.prototype.forEach.call(statusNodes(), function (status) {
+      var box = status.parentNode;
+      if (!box || box.querySelector('[data-apk-abi-select]')) return;
+      var wrap = document.createElement('label');
+      wrap.className = 'apk-abi-picker';
+      var label = document.createElement('span');
+      label.className = 'apk-abi-label';
+      label.textContent = text('archLabel');
+      var select = document.createElement('select');
+      select.className = 'apk-abi-select';
+      select.setAttribute('data-apk-abi-select', '');
+      Object.keys(ASSETS).forEach(function (abi) {
+        var option = document.createElement('option');
+        option.value = abi;
+        option.textContent = abi === 'universal' ? 'Universal' : abi;
+        select.appendChild(option);
+      });
+      select.addEventListener('change', function () {
+        writeOverride(select.value);
+        applyDetectedState();
+        renderState();
+      });
+      wrap.appendChild(label);
+      wrap.appendChild(select);
+      var hint = document.createElement('small');
+      hint.className = 'apk-abi-hint';
+      hint.textContent = text('archHint');
+      wrap.appendChild(hint);
+      box.insertBefore(wrap, status.nextSibling);
     });
   }
 
-  function normalizeAndroidVersion(raw) {
-    if (!raw) return '';
-    var value = String(raw).trim();
-    var match = value.match(/^(\d+)(?:\.(\d+))?/);
-    if (!match) return value;
-    var major = parseInt(match[1], 10) || 0;
-    var minor = match[2] ? parseInt(match[2], 10) : 0;
-    if (major >= 10 || minor === 0) return String(major);
-    return major + '.' + minor;
-  }
-
-  function abiFromArch(architecture, bitness) {
-    var arch = String(architecture || '').toLowerCase();
-    var bits = String(bitness || '').toLowerCase();
-    if (arch === 'arm' || arch === 'aarch64' || arch === 'arm64') {
-      return bits === '32' ? 'armeabi-v7a' : 'arm64-v8a';
+  function syncPicker() {
+    var selects = document.querySelectorAll('[data-apk-abi-select]');
+    var abi = currentAbi();
+    for (var i = 0; i < selects.length; i++) {
+      if (selects[i].value !== abi) selects[i].value = abi;
     }
-    if (arch === 'x86' || arch === 'x86_64' || arch === 'amd64' || arch === 'ia32') {
-      return bits === '32' || arch === 'ia32' ? 'x86' : 'x86_64';
-    }
-    return '';
+    var labels = document.querySelectorAll('.apk-abi-label');
+    for (var j = 0; j < labels.length; j++) labels[j].textContent = text('archLabel');
+    var hints = document.querySelectorAll('.apk-abi-hint');
+    for (var k = 0; k < hints.length; k++) hints[k].textContent = text('archHint');
   }
 
-  function abiFromUserAgent(ua) {
-    var value = String(ua || '').toLowerCase();
-    if (/arm64|aarch64|armv8|armv9/.test(value)) return 'arm64-v8a';
-    if (/armv7|armv7l|armeabi-v7a|armeabi/.test(value)) return 'armeabi-v7a';
-    if (/x86_64|amd64|x64/.test(value)) return 'x86_64';
-    if (/i686|i386|x86/.test(value)) return 'x86';
-    return '';
-  }
-
-  function abiFromNativeAbis(raw) {
-    var value = String(raw || '').toLowerCase();
-    if (value.indexOf('arm64-v8a') !== -1) return 'arm64-v8a';
-    if (value.indexOf('armeabi-v7a') !== -1) return 'armeabi-v7a';
-    if (value.indexOf('x86_64') !== -1) return 'x86_64';
-    if (value.indexOf('x86') !== -1) return 'x86';
-    return '';
+  function applyOverride(device) {
+    var forced = readOverride();
+    if (!forced) return device;
+    if (device.abi === forced) return device;
+    var copy = {};
+    Object.keys(device).forEach(function (key) { copy[key] = device[key]; });
+    copy.abi = forced;
+    copy.source = 'manual';
+    copy.confidence = 'high';
+    return copy;
   }
 
   function detectDevice() {
-    if (devicePromise) return devicePromise;
-
-    devicePromise = (function () {
-      var ua = navigator.userAgent || '';
-      var uaAndroidVersion = (ua.match(/Android\s+([0-9]+(?:\.[0-9]+)*)/i) || [])[1] || '';
-      var isAndroid = /android/i.test(ua);
-      var nativeAbi = '';
-      var highEntropy = null;
-
-      try {
-        if (window.CodeHubNative && typeof CodeHubNative.getSupportedAbis === 'function') {
-          nativeAbi = abiFromNativeAbis(CodeHubNative.getSupportedAbis() || '');
-        }
-      } catch (e) {}
-
-      var highEntropyPromise = Promise.resolve(null);
-      if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
-        highEntropyPromise = navigator.userAgentData.getHighEntropyValues([
-          'architecture', 'bitness', 'platform', 'platformVersion'
-        ]).catch(function () { return null; });
-      }
-
-      return highEntropyPromise.then(function (data) {
-        highEntropy = data;
-        var platform = String((data && data.platform) || (navigator.userAgentData && navigator.userAgentData.platform) || '');
-        if (/android/i.test(platform)) isAndroid = true;
-        if (/android/i.test(platform) || nativeAbi) isAndroid = true;
-
-        var version = '';
-        if (isAndroid) {
-          version = normalizeAndroidVersion((data && data.platformVersion) || uaAndroidVersion);
-        }
-
-        var abi = '';
-        if (isAndroid) {
-          abi = nativeAbi || abiFromArch(data && data.architecture, data && data.bitness) || abiFromUserAgent(ua);
-        }
-        if (!abi) abi = 'universal';
-
-        return {
-          isAndroid: isAndroid,
-          androidVersion: version,
-          abi: abi,
-          platform: platform || (isAndroid ? 'Android' : 'desktop')
-        };
+    if (devicePromise) {
+      return devicePromise.then(applyOverride);
+    }
+    if (window.CodeHubArch && typeof window.CodeHubArch.detectBrowser === 'function') {
+      devicePromise = window.CodeHubArch.detectBrowser().catch(function () {
+        return { abi: 'universal', source: 'fallback', isAndroid: false, isIOS: false, isMobile: false, androidVersion: '', platform: 'desktop', confidence: 'low' };
       });
-    })();
-
-    return devicePromise;
-  }
-
-  function versionFromTag(tag) {
-    var value = String(tag || '');
-    var match = value.match(/(\d+\.\d+(?:\.\d+)?)/);
-    return match ? match[1] : value.replace(/^apk-codehub-/, '');
-  }
-
-  function normalizeRelease(json) {
-    return {
-      tag: json.tag_name || '',
-      name: json.name || '',
-      version: versionFromTag(json.tag_name || json.name || ''),
-      htmlUrl: json.html_url || RELEASES_PAGE,
-      publishedAt: json.published_at || '',
-      assets: (json.assets || []).map(function (asset) {
-        return {
-          name: String(asset.name || ''),
-          url: String(asset.browser_download_url || ''),
-          size: Number(asset.size) || 0
-        };
-      }).filter(function (asset) { return /\.apk$/i.test(asset.name) && asset.url; })
-    };
+      return devicePromise.then(applyOverride);
+    }
+    devicePromise = Promise.resolve({
+      abi: 'universal',
+      source: 'fallback',
+      isAndroid: false,
+      isIOS: false,
+      isMobile: false,
+      androidVersion: '',
+      platform: 'desktop',
+      confidence: 'low'
+    });
+    return devicePromise.then(applyOverride);
   }
 
   function readCache() {
@@ -228,59 +256,50 @@
       var raw = localStorage.getItem(CONFIG.cacheKey);
       if (!raw) return null;
       var parsed = JSON.parse(raw);
-      if (!parsed || !parsed.release || !Array.isArray(parsed.release.assets)) return null;
+      if (!parsed || !parsed.meta) return null;
       return parsed;
     } catch (e) {
       return null;
     }
   }
 
-  function writeCache(release) {
+  function writeCache(meta) {
     try {
-      localStorage.setItem(CONFIG.cacheKey, JSON.stringify({ ts: Date.now(), release: release }));
+      localStorage.setItem(CONFIG.cacheKey, JSON.stringify({ ts: Date.now(), meta: meta }));
     } catch (e) {}
   }
 
-  function githubError(status) {
-    var err = new Error('GitHub request failed: ' + status);
-    err.status = status;
-    if (status === 404) err.code = 'no-release';
-    else if (status === 403 || status === 429) err.code = 'rate-limit';
-    else err.code = 'network';
-    return err;
-  }
-
-  function loadRelease() {
+  /* Metadatos públicos del backend. Si falla, el APK igual se puede
+     descargar por nombre de asset (el backend resuelve la última release). */
+  function loadMeta() {
     var cached = readCache();
     if (cached && (Date.now() - cached.ts) < CONFIG.cacheTtl) {
-      return Promise.resolve({ release: cached.release, cached: true });
+      return Promise.resolve({ meta: cached.meta, cached: true });
     }
-
     var controller = null;
     var timer = null;
     if (typeof AbortController !== 'undefined') {
       controller = new AbortController();
       timer = setTimeout(function () { controller.abort(); }, CONFIG.timeout);
     }
-
-    return fetch(RELEASES_API, {
-      headers: { Accept: 'application/vnd.github+json' },
+    return fetch(META_URL, {
+      headers: { Accept: 'application/json' },
       cache: 'no-store',
       signal: controller ? controller.signal : undefined
     }).then(function (response) {
-      if (!response.ok) throw githubError(response.status);
+      if (!response.ok) throw new Error('meta status ' + response.status);
       return response.json();
     }).then(function (json) {
-      var release = normalizeRelease(json);
-      if (!release.assets.length) {
-        var empty = new Error('Release without APK');
-        empty.code = 'no-apk';
-        throw empty;
-      }
-      writeCache(release);
-      return { release: release, cached: false };
+      var meta = {
+        version: String(json.version || ''),
+        tag: String(json.tag || ''),
+        publishedAt: String(json.publishedAt || ''),
+        assets: Array.isArray(json.assets) ? json.assets : []
+      };
+      writeCache(meta);
+      return { meta: meta, cached: false };
     }).catch(function (err) {
-      if (cached) return { release: cached.release, cached: true, stale: true };
+      if (cached) return { meta: cached.meta, cached: true, stale: true };
       throw err;
     }).then(function (result) {
       if (timer) clearTimeout(timer);
@@ -291,80 +310,23 @@
     });
   }
 
-  function assetNameMatchesAbi(name, abi) {
-    var value = String(name || '').toLowerCase();
-    if (abi === 'x86') {
-      return /(^|[-_.])x86([-_.]|$)/.test(value) && value.indexOf('x86_64') === -1;
-    }
-    return value.indexOf(abi) !== -1;
-  }
-
-  function isUniversalAsset(name) {
-    var value = String(name || '').toLowerCase();
-    return value.indexOf('universal') !== -1 || value.indexOf('signed') !== -1;
-  }
-
-  function abiFromAssetName(name) {
-    var value = String(name || '').toLowerCase();
-    if (value.indexOf('arm64-v8a') !== -1) return 'arm64-v8a';
-    if (value.indexOf('armeabi-v7a') !== -1) return 'armeabi-v7a';
-    if (value.indexOf('x86_64') !== -1) return 'x86_64';
-    if (/(^|[-_.])x86([-_.]|$)/.test(value)) return 'x86';
-    if (isUniversalAsset(value)) return 'universal';
-    return '';
-  }
-
-  function pickAsset(assets, abi) {
-    var list = assets || [];
-    var match = null;
-
-    if (abi && abi !== 'universal') {
-      match = list.filter(function (asset) {
-        return assetNameMatchesAbi(asset.name, abi);
-      })[0] || null;
-    }
-
-    if (!match) {
-      match = list.filter(function (asset) {
-        return isUniversalAsset(asset.name);
-      })[0] || null;
-    }
-
-    return match || list[0] || null;
-  }
-
-  function resolveApk() {
-    return Promise.all([detectDevice(), loadRelease()]).then(function (values) {
-      var device = values[0];
-      var loaded = values[1];
-      var asset = pickAsset(loaded.release.assets, device.abi);
-      if (!asset) {
-        var err = new Error('No APK asset in release');
-        err.code = 'no-apk';
-        throw err;
-      }
-      return {
-        device: device,
-        release: loaded.release,
-        asset: asset,
-        abi: abiFromAssetName(asset.name) || device.abi,
-        cached: !!loaded.cached,
-        stale: !!loaded.stale
-      };
-    });
-  }
-
-  function refreshStatus() {
+  function applyDetectedState() {
     detectDevice().then(function (device) {
-      if (statusState.key !== 'detecting') return;
-      if (device.isAndroid) {
-        if (device.androidVersion) {
-          setState('android', { v: device.androidVersion, abi: device.abi });
-        } else {
-          setState('androidNoVersion', { abi: device.abi });
-        }
+      var abi = device.abi;
+      if (device.isIOS) {
+        setState('ios', { abi: abi });
+      } else if (device.isAndroid) {
+        if (device.androidVersion) setState('android', { v: device.androidVersion, abi: abi });
+        else setState('androidNoVersion', { abi: abi });
       } else {
         setState('desktop', { abi: 'universal' });
+      }
+      if (statusState.kind !== 'error' && statusState.kind !== 'ready') {
+        var hint = sourceLabel(device.source);
+        if (hint) {
+          var node = statusNodes()[0];
+          if (node) node.setAttribute('title', hint);
+        }
       }
     }).catch(function () {
       if (statusState.key === 'detecting') setState('detecting');
@@ -387,26 +349,47 @@
       button.classList.add('is-loading');
       if (button.tagName === 'BUTTON') button.disabled = true;
       else button.setAttribute('aria-disabled', 'true');
-      var busyText = text('searchingShort');
+      var busyText = text('searching');
       if (label) label.textContent = busyText;
       else button.textContent = busyText;
     } else {
       button.removeAttribute('aria-busy');
       button.classList.remove('is-loading');
       if (button.tagName === 'BUTTON') button.disabled = false;
-      else button.removeAttribute('aria-disabled');
+      else button.removeAttribute('aria-disabled', 'true');
       var idle = idleLabel(button);
       if (label) label.textContent = idle;
       else button.textContent = idle;
     }
   }
 
-  function errorStateKey(err) {
-    if (!err) return 'error';
-    if (err.code === 'no-apk') return 'noApk';
-    if (err.code === 'no-release') return 'errorNotFound';
-    if (err.code === 'rate-limit') return 'errorRate';
-    return 'error';
+  function resolveApk() {
+    return detectDevice().then(function (device) {
+      var abi = device.abi || 'universal';
+      var name = assetNameForAbi(abi);
+      return loadMeta().then(function (loaded) {
+        return {
+          device: device,
+          abi: abi,
+          asset: { name: name, url: downloadUrlForAbi(abi) },
+          version: loaded.meta.version || '',
+          tag: loaded.meta.tag || '',
+          cached: !!loaded.cached,
+          stale: !!loaded.stale
+        };
+      }, function () {
+        // El backend no respondió: la descarga por nombre sigue funcionando.
+        return {
+          device: device,
+          abi: abi,
+          asset: { name: name, url: downloadUrlForAbi(abi) },
+          version: '',
+          tag: '',
+          cached: false,
+          stale: false
+        };
+      });
+    });
   }
 
   function download(options) {
@@ -418,20 +401,20 @@
     setState('searching');
 
     return resolveApk().then(function (resolved) {
-      setState('ready', {
-        v: resolved.release.version || text('versionFallback'),
-        abi: resolved.abi
-      }, 'ready');
-
+      if (resolved.version) {
+        setState('ready', { v: resolved.version, abi: resolved.abi }, 'ready');
+      } else {
+        setState('readyNoVersion', { abi: resolved.abi }, 'ready');
+      }
       return new Promise(function (resolve) {
-        setTimeout(resolve, 650);
+        setTimeout(resolve, 450);
       }).then(function () {
         window.location.href = resolved.asset.url;
         setBusy(button, false);
         return { ok: true, resolved: resolved };
       });
     }).catch(function (err) {
-      setState(errorStateKey(err), {}, 'error');
+      setState('error', {}, 'error');
       setBusy(button, false);
       return { ok: false, error: err };
     });
@@ -440,9 +423,14 @@
   function init() {
     if (started) return;
     started = true;
+    ensurePicker();
     renderState();
-    refreshStatus();
-    document.addEventListener('ch:langchange', renderState);
+    applyDetectedState();
+    document.addEventListener('ch:langchange', function () {
+      ensurePicker();
+      renderState();
+      applyDetectedState();
+    });
   }
 
   if (document.readyState === 'loading') {
@@ -456,6 +444,6 @@
     resolve: resolveApk,
     download: download,
     init: init,
-    config: { owner: OWNER, repo: REPO, releasesUrl: RELEASES_PAGE }
+    config: { backend: BACKEND, downloadBase: DOWNLOAD_BASE, assets: ASSETS }
   };
 })();

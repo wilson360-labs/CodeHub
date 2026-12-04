@@ -166,8 +166,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         "url": "https://wilson360-labs.vercel.app/",
         "logo": { "@type": "ImageObject", "url": "https://wilson360-labs.vercel.app/splash/codehub.png" }
       },
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "sameAs": ["https://github.com/wilson360-labs"]
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
     </script>
     <script type="application/ld+json">
@@ -835,7 +834,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </div>
             <div class="product-apk-box" id="hero-apk-info">
               <p class="product-apk-status" data-apk-status aria-live="polite">Detectando tu dispositivo…</p>
-              <a class="product-apk-manual" data-apk-manual href="https://github.com/wilson360-labs/CodeHub/releases/latest" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga manual en GitHub Releases</a>
+              <a class="product-apk-manual" data-apk-manual href="https://codehub-98s6.onrender.com/api/download/app-release-signed.apk" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga directa del APK</a>
             </div>
             <div class="product-meta"><span>Android</span><span>·</span><span data-i18n="productMadeIn">Diseñada y desarrollada en Guatemala</span></div>
           </div>
@@ -3219,7 +3218,8 @@ async function chNotifWeatherCheck(lat, lon) {
 <script src="/dist/assets/js/script.40e4e0e08a.min.js"></script>
 <script src="/dist/assets/js/codehub-product.19ec5c4a5e.min.js" defer></script>
 <script src="/dist/assets/js/product-motion.fb499c6a5d.min.js" defer></script>
-<script src="/dist/assets/js/apk-download.ed1b27a6b9.min.js" defer></script>
+<script src="/dist/assets/js/apk-arch.9d3c873741.min.js" defer></script>
+<script src="/dist/assets/js/apk-download.5b9156b383.min.js" defer></script>
 
 <!-- EmailJS SDK — self-host local (sin depender del CDN en el APK/WebView) -->
 <script src="js/emailjs.min.js?v=20260831"></script>
@@ -4129,7 +4129,7 @@ const i18n = {
         productHeroTitle: 'Catorce áreas, una sola <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub reúne el motor Android con CodeService, la tienda de apps open source, el asistente JARVIS, clima con alertas de sismos, música, widgets y más. Todo en una app hecha en San Luis Jilotepeque.',
         productDownload: 'Descargar CodeHub', productSeeScreens: 'Ver la app', productMadeIn: 'Diseñada y desarrollada en Guatemala',
-        productApkDetecting: 'Detectando tu dispositivo…', productApkManual: 'Descarga manual en GitHub Releases',
+        productApkDetecting: 'Detectando tu dispositivo…', productApkManual: 'Descarga directa del APK',
         productPreviewDate: 'Tu espacio Android', productPreviewLabel: 'TODO EN UN SOLO LUGAR', productPreviewSubtitle: 'Hecho para tu Android', productPreviewSection: 'Explora CodeHub', productPreviewStatus: 'Catorce áreas, una sola app', productPreviewWeather: 'Clima',
         productPreviewCaption: 'Vista conceptual · las capturas reales vienen a continuación',
         productGalleryEyebrow: 'EN EL TELÉFONO', productGalleryTitle: 'CodeHub, por dentro',
@@ -4292,7 +4292,7 @@ const i18n = {
         productHeroTitle: 'Fourteen areas, one <span class="product-accent-word">CodeHub</span>',
         productHeroLead: 'CodeHub brings together the Android engine with CodeService, the open-source app store, the JARVIS assistant, weather with earthquake alerts, music, widgets and more. All in one app built in San Luis Jilotepeque.',
         productDownload: 'Download CodeHub', productSeeScreens: 'Explore the app', productMadeIn: 'Designed and built in Guatemala',
-        productApkDetecting: 'Detecting your device…', productApkManual: 'Manual download on GitHub Releases',
+        productApkDetecting: 'Detecting your device…', productApkManual: 'Direct APK download',
         productPreviewDate: 'Your Android space', productPreviewLabel: 'ALL IN ONE PLACE', productPreviewSubtitle: 'Made for your Android', productPreviewSection: 'Explore CodeHub', productPreviewStatus: 'Fourteen areas, one app', productPreviewWeather: 'Weather',
         productPreviewCaption: 'Concept preview · real screenshots will appear here',
         productGalleryEyebrow: 'ON YOUR PHONE', productGalleryTitle: 'Inside CodeHub',
@@ -4549,7 +4549,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <button onclick="appInstallDismiss()" style="padding:.65rem 1rem;background:rgba(255,255,255,.06);color:var(--muted,#888);border:1px solid rgba(255,255,255,.08);border-radius:var(--radius-sm,10px);font-size:.82rem;cursor:pointer">Ahora no</button>
       </div>
       <p class="apk-download-status" data-apk-status aria-live="polite">Detectando tu dispositivo…</p>
-      <a class="apk-download-manual" data-apk-manual href="https://github.com/wilson360-labs/CodeHub/releases/latest" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga manual en GitHub Releases</a>
+      <a class="apk-download-manual" data-apk-manual href="https://codehub-98s6.onrender.com/api/download/app-release-signed.apk" target="_blank" rel="noopener" data-i18n="productApkManual">Descarga directa del APK</a>
     </div>
   </div>
 
@@ -4578,9 +4578,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   window.addEventListener('appinstalled', () => { window.__deferredPrompt = null; });
 
-  // El APK se resuelve en js/apk-download.js consultando GitHub Releases
-  // (asset por arquitectura + respaldo universal). No hay nombres de
-  // versión fijos aquí, así que una release nueva no produce 404.
+  // El APK se resuelve en js/apk-download.js: se detecta la arquitectura
+  // del dispositivo (js/apk-arch.js) y se descarga el asset correspondiente
+  // desde el backend (codehub-98s6.onrender.com/api/download/<asset>.apk).
+  // El repo de GitHub es privado: el cliente nunca lo consulta ni lo muestra.
 
 
   function isPublicInstallPage() {

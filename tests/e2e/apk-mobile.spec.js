@@ -1,0 +1,175 @@
+const { test, expect, devices } = require('@playwright/test');
+
+/* Matriz móvil: detección de arquitectura + descarga del APK correcto.
+ *
+ * Reglas que fija:
+ *   - El navegador NUNCA pide nada a github.com (repo privado).
+ *   - La descarga sale del backend por el asset de la ABI detectada.
+ *   - El usuario puede corregir la ABI a mano (select).
+ */
+
+const BACKEND = 'https://codehub-98s6.onrender.com';
+
+const META = {
+  ok: true,
+  version: '7.98',
+  tag: 'apk-codehub-7.98',
+  assets: [
+    { abi: 'arm64-v8a', name: 'app-release-arm64-v8a.apk', size: 39678031 },
+    { abi: 'armeabi-v7a', name: 'app-release-armeabi-v7a.apk', size: 39508487 },
+    { abi: 'x86_64', name: 'app-release-x86_64.apk', size: 39785977 },
+    { abi: 'x86', name: 'app-release-x86.apk', size: 39777663 },
+    { abi: 'universal', name: 'app-release-signed.apk', size: 43851504 }
+  ]
+};
+
+async function prepare(page) {
+  const hits = { download: [], github: [] };
+
+  await page.addInitScript(() => {
+    localStorage.setItem('ch_tour_seen_index', '1');
+    localStorage.setItem('ch_install_dismissed', '1');
+    localStorage.removeItem('ch_apk_abi');
+  });
+
+  await page.route('**/api/apk/latest', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(META)
+  }));
+
+  await page.route('**/api/download/**', route => {
+    hits.download.push(route.request().url());
+    route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="app.apk"'
+      },
+      body: 'PKfake-apk'
+    });
+  });
+
+  // Si el cliente intenta hablar con GitHub, queda registrado y se corta.
+  await page.route('**://api.github.com/**', route => {
+    hits.github.push(route.request().url());
+    route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"forbidden"}' });
+  });
+  await page.route('**://github.com/**', route => {
+    hits.github.push(route.request().url());
+    route.abort();
+  });
+
+  return hits;
+}
+
+async function detect(page) {
+  return page.evaluate(() => window.CodeHubApk.detect());
+}
+
+async function statusText(page) {
+  return (await page.locator('[data-apk-status]').first().innerText()).trim();
+}
+
+test.describe('APK — matriz móvil', () => {
+  test('Pixel 5 (Android) detecta arm64-v8a y descarga ese APK', async ({ browser }) => {
+    const context = await browser.newContext({ ...devices['Pixel 5'] });
+    const page = await context.newPage();
+    const hits = await prepare(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.CodeHubApk);
+
+    const device = await detect(page);
+    expect(device.abi).toBe('arm64-v8a');
+    expect(device.isAndroid).toBe(true);
+    expect(await statusText(page)).toContain('arm64-v8a');
+
+    await page.locator('#hero-install-apk').click();
+    await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
+    await page.waitForTimeout(1200);
+
+    expect(hits.download.some(url => url.endsWith('/api/download/app-release-arm64-v8a.apk'))).toBe(true);
+    expect(hits.github).toEqual([]);
+    await context.close();
+  });
+
+  test('Galaxy S9+ (Android) detecta arm64-v8a', async ({ browser }) => {
+    const context = await browser.newContext({ ...devices['Galaxy S9+'] });
+    const page = await context.newPage();
+    const hits = await prepare(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.CodeHubApk);
+
+    const device = await detect(page);
+    expect(device.abi).toBe('arm64-v8a');
+    expect(hits.github).toEqual([]);
+    await context.close();
+  });
+
+  test('iPhone no ofrece APK: muestra la guía PWA', async ({ browser }) => {
+    const context = await browser.newContext({ ...devices['iPhone 13'] });
+    const page = await context.newPage();
+    const hits = await prepare(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.CodeHubApk);
+
+    const device = await detect(page);
+    expect(device.isIOS).toBe(true);
+    expect(await statusText(page)).toMatch(/iOS/i);
+    expect(hits.download).toEqual([]);
+    await context.close();
+  });
+
+  test('el selector manual cambia el asset descargado', async ({ browser }) => {
+    const context = await browser.newContext({ ...devices['Pixel 5'] });
+    const page = await context.newPage();
+    const hits = await prepare(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.CodeHubApk);
+    await page.waitForSelector('[data-apk-abi-select]');
+
+    await page.selectOption('[data-apk-abi-select]', 'armeabi-v7a');
+    await expect(page.locator('[data-apk-status]').first()).toContainText('armeabi-v7a');
+
+    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
+    expect(manual).toBe(BACKEND + '/api/download/app-release-armeabi-v7a.apk');
+
+    await page.locator('#hero-install-apk').click();
+    await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
+    await page.waitForTimeout(1200);
+
+    expect(hits.download.some(url => url.endsWith('/api/download/app-release-armeabi-v7a.apk'))).toBe(true);
+    expect(hits.github).toEqual([]);
+    await context.close();
+  });
+
+  test('escritorio usa el APK universal', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const hits = await prepare(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.CodeHubApk);
+
+    const device = await detect(page);
+    expect(device.abi).toBe('universal');
+
+    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
+    expect(manual).toBe(BACKEND + '/api/download/app-release-signed.apk');
+    expect(hits.github).toEqual([]);
+    await context.close();
+  });
+
+  test('la página no menciona GitHub ni el repo', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const html = await page.content();
+    expect(html).not.toContain('github.com/wilson360-labs');
+    expect(html).not.toContain('releases/latest');
+    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
+    expect(manual).toContain('/api/download/');
+  });
+});
