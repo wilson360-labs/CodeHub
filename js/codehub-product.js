@@ -12,29 +12,47 @@
     if (!slides.length) return;
     var copy = {
       es: [
-        ['Inicio', 'Acceso a las funciones principales', 'Pantalla de inicio de CodeHub'],
-        ['JARVIS móvil', 'Asistente integrado en la app Android', 'JARVIS dentro de la app CodeHub'],
-        ['CodeSu', 'Funciones avanzadas para Android', 'Herramientas CodeSu en CodeHub'],
-        ['Clima', 'Pronóstico y alertas en la app', 'Pronóstico del clima en CodeHub'],
-        ['CodeBeat', 'Música y funciones multimedia', 'Reproductor CodeBeat en CodeHub']
+        ['Inicio', 'Todo en un solo lugar', 'Pantalla de inicio de CodeHub', 'Todas las áreas de CodeHub, descargas en curso, apps instaladas y tu perfil'],
+        ['CodeSu', 'Motor Android con permisos reales', 'Herramientas CodeSu en CodeHub', 'CodeService, apps en segundo plano, turbo de caché, debloater y modo juegos'],
+        ['CodeHub Store', 'Apps open source verificadas', 'CodeHub Store con apps open source', 'Apps open source verificadas para Android y Windows, descarga directa sin anuncios'],
+        ['JARVIS móvil', 'Asistente de voz y texto', 'JARVIS dentro de la app CodeHub', 'Voz y texto en cinco modos: Auto, Código, Imagen, Documentos y Traductor'],
+        ['Clima y alertas', 'Pronóstico y alertas en la app', 'Pronóstico y alertas de sismos en CodeHub', 'La ciudad que busques, alertas meteorológicas y sísmicas con heads-up'],
+        ['CodeBeat', 'Música, biblioteca y extensiones', 'Reproductor CodeBeat en CodeHub', 'Inicio y biblioteca, descargas offline, listas y extensiones importables'],
+        ['CodeStream', 'Videos, música y Shorts', 'CodeStream con videos y Shorts', 'Videos, música y Shorts con pestañas Home, Music, Shorts, Library y Saved'],
+        ['Mis aplicaciones', 'Instaladas y actualizaciones', 'Mis aplicaciones instaladas en CodeHub', 'Instaladas, actualizaciones pendientes, historial y "Actualizar todo"'],
+        ['Descargas y actualizaciones', 'Descargas y versiones nuevas', 'Descargas y actualizaciones de la app CodeHub', 'Descargas de APK en segundo plano con notificación y aviso de versión nueva'],
+        ['Crear mi CV', 'Generador con IA', 'Generador de CV con IA en CodeHub', 'Generador guiado con IA para armar y mejorar tu currículum'],
+        ['CodeHub Shield', 'Privacidad móvil', 'CodeHub Shield bloqueando rastreadores', 'Filtro DNS local, rápido o cifrado, con contador de bloqueos y botón de detener'],
+        ['Herramientas', 'Utilidades dentro de la app', 'Herramientas de CodeHub dentro de la app', 'Las utilidades de CodeHub reunidas dentro del teléfono'],
+        ['Perfil y cuenta', 'ID, recuperación y progreso', 'Perfil y cuenta de CodeHub', 'ID permanente, clave de recuperación y tu progreso con JARVIS hoy'],
+        ['Widgets y atajos', 'Acceso rápido y estado', 'Widgets de clima y acceso rápido de CodeHub', 'Clima, estado del dispositivo (batería, CPU, RAM) y tiles de acceso rápido']
       ],
       en: [
-        ['Home', 'Quick access to the main features', 'CodeHub home screen'],
-        ['JARVIS mobile', 'Assistant built into the Android app', 'JARVIS inside the CodeHub app'],
-        ['CodeSu', 'Advanced Android features', 'CodeSu tools in CodeHub'],
-        ['Weather', 'Forecasts and alerts in the app', 'CodeHub weather forecast'],
-        ['CodeBeat', 'Music and media features', 'CodeBeat player in CodeHub']
+        ['Home', 'Everything in one place', 'CodeHub home screen', 'Every area of CodeHub, active downloads, installed apps and your profile'],
+        ['CodeSu', 'Android engine with real permissions', 'CodeSu tools in CodeHub', 'CodeService, background apps, cache turbo, debloater and game mode'],
+        ['CodeHub Store', 'Verified open-source apps', 'CodeHub Store with open-source apps', 'Verified open-source apps for Android and Windows, direct download without ads'],
+        ['JARVIS mobile', 'Voice and text assistant', 'JARVIS inside the CodeHub app', 'Voice and text in five modes: Auto, Code, Image, Documents and Translator'],
+        ['Weather and alerts', 'Forecasts and alerts in the app', 'Weather and earthquake alerts in CodeHub', 'Any city you search, weather alerts and earthquake alerts with a heads-up'],
+        ['CodeBeat', 'Music, library and extensions', 'CodeBeat player in CodeHub', 'Home and library, offline downloads, playlists and importable extensions'],
+        ['CodeStream', 'Videos, music and Shorts', 'CodeStream with videos and Shorts', 'Videos, music and Shorts with Home, Music, Shorts, Library and Saved tabs'],
+        ['My apps', 'Installed apps and updates', 'Installed apps in CodeHub', 'Installed apps, pending updates, history and "Update all"'],
+        ['Downloads and updates', 'Downloads and new versions', 'Downloads and updates in the CodeHub app', 'APK downloads in the background with notification and new version alerts'],
+        ['Build my CV', 'AI-guided generator', 'AI CV builder in CodeHub', 'AI-guided generator to write and improve your résumé'],
+        ['CodeHub Shield', 'Mobile privacy', 'CodeHub Shield blocking trackers', 'Local DNS filter, fast or encrypted, with a blocked-request counter and stop button'],
+        ['Tools', 'Utilities inside the app', 'CodeHub tools inside the app', 'CodeHub utilities gathered inside the phone'],
+        ['Profile and account', 'ID, recovery and progress', 'CodeHub profile and account', 'Permanent ID, recovery key and your JARVIS progress'],
+        ['Widgets and shortcuts', 'Quick access and status', 'Weather and quick access widgets of CodeHub', 'Weather, device status (battery, CPU, RAM) and quick access tiles']
       ]
     };
     function setLanguage(lang) {
       var strings = copy[lang] || copy.es;
       slides.forEach(function (slide, i) {
         var row = strings[i];
+        if (!row) return;
         slide.setAttribute('data-title', row[0]);
         slide.querySelector('img').alt = row[2];
         slide.querySelector('.product-shot-empty strong').textContent = row[0];
-        slide.querySelector('.product-shot-empty>span:not(.product-shot-icon)').textContent = lang === 'en' ? 'SCREENSHOT SLOT' : 'ESPACIO PARA TU CAPTURA';
-        slide.querySelector('.product-shot-empty small').innerHTML = lang === 'en' ? 'Paste the URL into <code>data-image-url</code>' : 'Pega la URL en <code>data-image-url</code>';
+        slide.querySelector('.product-shot-empty>span:not(.product-shot-icon)').textContent = row[3];
         slide.querySelector('figcaption b').textContent = row[0].replace(' móvil', '').replace(' mobile', '');
         slide.querySelector('figcaption small').textContent = row[1];
         dots.children[i].setAttribute('aria-label', (lang === 'en' ? 'Screenshot ' : 'Captura ') + (i + 1) + ': ' + row[0]);

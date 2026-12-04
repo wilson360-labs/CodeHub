@@ -51,6 +51,30 @@
       }, { rootMargin: '0px 0px -8% 0px', threshold: 0.14 });
 
       revealables.forEach(function (node) { observer.observe(node); });
+
+      /* Red de seguridad: si el usuario salta la sección (ancla, scroll
+         rápido o arrastre), el observer puede no registrar la entrada de
+         una fila y esa fila quedaría invisible. Al hacer scroll revelamos
+         todo lo que ya está dentro o por encima de la ventana. */
+      var ticking = false;
+      function revealVisible() {
+        var limit = (window.innerHeight || 800) * 0.92;
+        revealables.forEach(function (node) {
+          if (node.classList.contains('pm-in')) return;
+          if (node.getBoundingClientRect().top < limit) node.classList.add('pm-in');
+        });
+      }
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+          ticking = false;
+          revealVisible();
+        });
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      onScroll();
     }
 
     function enable() {
