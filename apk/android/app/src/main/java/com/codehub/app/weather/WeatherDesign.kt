@@ -4,11 +4,9 @@ import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
-import androidx.core.graphics.ColorUtils
 import kotlin.math.max
 
 object WeatherDesign {
@@ -39,65 +37,61 @@ object WeatherDesign {
         val night = isNight ?: (condition == WeatherCondition.CLEAR_NIGHT || dark)
         if (night) {
             val rain = condition == WeatherCondition.RAIN || condition == WeatherCondition.STORM
-            val cold = condition == WeatherCondition.SNOW || condition == WeatherCondition.FOG
             val top = when {
-                condition == WeatherCondition.STORM -> 0xFF17202E.toInt()
-                rain -> 0xFF142536.toInt()
-                cold -> 0xFF1A2733.toInt()
-                condition == WeatherCondition.CLOUDY -> 0xFF1A2432.toInt()
-                else -> 0xFF182438.toInt()
+                condition == WeatherCondition.STORM -> 0xFF191D24.toInt()
+                rain -> 0xFF172128.toInt()
+                condition == WeatherCondition.SNOW || condition == WeatherCondition.FOG -> 0xFF20262B.toInt()
+                condition == WeatherCondition.CLOUDY -> 0xFF1C232A.toInt()
+                else -> 0xFF171E27.toInt()
             }
-            val bottom = if (condition == WeatherCondition.CLEAR_NIGHT) 0xFF0D1420.toInt() else 0xFF101820.toInt()
             return Palette(
-                bgTop = top, bgBottom = bottom,
-                edgeA = if (rain) 0x334A91B8.toInt() else 0x334A74B8.toInt(),
-                edgeB = if (condition == WeatherCondition.CLEAR_NIGHT) 0x22D98A67.toInt() else 0x223D6D8A.toInt(),
-                edgeC = 0x14000000.toInt(),
-                glass = 0x20FFFFFF.toInt(), glassStrong = 0x2BFFFFFF.toInt(), glassBorder = 0x35FFFFFF.toInt(), glassHighlight = 0x42FFFFFF.toInt(),
-                text = 0xFFF4F6F7.toInt(), text2 = 0xDCE5EBEF.toInt(), muted = 0xB4C0CDD2.toInt(),
-                accent = if (rain) 0xFF8ECFE0.toInt() else 0xFFFFD68A.toInt(),
+                bgTop = top, bgBottom = top,
+                edgeA = Color.TRANSPARENT, edgeB = Color.TRANSPARENT, edgeC = Color.TRANSPARENT,
+                glass = 0xFF222A32.toInt(), glassStrong = 0xFF29323B.toInt(),
+                glassBorder = 0xFF3A454F.toInt(), glassHighlight = 0xFF3A454F.toInt(),
+                text = 0xFFF2F3F2.toInt(), text2 = 0xFFD0D6D8.toInt(), muted = 0xFFADB7BB.toInt(),
+                accent = if (rain) 0xFF9BCBD3.toInt() else 0xFFE0AD72.toInt(),
                 ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF9385.toInt(),
-                chip = 0x33202838.toInt()
+                chip = 0xFF303943.toInt()
             )
         }
 
-        val colors = when (condition) {
-            WeatherCondition.CLEAR_DAY -> intArrayOf(0xFF9FCBD3.toInt(), 0xFFE7E5D7.toInt(), 0xFF2D7182.toInt())
-            WeatherCondition.CLOUDY -> intArrayOf(0xFF9DB4BE.toInt(), 0xFFDDE2DF.toInt(), 0xFF486E7D.toInt())
-            WeatherCondition.RAIN -> intArrayOf(0xFF85A9BA.toInt(), 0xFFD2E0E1.toInt(), 0xFF317A95.toInt())
-            WeatherCondition.STORM -> intArrayOf(0xFF8499A7.toInt(), 0xFFD0D5D0.toInt(), 0xFF426A7B.toInt())
-            WeatherCondition.SNOW, WeatherCondition.FOG -> intArrayOf(0xFFB6CCD2.toInt(), 0xFFF0F2EB.toInt(), 0xFF527E8A.toInt())
-            WeatherCondition.CLEAR_NIGHT -> intArrayOf(0xFF182438.toInt(), 0xFF0D1420.toInt(), 0xFFD98A67.toInt())
+        val surface = when (condition) {
+            WeatherCondition.CLEAR_DAY -> 0xFFF3F2EC.toInt()
+            WeatherCondition.CLOUDY -> 0xFFF0F2F0.toInt()
+            WeatherCondition.RAIN -> 0xFFEDF2F3.toInt()
+            WeatherCondition.STORM -> 0xFFEEF0EF.toInt()
+            WeatherCondition.SNOW, WeatherCondition.FOG -> 0xFFF4F5F2.toInt()
+            WeatherCondition.CLEAR_NIGHT -> 0xFFF3F2EC.toInt()
         }
         return Palette(
-            bgTop = colors[0], bgBottom = colors[1],
-            edgeA = 0x66D7F0EA.toInt(), edgeB = 0x33E7B47E.toInt(), edgeC = 0x22FFFFFF.toInt(),
-            glass = 0x68FFFFFF.toInt(), glassStrong = 0x82FFFFFF.toInt(), glassBorder = 0x7AFFFFFF.toInt(), glassHighlight = 0xA0FFFFFF.toInt(),
-            text = 0xFF1C2B32.toInt(), text2 = 0xE02A414A.toInt(), muted = 0xCC405B64.toInt(),
-            accent = colors[2], ok = 0xFF426E51.toInt(), warn = 0xFF9B641D.toInt(), danger = 0xFF9D352F.toInt(),
-            chip = 0xA6FFFFFF.toInt()
+            bgTop = surface, bgBottom = surface,
+            edgeA = Color.TRANSPARENT, edgeB = Color.TRANSPARENT, edgeC = Color.TRANSPARENT,
+            glass = 0xFFFFFFFF.toInt(), glassStrong = 0xFFFFFEFB.toInt(),
+            glassBorder = 0xFFD9E0DC.toInt(), glassHighlight = 0xFFD9E0DC.toInt(),
+            text = 0xFF1C292D.toInt(), text2 = 0xFF405156.toInt(), muted = 0xFF58696B.toInt(),
+            accent = 0xFF95562E.toInt(), ok = 0xFF426E51.toInt(), warn = 0xFF8E5C1D.toInt(), danger = 0xFF9D352F.toInt(),
+            chip = 0xFFF0F2EE.toInt()
         )
     }
 
     fun glassBg(p: Palette, radiusDp: Int = 28, strong: Boolean = false): Drawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = radiusDp.toFloat()
-        colors = intArrayOf(if (strong) p.glassStrong else p.glass, ColorUtils.setAlphaComponent(if (strong) p.glassStrong else p.glass, (Color.alpha(if (strong) p.glassStrong else p.glass) * .72f).toInt()))
-        orientation = GradientDrawable.Orientation.TL_BR
+        cornerRadius = radiusDp.coerceAtMost(20).toFloat()
+        setColor(if (strong) p.glassStrong else p.glass)
         setStroke(1, p.glassBorder)
     }
 
     fun applyGlass(view: View, p: Palette, radiusDp: Int = 28, strong: Boolean = false) {
-        val r = dpF(view.context, radiusDp)
-        val bg = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
-            if (strong) p.glassStrong else p.glass,
-            ColorUtils.setAlphaComponent(if (strong) p.glassStrong else p.glass, max(0, (Color.alpha(if (strong) p.glassStrong else p.glass) * .68f).toInt()))
-        )).apply {
+        val r = dpF(view.context, radiusDp.coerceAtMost(20))
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
             cornerRadius = r
+            setColor(if (strong) p.glassStrong else p.glass)
             setStroke(max(1, dp(view.context, 1)), p.glassBorder)
         }
         view.background = bg
-        view.elevation = dpF(view.context, 6)
+        view.elevation = dpF(view.context, 1)
         view.clipToOutline = true
         view.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {

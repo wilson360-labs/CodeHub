@@ -464,12 +464,14 @@ public final class CacheCleaner {
                                               CancellationCheck cancellation) throws InterruptedException {
         // Missing baseline means we cannot prove any bytes were released.
         if (start <= 0L) return false;
-        // Tres lecturas como máximo: cada consulta a StorageStats golpea al sistema
-        // y repetirlas muchas veces congelaba la interfaz.
-        for (int i = 0; i < 3; i++) {
+        // Package Manager can confirm the clear before StorageStatsManager
+        // publishes the new cache size. Poll with a short backoff (about 7 s)
+        // so successful clears are not mislabeled as failures from stale stats.
+        long[] delaysMs = {400L, 700L, 1_000L, 1_300L, 1_600L, 2_000L};
+        for (long delayMs : delaysMs) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");
-            try { Thread.sleep(400L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
+            try { Thread.sleep(delayMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
             try {
                 long now = queryCacheBytes(context, pkg);
                 if (now < start) return true;

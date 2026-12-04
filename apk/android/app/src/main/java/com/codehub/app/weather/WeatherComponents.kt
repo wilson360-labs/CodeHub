@@ -35,14 +35,12 @@ object WeatherComponents {
 
     fun metricCard(ctx: Context, p: WeatherDesign.Palette, m: WeatherMetric): View {
         val tone = WeatherDesign.metricTone(p, m.tone)
-        return glassCard(ctx, p, 24, false) {
-            setPadding(dp(ctx, 14), dp(ctx, 14), dp(ctx, 14), dp(ctx, 14))
-            minimumHeight = dp(ctx, 128)
-            addView(text(ctx, p, m.label.uppercase(), 10f, p.muted, true).apply { letterSpacing = .05f })
-            addView(text(ctx, p, m.value, 24f, p.text, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 10) })
-            addView(View(ctx).apply { background = GradientDrawable().apply { cornerRadius = dpF(ctx, 2); setColor(ColorUtils.setAlphaComponent(tone, 120)) } },
-                LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 3)).apply { topMargin = dp(ctx, 10) })
-            addView(text(ctx, p, m.hint, 11f, tone), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 10) })
+        return glassCard(ctx, p, 16, false) {
+            setPadding(dp(ctx, 16), dp(ctx, 16), dp(ctx, 16), dp(ctx, 16))
+            minimumHeight = dp(ctx, 120)
+            addView(text(ctx, p, m.label, 12f, p.muted))
+            addView(text(ctx, p, m.value, 22f, p.text, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
+            addView(text(ctx, p, m.hint, 11f, tone), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
         }
     }
 

@@ -30,24 +30,8 @@ public class ShizukuUserService extends IKillAppService.Stub {
     private static volatile long lastGlobalTrimAt = 0L;
     private static final long GLOBAL_TRIM_COOLDOWN_MS = 10L * 60L * 1000L;
 
-    private static final long CACHE_CLEAR_BASE_TIMEOUT_MS = 30_000L;
-    private static final long CACHE_CLEAR_MAX_TIMEOUT_MS = 45_000L;
-    private static final long CACHE_CLEAR_BYTES_PER_EXTRA_5S = 100L * 1024L * 1024L;
-
-    /**
-     * Variantes del comando de Package Manager para borrar SOLO la caché.
-     *
-     * La app de referencia "Cache Cleaner" usa `pm clear --cache-only --user 0`.
-     * Cada ROM ordena las opciones de forma distinta, así que se prueban en
-     * orden hasta que una confirme "Success". Si ninguna sirve, se cancela:
-     * nunca se cae a un borrado de datos.
-     */
-    private static final String[][] CACHE_CLEAR_VARIANTS = {
-            {"/system/bin/cmd", "package", "clear", "--user", "%u", "--cache-only", "%p"},
-            {"/system/bin/cmd", "package", "clear", "--cache-only", "--user", "%u", "%p"},
-            {"/system/bin/pm", "clear", "--cache-only", "--user", "%u", "%p"},
-            {"/system/bin/pm", "clear", "--user", "%u", "--cache-only", "%p"}
-    };
+    /** Cache-Cleaner uses this cache-only Package Manager command with a 10 s limit. */
+    private static final long CACHE_CLEAR_TIMEOUT_MS = 10_000L;
 
     /** Paquete host donde vive el módulo (App.context no está inicializado aquí). */
     public static final String HOST_PACKAGE = "com.codehub.app";
@@ -117,22 +101,9 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheDetailedWithEstimate(String pkgName, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        // `cmd package clear --cache-only` waits for Package Manager's
-        // IPackageDataObserver result. Do not use the hidden Binder fallback
-        // here: its null observer only confirms that an async request was queued.
-        String currentUser = runCacheClearCommand(pkgName, "current", estimatedCacheBytes);
-        if (currentUser.isEmpty()) return "";
-        // Un timeout no se reintenta con otro usuario: Package Manager puede
-        // seguir ocupado y repetir la orden empeora la carga del sistema.
-        if (currentUser.contains("límite de")) return currentUser;
-
-        // Some vendor builds do not accept the `current` alias. Retry user 0,
-        // then keep the hidden Binder call as a last fallback; the caller still
-        // must verify an actual cache-size drop before reporting success.
-        String userZero = runCacheClearCommand(pkgName, "0", estimatedCacheBytes);
-        if (userZero.isEmpty()) return "";
-        return "CodeService no pudo confirmar Package Manager para el usuario actual ni el usuario 0. "
-                + currentUser + " | " + userZero;
+        // Match the working Cache-Cleaner route exactly. It waits for Package
+        // Manager's observer and never falls back to a data-clearing command.
+        return runCacheClearCommand(pkgName, "0");
     }
 
     /** Limpia caché por binder IPackageManager (vía ServiceManager en proceso Shizuku/shell). */
@@ -183,34 +154,19 @@ public class ShizukuUserService extends IKillAppService.Stub {
         }
     }
 
-    /**
-     * Ejecuta el borrado de caché con las variantes del comando de Package
-     * Manager. Devuelve "" cuando una variante confirma "Success"; si ninguna
-     * funciona devuelve el último error (nunca cae a borrar datos).
-     */
-    private String runCacheClearCommand(String pkgName, String user, long estimatedCacheBytes) {
-        String lastError = "";
-        for (String[] variant : CACHE_CLEAR_VARIANTS) {
-            String[] command = new String[variant.length];
-            for (int i = 0; i < variant.length; i++) {
-                command[i] = variant[i].replace("%u", user).replace("%p", pkgName);
-            }
-            String result = runCacheClearVariant(command, estimatedCacheBytes);
-            if (result.isEmpty()) return "";
-            lastError = result;
-            // Un timeout no se reintenta con otra variante: el comando anterior
-            // pudo dejar Package Manager ocupado.
-            if (result.contains("límite de")) break;
-        }
-        return lastError;
+    /** Executes the reference cache-only command; never falls back to clearing app data. */
+    private String runCacheClearCommand(String pkgName, String user) {
+        if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+            return "Nombre de paquete no válido.";
+        // Keep the argument order and pm entry point used by the reference app.
+        return runCacheClearVariant(new String[]{"/system/bin/pm", "clear", "--cache-only",
+                "--user", user, pkgName});
     }
 
-    private String runCacheClearVariant(String[] command, long estimatedCacheBytes) {
+    private String runCacheClearVariant(String[] command) {
         Process process = null;
         try {
-            long extraSteps = Math.max(0L, estimatedCacheBytes) / CACHE_CLEAR_BYTES_PER_EXTRA_5S;
-            long timeoutMs = Math.min(CACHE_CLEAR_MAX_TIMEOUT_MS,
-                    CACHE_CLEAR_BASE_TIMEOUT_MS + extraSteps * 5_000L);
+            long timeoutMs = CACHE_CLEAR_TIMEOUT_MS;
             process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .start();
@@ -260,10 +216,12 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 return "Se interrumpió la lectura de respuesta de Package Manager.";
             }
             String output = outputSuffix(captured);
+            String lowerOutput = output.toLowerCase(java.util.Locale.ROOT);
+            if (lowerOutput.contains("failure") || lowerOutput.contains("error:"))
+                return "Package Manager rechazó la limpieza" + output;
             if (exitCode != 0) {
-                String lower = output.toLowerCase(java.util.Locale.ROOT);
-                if (lower.contains("unknown option") || lower.contains("unrecognized option")
-                        || lower.contains("usage:") || lower.contains("cache-only")) {
+                if (lowerOutput.contains("unknown option") || lowerOutput.contains("unrecognized option")
+                        || lowerOutput.contains("usage:") || lowerOutput.contains("cache-only")) {
                     return "Este Android no admite borrar solo la caché (pm clear --cache-only). "
                             + "La operación se cancela para no tocar datos ni sesiones." + output;
                 }
@@ -296,7 +254,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
     public String clearAppCacheShell(String pkgName, String user, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
         String u = (user == null || user.trim().isEmpty()) ? "0" : user.trim();
-        return runCacheClearCommand(pkgName, u, estimatedCacheBytes);
+        return runCacheClearCommand(pkgName, u);
     }
 
     @Override

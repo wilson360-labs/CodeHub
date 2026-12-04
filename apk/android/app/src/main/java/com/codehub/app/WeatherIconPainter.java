@@ -34,7 +34,9 @@ final class WeatherIconPainter {
             else drawSun(canvas, paint, partlyCloudy ? 66f : 50f, partlyCloudy ? 35f : 42f, phase);
         }
         if ((!clear && code != 0) || partlyCloudy) {
-            drawCloud(canvas, paint, storm ? 0xFFF2F5F8 : 0xFFF5F4EE, partlyCloudy ? .9f : 1f);
+            int cloud = night ? 0xFFDCE4E8 : 0xFFE8EEF0;
+            int outline = night ? 0x665A6A73 : 0x805B6B72;
+            drawCloud(canvas, paint, cloud, outline, partlyCloudy ? .9f : 1f);
         }
         if (fog) drawFog(canvas, paint);
         else if (rain) drawRain(canvas, paint, phase);
@@ -78,7 +80,7 @@ final class WeatherIconPainter {
         canvas.restore();
     }
 
-    private static void drawCloud(Canvas canvas, Paint paint, int color, float scale) {
+    private static void drawCloud(Canvas canvas, Paint paint, int color, int outline, float scale) {
         canvas.save();
         canvas.scale(scale, scale, 50f, 53f);
         Path cloud = new Path();
@@ -90,16 +92,11 @@ final class WeatherIconPainter {
         cloud.cubicTo(87f, 39f, 94f, 47f, 92f, 57f);
         cloud.cubicTo(91f, 66f, 84f, 70f, 76f, 70f);
         cloud.close();
-        paint.setColor(0x44000000);
-        canvas.save();
-        canvas.translate(0f, 3f);
-        canvas.drawPath(cloud, paint);
-        canvas.restore();
         paint.setColor(color);
         canvas.drawPath(cloud, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.3f);
-        paint.setColor(0xAAFFFFFF);
+        paint.setStrokeWidth(1.1f);
+        paint.setColor(outline);
         canvas.drawPath(cloud, paint);
         paint.setStyle(Paint.Style.FILL);
         canvas.restore();
