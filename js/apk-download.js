@@ -103,10 +103,6 @@
     return document.querySelectorAll('[data-apk-status]');
   }
 
-  function manualNodes() {
-    return document.querySelectorAll('[data-apk-manual]');
-  }
-
   function assetNameForAbi(abi) {
     if (window.CodeHubArch && typeof window.CodeHubArch.assetNameForAbi === 'function') {
       return window.CodeHubArch.assetNameForAbi(abi);
@@ -162,10 +158,6 @@
       node.textContent = value;
       node.classList.toggle('is-error', statusState.kind === 'error');
       node.classList.toggle('is-ready', statusState.kind === 'ready');
-    });
-    Array.prototype.forEach.call(manualNodes(), function (node) {
-      node.href = downloadUrlForAbi(currentAbi());
-      node.classList.toggle('is-highlight', statusState.kind === 'error');
     });
     syncPicker();
   }

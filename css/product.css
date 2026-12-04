@@ -166,29 +166,17 @@
 .product-meta { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.5rem; color: var(--product-muted-2); font-size: .82rem; }
 .product-meta span:first-child { color: var(--product-blue); }
 
-/* ── Descarga del APK: estado detectado + enlace manual ───────── */
+/* ── Descarga del APK: estado detectado + selector de arquitectura ── */
 .product-apk-box { display: grid; gap: .35rem; margin-top: .9rem; max-width: 560px; }
 .product-apk-status { margin: 0; color: var(--product-muted-2); font-size: .8rem; line-height: 1.5; }
 .product-apk-status.is-ready { color: var(--product-sage); }
 .product-apk-status.is-error { color: var(--product-clay); }
-.product-apk-manual,
-.apk-download-manual {
-  width: fit-content;
-  color: var(--product-muted);
-  font-size: .78rem;
-  line-height: 1.5;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.product-apk-manual:hover,
-.apk-download-manual:hover { color: var(--product-accent); }
-.product-apk-manual.is-highlight,
-.apk-download-manual.is-highlight { color: var(--product-accent); font-weight: 650; }
+/* ── Fin descarga del APK ─────────────────────────────────────── */
+/* (los enlaces manuales se retiraron: la descarga sale del botón) */
 .product-button.is-loading { cursor: progress; opacity: .8; pointer-events: none; }
 .apk-download-status { margin: .75rem 0 0; color: var(--muted, #888); font-size: .72rem; line-height: 1.5; }
 .apk-download-status.is-ready { color: #22c55e; }
 .apk-download-status.is-error { color: #f87171; }
-.apk-download-manual { display: inline-block; margin-top: .35rem; font-size: .72rem; }
 
 /* ── Teléfono / preview ───────────────────────────────────────── */
 .product-hero-art { position: relative; display: grid; place-items: center; isolation: isolate; }
@@ -397,41 +385,55 @@
 .product-gallery-note code { color: var(--product-accent); }
 
 /* ── Funciones ────────────────────────────────────────────────── */
-.product-feature-list { border-top: 1px solid var(--product-line); }
+/* Áreas de la app: cuadrícula de tarjetas (no listado). El índice y el
+   icono comparten fila; el texto y la etiqueta van debajo. */
+.product-feature-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: .8rem;
+}
 .product-feature {
   position: relative;
   display: grid;
-  grid-template-columns: 42px 46px minmax(0, 1fr) auto;
+  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-areas:
+    'icon index'
+    'body body'
+    'tag tag';
   align-items: center;
-  gap: 1rem;
-  padding: 1.35rem .35rem;
-  border-bottom: 1px solid var(--product-line);
-  transition: background-color .2s ease;
+  column-gap: .75rem;
+  row-gap: .55rem;
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--product-line);
+  border-radius: 16px;
+  background: var(--product-panel);
+  transition: border-color .2s ease, background-color .2s ease, transform .2s ease;
 }
 .product-feature::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 18%;
-  bottom: 18%;
-  width: 2px;
-  border-radius: 2px;
+  left: 1.05rem;
+  right: 1.05rem;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
   background: var(--product-accent);
-  transform: scaleY(0);
-  transform-origin: center;
+  transform: scaleX(0);
+  transform-origin: left center;
   transition: transform .25s ease;
 }
-.product-feature:hover { background: rgba(244, 241, 234, .025); }
-.product-feature:hover::before { transform: scaleY(1); }
-.product-feature-index { color: var(--product-blue); font-family: 'JetBrains Mono', monospace; font-size: .76rem; font-variant-numeric: tabular-nums; }
-.product-feature-icon { width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid var(--product-line); border-radius: 13px; background: var(--product-panel); color: var(--product-accent); transition: border-color .2s ease, color .2s ease; }
+.product-feature:hover { background: var(--product-panel-2); border-color: var(--product-line-2); }
+.product-feature:hover::before { transform: scaleX(1); }
+.product-feature-index { grid-area: index; justify-self: end; color: var(--product-muted-2); font-family: 'JetBrains Mono', monospace; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.product-feature-icon { grid-area: icon; width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid var(--product-line); border-radius: 13px; background: var(--product-panel-2); color: var(--product-accent); transition: border-color .2s ease, color .2s ease; }
 .product-feature:hover .product-feature-icon { border-color: var(--product-line-2); }
 .product-feature:nth-child(4n+2) .product-feature-icon { color: var(--product-sage); }
-.product-feature:nth-child(4n+3) .product-feature-icon { color: var(--product-blue); }
-.product-feature:nth-child(4n+4) .product-feature-icon { color: var(--product-clay); }
-.product-feature h3 { margin: 0 0 .25rem; color: var(--product-text); font-size: 1.05rem; }
+.product-feature:nth-child(4n+3) .product-feature-icon { color: var(--product-clay); }
+.product-feature:nth-child(4n+4) .product-feature-icon { color: var(--product-accent); }
+.product-feature > div:not(.product-feature-icon) { grid-area: body; min-width: 0; }
+.product-feature h3 { margin: 0 0 .25rem; color: var(--product-text); font-size: 1.02rem; }
 .product-feature p { margin: 0; color: var(--product-muted); line-height: 1.5; }
-.product-feature-tag { padding: .4rem .65rem; border: 1px solid var(--product-line); border-radius: 99px; color: var(--product-muted); font-size: .72rem; white-space: nowrap; }
+.product-feature-tag { grid-area: tag; justify-self: start; padding: .3rem .6rem; border: 1px solid var(--product-line); border-radius: 99px; color: var(--product-muted-2); font-size: .7rem; white-space: nowrap; }
 
 /* ── Historia ─────────────────────────────────────────────────── */
 .product-origin { border-block: 1px solid var(--product-line); background: var(--product-ink-2); }
@@ -461,7 +463,7 @@
 /* ── Muro de herramientas web ─────────────────────────────────── */
 .product-webtools-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   gap: .8rem;
   margin: 0;
   padding: 0;
@@ -686,38 +688,53 @@
    Permite corregir a mano la ABI detectada. Debe caber en móvil
    (380px) sin desbordar: el select toma el ancho flexible y el texto
    puede partirse. */
+/* Selector de arquitectura: fondo sólido y color-scheme oscuro para que
+   el control nativo (y sus opciones) sea legible en WebView Android. */
 .apk-abi-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .35rem .5rem;
-  margin: .45rem 0 .15rem;
-  font-size: .72rem;
-  color: var(--product-muted, #a8aaae);
+  display: grid;
+  gap: .3rem;
+  margin: .5rem 0 0;
+  color-scheme: dark;
   min-width: 0;
 }
-.apk-abi-label { white-space: nowrap; }
+.apk-abi-label {
+  color: var(--product-muted-2, #7d8085);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .apk-abi-select {
-  flex: 1 1 9rem;
+  width: 100%;
+  max-width: 320px;
   min-width: 0;
-  max-width: 100%;
-  padding: .3rem .45rem;
+  padding: .5rem .6rem;
   font: inherit;
-  font-family: var(--mono, monospace);
-  font-size: .7rem;
+  font-size: .78rem;
+  color-scheme: dark;
   color: var(--product-text, #f4f1ea);
-  background: rgba(var(--product-accent-rgb, 240, 185, 90), .07);
-  border: 1px solid rgba(var(--product-accent-rgb, 240, 185, 90), .28);
-  border-radius: 8px;
+  background-color: var(--product-panel, #131519);
+  background-image: linear-gradient(45deg, transparent 50%, var(--product-muted, #a8aaae) 50%), linear-gradient(135deg, var(--product-muted, #a8aaae) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid rgba(var(--product-accent-rgb, 240, 185, 90), .4);
+  border-radius: 10px;
   cursor: pointer;
+}
+.apk-abi-select option {
+  color: var(--product-text, #f4f1ea);
+  background-color: var(--product-panel, #131519);
 }
 .apk-abi-select:focus-visible {
   outline: 2px solid var(--product-accent, #f0b95a);
   outline-offset: 1px;
 }
 .apk-abi-hint {
-  flex: 1 1 100%;
-  font-size: .64rem;
+  font-size: .66rem;
   color: var(--product-muted-2, #7d8085);
 }
 .codehub-product-home .product-mark svg,
@@ -808,7 +825,7 @@ html[data-anim="0"] .pm-motion .pm-reveal { opacity: 1; transform: none; filter:
   .product-origin-grid { grid-template-columns: 1fr; gap: 1rem; }
   .product-tools-card { grid-template-columns: 48px minmax(0, 1fr); }
   .product-tools-card > .product-button { grid-column: 2; justify-self: start; }
-  .product-webtools-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .product-webtools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-faq { padding: 3.5rem 0; }
   .product-faq-grid { grid-template-columns: 1fr; gap: 1.5rem; }
   .product-faq h2 { max-width: 640px; }
@@ -819,8 +836,9 @@ html[data-anim="0"] .pm-motion .pm-reveal { opacity: 1; transform: none; filter:
   .product-carousel-arrow { width: 36px; height: 36px; }
   .product-carousel-footer { margin-inline: 0; }
   .product-shot { width: min(100%, 360px); max-height: 590px; }
-  .product-feature { grid-template-columns: 30px 40px minmax(0, 1fr); gap: .65rem; }
-  .product-feature-tag { grid-column: 3; justify-self: start; margin-top: .1rem; }
+  /* Tarjetas de áreas: 2 columnas en tablet/móvil grande */
+  .product-feature-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .product-feature { column-gap: .6rem; row-gap: .45rem; padding: .9rem .85rem; }
 }
 @media (max-width: 640px) {
   .product-shell { width: calc(100% - 32px); }
@@ -860,9 +878,17 @@ html[data-anim="0"] .pm-motion .pm-reveal { opacity: 1; transform: none; filter:
   .product-tools-card { grid-template-columns: 40px minmax(0, 1fr); }
   .product-tools-icon { width: 40px; height: 40px; }
   .product-tools-card > .product-button { grid-column: 1 / -1; width: 100%; }
-  .product-webtools-grid { grid-template-columns: 1fr; }
-  .product-webtool { grid-template-columns: 36px minmax(0, 1fr); gap: .7rem; padding: .9rem; }
-  .product-webtool-ico { width: 36px; height: 36px; border-radius: 10px; }
+  /* Tarjetas compactas en teléfono: 2 columnas legibles */
+  .product-feature-list { gap: .6rem; }
+  .product-feature { grid-template-columns: 36px minmax(0, 1fr); column-gap: .5rem; row-gap: .4rem; padding: .8rem .7rem; border-radius: 13px; }
+  .product-feature-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .product-feature h3 { font-size: .92rem; }
+  .product-feature p { font-size: .8rem; line-height: 1.45; }
+  .product-feature-index { font-size: .68rem; }
+  .product-feature-tag { font-size: .64rem; padding: .22rem .5rem; }
+  .product-webtools-grid { grid-template-columns: 1fr; gap: .6rem; }
+  .product-webtool { grid-template-columns: 34px minmax(0, 1fr); gap: .6rem; padding: .75rem .7rem; }
+  .product-webtool-ico { width: 34px; height: 34px; border-radius: 10px; }
   .product-contact .contact-form-wrap { padding: 1rem; }
 }
 @media (max-width: 380px) {

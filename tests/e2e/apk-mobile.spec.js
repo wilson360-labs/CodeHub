@@ -10,6 +10,11 @@ const { test, expect, devices } = require('@playwright/test');
 
 const BACKEND = 'https://codehub-98s6.onrender.com';
 
+// La matriz móvil arranca navegador + contexto por dispositivo y la home
+// carga varios fetches externos: 30s (default) es justo. 60s evita flakes
+// del primer test de la suite sin relajar ninguna aserción.
+test.describe.configure({ timeout: 60000 });
+
 const META = {
   ok: true,
   version: '7.98',
@@ -85,7 +90,7 @@ test.describe('APK — matriz móvil', () => {
     expect(device.isAndroid).toBe(true);
     expect(await statusText(page)).toContain('arm64-v8a');
 
-    await page.locator('#hero-install-apk').click();
+    await page.locator('#hero-install-apk').click({ noWaitAfter: true });
     await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
     await page.waitForTimeout(1200);
 
@@ -135,10 +140,7 @@ test.describe('APK — matriz móvil', () => {
     await page.selectOption('[data-apk-abi-select]', 'armeabi-v7a');
     await expect(page.locator('[data-apk-status]').first()).toContainText('armeabi-v7a');
 
-    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
-    expect(manual).toBe(BACKEND + '/api/download/app-release-armeabi-v7a.apk');
-
-    await page.locator('#hero-install-apk').click();
+    await page.locator('#hero-install-apk').click({ noWaitAfter: true });
     await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
     await page.waitForTimeout(1200);
 
@@ -158,18 +160,23 @@ test.describe('APK — matriz móvil', () => {
     const device = await detect(page);
     expect(device.abi).toBe('universal');
 
-    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
-    expect(manual).toBe(BACKEND + '/api/download/app-release-signed.apk');
+    await page.locator('#hero-install-apk').click({ noWaitAfter: true });
+    await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
+    await page.waitForTimeout(1200);
+
+    expect(hits.download.some(url => url.endsWith('/api/download/app-release-signed.apk'))).toBe(true);
     expect(hits.github).toEqual([]);
     await context.close();
   });
 
-  test('la página no menciona GitHub ni el repo', async ({ page }) => {
+  test('la página no menciona GitHub ni repite enlaces de descarga', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const html = await page.content();
     expect(html).not.toContain('github.com/wilson360-labs');
     expect(html).not.toContain('releases/latest');
-    const manual = await page.locator('[data-apk-manual]').first().getAttribute('href');
-    expect(manual).toContain('/api/download/');
+    expect(await page.locator('[data-apk-manual]').count()).toBe(0);
+    const hero = await page.locator('.product-hero').innerText();
+    expect(hero).not.toContain('Descarga directa del APK');
+    expect(hero).not.toContain('Diseñada y desarrollada');
   });
 });
