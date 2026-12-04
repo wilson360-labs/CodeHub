@@ -344,7 +344,7 @@ class NativeStoreActivity : Activity() {
                 contentDescription = "Mostrar apps para $platform"
                 setOnClickListener { selectPlatform(platform) }
             }
-            item.addView(View(context).apply {
+            item.addView(View(this@NativeStoreActivity).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(if (active) 0xFF52C8B6.toInt() else 0xFF74858B.toInt())
