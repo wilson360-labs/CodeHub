@@ -18,13 +18,13 @@ import java.util.Set;
  * Reglas de seguridad del limpiador de caché de CodeSu.
  *
  * Reglas duras:
- *  - nunca tocar apps de sistema ni apps críticas de framework/OEM/IMS;
+ *  - omite paquetes críticos de framework/OEM/IMS, pero permite otras apps de sistema;
  *  - nunca borrar datos, cuentas, sesiones ni code_cache: solo la caché de la app;
  *  - cada tanda tiene límites de apps, bytes, duración y pausas entre operaciones;
  *  - con el equipo caliente o la batería baja, la tarea se detiene antes de tocar el sistema.
  *
- * La app de referencia "Cache Cleaner" usa `pm clear --cache-only`, que es la
- * operación correcta. Este archivo solo añade los límites que a esa app le faltan.
+ * La app de referencia "Cache Cleaner" invoca IPackageManager directamente
+ * mediante Shizuku. Este archivo añade límites de seguridad y verificación.
  */
 @Keep
 public final class CacheSafety {
@@ -37,7 +37,8 @@ public final class CacheSafety {
     /** Tope de una tanda de limpieza por app. */
     public static final int MAX_APPS_PER_RUN = 25;
     public static final long MAX_BYTES_PER_RUN = 512L * 1024L * 1024L;
-    public static final long MAX_RUN_MS = 4L * 60L * 1000L;
+    /** Permite verificar hasta 25 solicitudes asíncronas sin cortar la tanda. */
+    public static final long MAX_RUN_MS = 15L * 60L * 1000L;
     public static final long MIN_PAUSE_MS = 400L;
     public static final long MAX_PAUSE_MS = 1200L;
 
@@ -69,44 +70,42 @@ public final class CacheSafety {
             "com.google.android.gsf",
             "com.google.android.ims",
             "com.google.android.vending",
+            "com.google.android.dialer",
+            "com.google.android.apps.messaging",
             "com.google.android.webview",
             "com.google.android.trichromelibrary",
             "com.google.android.apps.nexuslauncher",
             "com.google.android.setupwizard",
             "com.google.android.packageinstaller",
             "com.google.android.inputmethod.latin",
+            "com.samsung.android.dialer",
+            "com.samsung.android.messaging",
+            "com.samsung.android.honeyboard",
+            "com.miui.home",
+            "com.oppo.launcher",
+            "com.huawei.android.launcher",
+            "com.motorola.launcher3",
+            "com.vivo.launcher",
+            "com.bbk.launcher2",
+            "com.asus.launcher",
+            "com.zui.launcher",
+            "com.android.contacts",
+            "com.android.mms",
             "com.google.android.speechservices",
             "com.google.android.tts",
             "org.chromium.webview_shell"
     )));
 
-    /**
-     * Prefijos bloqueados en cualquier ROM. Son los que reinician el equipo
-     * cuando se les borra la caché en caliente (Bluetooth, NFC, IMS, OEM).
-     */
+    /** Familias críticas concretas; no bloquear el prefijo completo `com.android.` ni OEM. */
     private static final String[] CRITICAL_PREFIXES = {
-            "com.android.",
+            "com.android.providers.",
             "com.google.android.providers.",
             "com.google.android.inputmethod.",
             "com.google.android.ims.",
-            "com.samsung.",
-            "com.miui.",
-            "com.huawei.",
-            "com.oppo.",
-            "com.vivo.",
-            "com.coloros.",
-            "com.oneplus.",
-            "com.asus.",
-            "com.transsion.",
-            "com.motorola.",
-            "com.lge.",
-            "com.qualcomm.",
-            "com.mediatek.",
-            "com.zui.",
-            "com.nearme.",
-            "com.iqoo.",
-            "com.oplus.",
-            "org.chromium."
+            "com.google.android.webview",
+            "com.android.webview",
+            "com.google.android.trichromelibrary",
+            "org.chromium.webview_shell"
     };
 
     private CacheSafety() {}

@@ -179,7 +179,7 @@ public class CacheCleanerFragment extends Fragment {
         binding.codesuCacheEngineAccessibilityStatus.setTextColor(accessibilityEnabled ? readyColor : waitingColor);
         setEngineCardSelected(binding.codesuCacheEngineShizuku, shizukuAuthorized);
         setEngineCardSelected(binding.codesuCacheEngineAccessibility, accessibilityEnabled);
-        binding.codesuCacheEngineSummary.setText("El motor principal es CodeService: borra solo caché con Package Manager, en segundo plano y con topes de seguridad. La Accesibilidad queda como alternativa manual que automatiza Ajustes app por app.");
+        binding.codesuCacheEngineSummary.setText("CodeService solicita la limpieza solo de caché mediante Package Manager y confirma cada cambio antes de reportarlo. La tarea continúa como servicio en primer plano si cambias de app.");
         binding.codesuCacheKeepScreenOn.setVisibility(View.VISIBLE);
         binding.codesuCacheScreenHint.setVisibility(View.VISIBLE);
         binding.codesuCacheEngineAction.setText("Configurar motores");
@@ -434,21 +434,20 @@ public class CacheCleanerFragment extends Fragment {
             return;
         }
         List<CacheAppInfo> apps = adapter.getApps();
-        // El plan es el mismo que ejecuta CodeService: topes de apps y bytes,
-        // sin apps del sistema ni apps críticas.
+        // El plan aplica topes de apps y bytes; permite apps de sistema salvo
+        // los paquetes críticos y protegidos.
         List<CacheAppInfo> targets = CacheCleaner.buildCleanupPlan(apps);
         long estimate = CacheCleaner.planBytes(targets);
         if (targets.isEmpty()) {
-            Toast.makeText(requireContext(), "Ninguna app tuya supera 1 MB de caché.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "Ninguna app elegible supera 1 MB de caché.", Toast.LENGTH_SHORT).show();
             return;
         }
         showCleanupEngineChooser(targets, estimate);
     }
 
     /**
-     * CodeService es el motor principal: borra solo caché con la operación de
-     * Package Manager (`cmd package clear --cache-only`), igual que la app
-     * "Cache Cleaner" de referencia pero con topes de seguridad. El motor de
+     * CodeService es el motor principal: solicita borrar solo caché mediante
+     * IPackageManager por Shizuku y verifica la reducción con StorageStats. El motor de
      * Accesibilidad queda como alternativa opcional y siempre lo elige la
      * persona; automatiza Ajustes app por app.
      */

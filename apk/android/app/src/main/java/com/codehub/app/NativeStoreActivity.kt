@@ -198,29 +198,30 @@ class NativeStoreActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF070A12.toInt())
+            setBackgroundColor(0xFF0A1015.toInt())
             setPadding(dp(18), dp(14), dp(18), 0)
         }
 
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val titleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleBlock.addView(label("CODEHUB  ·  OPEN SOURCE", 10f, 0xFF7C9BFF.toInt(), true))
-        titleBlock.addView(label("Store", 25f, 0xFFF5F7FF.toInt(), true).apply { setPadding(0, dp(2), 0, 0) })
+        titleBlock.addView(label("CodeHub · código abierto", 10f, 0xFF6BD6C4.toInt(), true))
+        titleBlock.addView(label("CodeHub Store", 25f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(2), 0, 0) })
         top.addView(titleBlock, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val myApps = Button(this).apply {
             text = "Mis apps"
             textSize = 12f
             isAllCaps = false
-            setTextColor(0xFFFFFFFF.toInt())
-            background = roundRect(0xFF5968E8.toInt(), 0, dp(14))
+            setTextColor(0xFF091412.toInt())
+            background = roundRect(0xFF52C8B6.toInt(), 0, dp(14))
             elevation = dp(2).toFloat()
             setOnClickListener { startActivityForResult(Intent(this@NativeStoreActivity, NativeMyAppsActivity::class.java), MY_APPS_REQUEST) }
         }
         top.addView(myApps, LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(6) })
         val downloads = ImageView(this).apply {
             setImageResource(R.drawable.ic_store_download)
+            setColorFilter(0xFFC6D0CD.toInt())
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF101624.toInt(), 0xFF26324A.toInt(), dp(14))
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
             contentDescription = "Descargas"
             isClickable = true
             isFocusable = true
@@ -229,8 +230,9 @@ class NativeStoreActivity : Activity() {
         top.addView(downloads, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(5) })
         val refresh = ImageView(this).apply {
             setImageResource(R.drawable.ic_store_refresh)
+            setColorFilter(0xFFC6D0CD.toInt())
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF101624.toInt(), 0xFF26324A.toInt(), dp(14))
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
             contentDescription = "Actualizar catálogo"
             isClickable = true
             isFocusable = true
@@ -239,7 +241,7 @@ class NativeStoreActivity : Activity() {
         top.addView(refresh, LinearLayout.LayoutParams(dp(42), dp(42)))
         refresh.contentDescription = "Actualizar catálogo"
         root.addView(top)
-        subtitle = label("Apps Android, abiertas y verificadas", 13f, 0xFF9AAFC7.toInt()).apply {
+        subtitle = label("Open Source · descarga, versión y origen visibles", 13f, 0xFFB3C2C0.toInt()).apply {
             setPadding(0, dp(3), 0, 0)
         }
         root.addView(subtitle)
@@ -247,14 +249,14 @@ class NativeStoreActivity : Activity() {
         search = EditText(this).apply {
             setSingleLine(true)
             textSize = 15f
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF77798A.toInt())
+            setTextColor(0xFFF2F5F1.toInt())
+            setHintTextColor(0xFF74858B.toInt())
             hint = "Buscar apps, categorías..."
             setPadding(dp(16), 0, dp(16), 0)
-            setBackground(roundRect(0xFF101624.toInt(), 0xFF26324A.toInt(), dp(16)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(16)))
         }
         search.setOnFocusChangeListener { _, hasFocus ->
-            search.setBackground(roundRect(0xFF101624.toInt(), if (hasFocus) 0xFF7186FF.toInt() else 0xFF26324A.toInt(), dp(16)))
+            search.setBackground(roundRect(0xFF121A20.toInt(), if (hasFocus) 0xFF6CDCCB.toInt() else 0xFF2A3C42.toInt(), dp(16)))
         }
         root.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
         search.addTextChangedListener(object : TextWatcher {
@@ -266,15 +268,15 @@ class NativeStoreActivity : Activity() {
         val browseControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         favoritesButton = Button(this).apply {
             isAllCaps = false
-            setTextColor(0xFFDDE4F7.toInt())
-            background = roundRect(0xFF111827.toInt(), 0xFF26324A.toInt(), dp(14))
+            setTextColor(0xFFE7EEEB.toInt())
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
             setOnClickListener { favoritesOnly = !favoritesOnly; renderControls(); render() }
         }
         browseControls.addView(favoritesButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(8) })
         sortButton = Button(this).apply {
             isAllCaps = false
-            setTextColor(0xFFDDE4F7.toInt())
-            background = roundRect(0xFF111827.toInt(), 0xFF26324A.toInt(), dp(14))
+            setTextColor(0xFFE7EEEB.toInt())
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
             setOnClickListener { showSortOptions() }
         }
         browseControls.addView(sortButton, LinearLayout.LayoutParams(0, dp(44), 1f))
@@ -286,7 +288,7 @@ class NativeStoreActivity : Activity() {
         chipScroll.addView(chips)
         root.addView(chipScroll, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
 
-        status = label("Conectando al catálogo…", 13f, 0xFF9AA0B8.toInt()).apply {
+        status = label("Conectando al catálogo…", 13f, 0xFFAAB8B8.toInt()).apply {
             gravity = Gravity.CENTER_VERTICAL
         }
         root.addView(status, LinearLayout.LayoutParams(-1, dp(34)))
@@ -324,7 +326,7 @@ class NativeStoreActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            setBackground(roundRect(0xFF101624.toInt(), 0xFF26324A.toInt(), dp(24)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(24)))
         }
         renderPlatformDock()
         return platformDock
@@ -332,18 +334,23 @@ class NativeStoreActivity : Activity() {
 
     private fun renderPlatformDock() {
         platformDock.removeAllViews()
-        listOf("Android" to "🤖", "Windows" to "🪟").forEach { (platform, icon) ->
+        listOf("Android", "Windows").forEach { platform ->
             val active = selectedPlatform == platform
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(12), 0, dp(12), 0)
-                setBackground(roundRect(if (active) 0xFF24365B.toInt() else 0x00151522, 0, dp(19)))
+                setBackground(roundRect(if (active) 0xFF1D4644.toInt() else 0x00151522, 0, dp(19)))
                 contentDescription = "Mostrar apps para $platform"
                 setOnClickListener { selectPlatform(platform) }
             }
-            item.addView(label(icon, 19f, 0xFFFFFFFF.toInt()), LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
-            item.addView(label(platform, 14f, if (active) 0xFF9EB2FF.toInt() else 0xFFC0C8DA.toInt(), true))
+            item.addView(View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (active) 0xFF52C8B6.toInt() else 0xFF74858B.toInt())
+                }
+            }, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(8) })
+            item.addView(label(platform, 14f, if (active) 0xFF80DBCB.toInt() else 0xFFC6D0CD.toInt(), true))
             platformDock.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
         }
     }
@@ -516,10 +523,10 @@ class NativeStoreActivity : Activity() {
         apps.filter { it.platform == selectedPlatform }.forEach { categories.add(it.category) }
         categories.forEach { value ->
             val count = apps.count { it.platform == selectedPlatform && (value == "Todas" || it.category == value) }
-            val chip = label("$value · $count", 13f, if (category == value) 0xFF080B11.toInt() else 0xFFD7D7E4.toInt(), true).apply {
+            val chip = label("$value · $count", 13f, if (category == value) 0xFF0A1015.toInt() else 0xFFDCE3DF.toInt(), true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(15), 0, dp(15), 0)
-                setBackground(roundRect(if (category == value) 0xFF9CB0FF.toInt() else 0xFF101624.toInt(), if (category == value) 0 else 0xFF26324A.toInt(), dp(22)))
+                setBackground(roundRect(if (category == value) 0xFF8AE4D5.toInt() else 0xFF121A20.toInt(), if (category == value) 0 else 0xFF2A3C42.toInt(), dp(22)))
                 setOnClickListener {
                     category = value
                     renderChips()
@@ -603,7 +610,7 @@ class NativeStoreActivity : Activity() {
         }
         val ratedToShow = if (home) topRated.filterNot { it.id in showcasedIds } else emptyList()
         if (home && ratedToShow.isNotEmpty()) {
-            appList.addView(label("Mejor valoradas", 18f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(8), 0, dp(10)) })
+            appList.addView(label("Mejor valoradas", 18f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(8), 0, dp(10)) })
             val rail = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             ratedToShow.forEach { row.addView(updateCard(it, true), LinearLayout.LayoutParams(dp(230), -2).apply { rightMargin = dp(10) }) }
@@ -613,7 +620,7 @@ class NativeStoreActivity : Activity() {
         }
         val updatesToShow = if (home) updatedApps.filterNot { it.id in showcasedIds } else emptyList()
         if (home && updatesToShow.isNotEmpty()) {
-            appList.addView(label("Actualizadas recientemente", 18f, 0xFFFFFFFF.toInt(), true).apply {
+            appList.addView(label("Actualizadas recientemente", 18f, 0xFFF2F5F1.toInt(), true).apply {
                 setPadding(0, dp(8), 0, dp(10))
             })
             val rail = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
@@ -625,7 +632,7 @@ class NativeStoreActivity : Activity() {
         }
         val catalogApps = if (home) filtered.filterNot { it.id in showcasedIds } else filtered
         if (home && catalogApps.isNotEmpty()) {
-            appList.addView(label("Explorar catálogo", 18f, 0xFFFFFFFF.toInt(), true).apply {
+            appList.addView(label("Explorar catálogo", 18f, 0xFFF2F5F1.toInt(), true).apply {
                 setPadding(0, dp(8), 0, dp(10))
             })
         }
@@ -646,7 +653,7 @@ class NativeStoreActivity : Activity() {
                 windowsCatalogFailed -> "No se pudo cargar el catálogo de Windows. Toca ↻ para reintentar."
                 else -> "No hay aplicaciones de Windows disponibles."
             }
-            appList.addView(label(message, 14f, 0xFF9AA0B8.toInt()).apply { gravity = Gravity.CENTER },
+            appList.addView(label(message, 14f, 0xFFAAB8B8.toInt()).apply { gravity = Gravity.CENTER },
                 LinearLayout.LayoutParams(-1, dp(120)))
             return
         }
@@ -679,10 +686,10 @@ class NativeStoreActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(24), dp(20), dp(24), dp(20))
-                setBackground(roundRect(0xFF111827.toInt(), 0xFF202B40.toInt(), dp(18)))
+                setBackground(roundRect(0xFF121A20.toInt(), 0xFF29383C.toInt(), dp(18)))
             }
-            empty.addView(label(title, 17f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER })
-            empty.addView(label(detail, 13f, 0xFF9AA0B8.toInt()).apply {
+            empty.addView(label(title, 17f, 0xFFF2F5F1.toInt(), true).apply { gravity = Gravity.CENTER })
+            empty.addView(label(detail, 13f, 0xFFAAB8B8.toInt()).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(7), 0, dp(10))
             })
@@ -723,13 +730,13 @@ class NativeStoreActivity : Activity() {
             setPadding(dp(16), dp(15), dp(16), dp(14))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF202B52.toInt(), 0xFF111827.toInt()),
-            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0xFF465D9D.toInt()) }
+                intArrayOf(0xFF21353A.toInt(), 0xFF121A20.toInt()),
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0xFF48636A.toInt()) }
             elevation = dp(4).toFloat()
             contentDescription = "Aplicación destacada: ${app.name}"
             setOnClickListener { showDetails(app) }
         }
-        card.addView(label("SELECCIÓN CODEHUB  ·  OPEN SOURCE", 10f, 0xFFB7C5FF.toInt(), true))
+        card.addView(label("Selección de CodeHub · código abierto", 10f, 0xFFA1E8DC.toInt(), true))
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -737,7 +744,7 @@ class NativeStoreActivity : Activity() {
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF18213A.toInt(), 0xFF394B78.toInt(), dp(16))
+            background = roundRect(0xFF17252B.toInt(), 0xFF40565A.toInt(), dp(16))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
@@ -746,24 +753,24 @@ class NativeStoreActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
-        info.addView(label(app.name, 18f, 0xFFFFFFFF.toInt(), true).apply {
+        info.addView(label(app.name, 18f, 0xFFF2F5F1.toInt(), true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        info.addView(label(app.category + if (app.ratingCount > 0) "  ·  ★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)}" else "", 12f, 0xFFB7C5FF.toInt()))
-        info.addView(label(cleanReleaseNotes(app.description).ifBlank { "Descubre esta aplicación de código abierto." }, 12f, 0xFFCBD5E1.toInt()).apply {
+        info.addView(label(app.category + if (app.ratingCount > 0) "  ·  ★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)}" else "", 12f, 0xFFA1E8DC.toInt()))
+        info.addView(label(cleanReleaseNotes(app.description).ifBlank { "Descubre esta aplicación de código abierto." }, 12f, 0xFFD1DBD8.toInt()).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(4), 0, 0)
         })
         row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(row)
-        card.addView(label("Ver aplicación  ›", 12f, 0xFFB7C5FF.toInt(), true).apply { gravity = Gravity.END })
+        card.addView(label("Ver aplicación  ›", 12f, 0xFFA1E8DC.toInt(), true).apply { gravity = Gravity.END })
         if (heroApps.size > 1) {
             val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
             heroApps.indices.forEach { index ->
                 val dot = View(this).apply {
-                    background = roundRect(if (index == heroIndex) 0xFF9EB2FF.toInt() else 0xFF475569.toInt(), 0, dp(8))
+                    background = roundRect(if (index == heroIndex) 0xFF80DBCB.toInt() else 0xFF55666A.toInt(), 0, dp(8))
                     setOnClickListener {
                         heroIndex = index
                         heroHandler.removeCallbacks(heroRotator)
@@ -787,23 +794,23 @@ class NativeStoreActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackground(roundRect(0xFF111827.toInt(), 0xFF26324A.toInt(), dp(18)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(18)))
             setOnClickListener { showDetails(app) }
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF111827.toInt(), 0, dp(13))
+            background = roundRect(0xFF121A20.toInt(), 0, dp(13))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
         card.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-        info.addView(label(app.name, 14f, 0xFFFFFFFF.toInt(), true).apply {
+        info.addView(label(app.name, 14f, 0xFFF2F5F1.toInt(), true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
         val supporting = if (showRating) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} reseñas" else "Versión ${app.version} · catálogo"
-        info.addView(label(supporting, 11f, 0xFFB7C5FF.toInt()).apply {
+        info.addView(label(supporting, 11f, 0xFFA1E8DC.toInt()).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -816,7 +823,7 @@ class NativeStoreActivity : Activity() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(11))
-            setBackground(roundRect(0xFF101521.toInt(), 0xFF202B40.toInt(), dp(20)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF29383C.toInt(), dp(20)))
             elevation = dp(3).toFloat()
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
         }
@@ -827,7 +834,7 @@ class NativeStoreActivity : Activity() {
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF18213A.toInt(), 0xFF394B78.toInt(), dp(14))
+            background = roundRect(0xFF17252B.toInt(), 0xFF40565A.toInt(), dp(14))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
@@ -837,14 +844,18 @@ class NativeStoreActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, dp(8), 0)
         }
-        info.addView(label(app.name, 16f, 0xFFFFFFFF.toInt(), true).apply {
+        info.addView(label(app.name, 16f, 0xFFF2F5F1.toInt(), true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        info.addView(label(app.category + if (app.version.isEmpty()) "" else " · ${app.version}", 12f, 0xFF9EB2FF.toInt()).apply {
+        info.addView(label(app.category + if (app.version.isEmpty()) "" else " · ${app.version}", 12f, 0xFF80DBCB.toInt()).apply {
             maxLines = 1
         })
-        info.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto disponible en CodeHub Store." }, 12f, 0xFF9AA0B8.toInt()).apply {
+        info.addView(label("Open Source · ${app.repo.substringBefore('/').ifBlank { "CodeHub" }}", 10f, 0xFFAAB8B8.toInt()).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        info.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto disponible en CodeHub Store." }, 12f, 0xFFAAB8B8.toInt()).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -852,17 +863,12 @@ class NativeStoreActivity : Activity() {
         card.addView(favoriteControl(app))
         val transfer = activeTransfers[app.id]
         val busy = transfer != null
-        val dl = label(if (busy) "↓" else "⬇ Descargar", 12f, 0xFFFFFFFF.toInt(), true).apply {
+        val dl = label(if (busy) "↓" else "⬇ Descargar", 12f, 0xFFF2F5F1.toInt(), true).apply {
             gravity = Gravity.CENTER
             contentDescription = if (busy) "Descargando" else "Descargar ${app.name}"
             setPadding(dp(11), dp(11), dp(11), dp(11))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    if (busy) 0xFF26324A.toInt() else 0xFF6366F1.toInt(),
-                    if (busy) 0xFF1A2236.toInt() else 0xFF06B6D4.toInt(),
-                ),
-            ).apply { cornerRadius = dp(16).toFloat() }
+            background = roundRect(if (busy) 0xFF17252B.toInt() else 0xFF52C8B6.toInt(), 0, dp(16))
+            setTextColor(0xFF091412.toInt())
             setOnClickListener { if (!busy) startInstall(app) }
         }
         card.addView(dl, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
@@ -870,14 +876,14 @@ class NativeStoreActivity : Activity() {
         if (transfer != null) {
             val percent = if (transfer.total > 0) (transfer.downloaded * 100 / transfer.total).toInt().coerceIn(0, 100) else 0
             val progressText = label(
-                if (transfer.total > 0) "DESCARGANDO  ·  $percent%" else "DESCARGANDO  ·  ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
-                10f, 0xFF9EB2FF.toInt(), true,
+                if (transfer.total > 0) "Descargando · $percent%" else "Descargando · ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
+                10f, 0xFF80DBCB.toInt(), true,
             )
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
                 isIndeterminate = transfer.total <= 0
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF9EB2FF.toInt())
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF26372F.toInt())
+                progressTintList = android.content.res.ColorStateList.valueOf(0xFF80DBCB.toInt())
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF223A37.toInt())
                 if (transfer.total > 0) setProgress(percent, false)
             }
             container.addView(progressText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -891,7 +897,7 @@ class NativeStoreActivity : Activity() {
         }
     }
 
-    private fun favoriteControl(app: AppEntry): TextView = label(if (app.id in favoriteIds) "♥" else "♡", 23f, 0xFFFF6B9A.toInt(), true).apply {
+    private fun favoriteControl(app: AppEntry): TextView = label(if (app.id in favoriteIds) "♥" else "♡", 23f, 0xFFF08783.toInt(), true).apply {
         contentDescription = if (app.id in favoriteIds) "Quitar de favoritos" else "Añadir a favoritos"
         setPadding(dp(8), dp(8), dp(8), dp(8))
         setOnClickListener { toggleFavorite(app) }
@@ -917,17 +923,17 @@ class NativeStoreActivity : Activity() {
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF111827.toInt(), 0, dp(18))
+            background = roundRect(0xFF121A20.toInt(), 0, dp(18))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
         hero.addView(icon, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
         hero.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(app.category.uppercase(Locale.ROOT), 11f, 0xFF7C90F7.toInt(), true))
-            addView(label(app.name, 21f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(4), 0, dp(3)) })
-            addView(label(if (app.ratingCount > 0) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones" else "Aún sin valoraciones", 13f, 0xFFFFC857.toInt(), true))
-            addView(label(if (app.verified) "Verificado por CodeHub" else "Open Source", 11f, 0xFF9EB2FF.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            addView(label(app.category.uppercase(Locale.ROOT), 11f, 0xFF69D9C8.toInt(), true))
+            addView(label(app.name, 21f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(4), 0, dp(3)) })
+            addView(label(if (app.ratingCount > 0) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones" else "Aún sin valoraciones", 13f, 0xFFF4C783.toInt(), true))
+            addView(label(if (app.verified) "Verificado por CodeHub" else "Open Source", 11f, 0xFF80DBCB.toInt()).apply { setPadding(0, dp(3), 0, 0) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
         sheetContent.addView(hero, LinearLayout.LayoutParams(-1, -2))
 
@@ -943,14 +949,14 @@ class NativeStoreActivity : Activity() {
             setPadding(dp(16), dp(11), dp(10), dp(11))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF6366F1.toInt(), 0xFF06B6D4.toInt()),
-            ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF8EA2F5.toInt()) }
+                intArrayOf(0xFF52C8B6.toInt(), 0xFF06B6D4.toInt()),
+            ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF8AE4D5.toInt()) }
             elevation = dp(3).toFloat()
         }
         val ring = NativeRingButton(this).apply {
-            ringColor = 0xFFFFFFFF.toInt()
-            doneColor = 0xFFFFFFFF.toInt()
-            idleColor = 0xFFFFFFFF.toInt()
+            ringColor = 0xFFF2F5F1.toInt()
+            doneColor = 0xFFF2F5F1.toInt()
+            idleColor = 0xFFF2F5F1.toInt()
             sizeDp { value -> dp(value) }
             clickAction = { startInstall(app) }
             if (app.id in activeTransfers) setProgress(-1f) else setIdle()
@@ -959,15 +965,15 @@ class NativeStoreActivity : Activity() {
         ctaButton.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_store_download)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setColorFilter(0xFFFFFFFF.toInt())
+            setColorFilter(0xFFF2F5F1.toInt())
             contentDescription = "Descargar"
         }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(11) })
-        val title = label("Descargar", 19f, 0xFFFFFFFF.toInt(), true)
+        val title = label("Descargar", 19f, 0xFFF2F5F1.toInt(), true)
         detailCta = title
         ctaButton.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         ctaButton.addView(ring, LinearLayout.LayoutParams(dp(52), dp(52)))
         sheetContent.addView(ctaButton, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(4) })
-        sheetContent.addView(label(installPhaseText(app), 12f, 0xFF9AA0B8.toInt()).apply {
+        sheetContent.addView(label(installPhaseText(app), 12f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(4), 0, 0)
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2))
@@ -976,8 +982,8 @@ class NativeStoreActivity : Activity() {
             isAllCaps = false
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFFFFFFFF.toInt())
-            background = roundRect(0xFF202B52.toInt(), 0xFF6366F1.toInt(), dp(16))
+            setTextColor(0xFFF2F5F1.toInt())
+            background = roundRect(0xFF21353A.toInt(), 0xFF52C8B6.toInt(), dp(16))
             setOnClickListener { proceedInstall(app, null) }
         }
         sheetContent.addView(directBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
@@ -990,12 +996,12 @@ class NativeStoreActivity : Activity() {
         fun selectTab(key: String) {
             panels.forEach { (k, p) -> p.visibility = if (k == key) android.view.View.VISIBLE else android.view.View.GONE }
             tabButtons.forEach { (k, b) ->
-                b.setTextColor(if (k == key) 0xFF080B11.toInt() else 0xFFD7D7E4.toInt())
-                b.background = roundRect(if (k == key) 0xFF7C90F7.toInt() else 0xFF080B11.toInt(), 0, dp(16))
+                b.setTextColor(if (k == key) 0xFF0A1015.toInt() else 0xFFDCE3DF.toInt())
+                b.background = roundRect(if (k == key) 0xFF69D9C8.toInt() else 0xFF0A1015.toInt(), 0, dp(16))
             }
         }
         tabLabels.forEach { key ->
-            val btn = label(key, 12f, 0xFFD7D7E4.toInt(), true).apply {
+            val btn = label(key, 12f, 0xFFDCE3DF.toInt(), true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(6), dp(8), dp(6), dp(8))
                 setOnClickListener { selectTab(key) }
@@ -1007,24 +1013,24 @@ class NativeStoreActivity : Activity() {
 
         // --- Panel: Descripción ---
         val descPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        descPanel.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto." }, 14f, 0xFFD0D0DE.toInt()).apply {
+        descPanel.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto." }, 14f, 0xFFD6DEDA.toInt()).apply {
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(0, dp(14), 0, dp(4))
         })
-        descPanel.addView(label("Versión ${app.version.ifEmpty { "disponible" }}", 12f, 0xFF9AA0B8.toInt()).apply {
+        descPanel.addView(label("Versión ${app.version.ifEmpty { "disponible" }}", 12f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(2), 0, 0)
         })
         if (app.changelog.isNotBlank()) {
-            descPanel.addView(label("Novedades", 14f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(14), 0, dp(5)) })
-            descPanel.addView(label(cleanReleaseNotes(app.changelog), 13f, 0xFFB7B8C8.toInt()).apply {
+            descPanel.addView(label("Novedades", 14f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(14), 0, dp(5)) })
+            descPanel.addView(label(cleanReleaseNotes(app.changelog), 13f, 0xFFB7C1BF.toInt()).apply {
                 maxLines = 6
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
         }
         val chipsRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        chipsRow.addView(pill("★ Reseñas y valorar", 0xFF111827.toInt(), 0xFFB7C5FF.toInt()) { showReviews(app) },
+        chipsRow.addView(pill("★ Reseñas y valorar", 0xFF121A20.toInt(), 0xFFA1E8DC.toInt()) { showReviews(app) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        chipsRow.addView(pill(if (app.id in favoriteIds) "♥" else "♡", 0xFF111827.toInt(), 0xFFFF6B9A.toInt()) {
+        chipsRow.addView(pill(if (app.id in favoriteIds) "♥" else "♡", 0xFF121A20.toInt(), 0xFFF08783.toInt()) {
             toggleFavorite(app); detailDialog?.dismiss()
         }, LinearLayout.LayoutParams(-2, -2))
         descPanel.addView(chipsRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -1033,7 +1039,7 @@ class NativeStoreActivity : Activity() {
 
         // --- Panel: Versiones ---
         val versionsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val releaseStatus = label("Consultando versiones y variantes…", 13f, 0xFF9AA0B8.toInt()).apply {
+        val releaseStatus = label("Consultando versiones y variantes…", 13f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(12), 0, 0)
         }
         versionsPanel.addView(releaseStatus)
@@ -1048,7 +1054,7 @@ class NativeStoreActivity : Activity() {
 
         // --- Panel: Seguridad ---
         val securityPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val securityStatus = label("Analizando la app descargada…", 13f, 0xFF9AA0B8.toInt()).apply { setPadding(0, dp(12), 0, 0) }
+        val securityStatus = label("Analizando la app descargada…", 13f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(12), 0, 0) }
         securityPanel.addView(securityStatus)
         val securityBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         securityPanel.addView(securityBody, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -1071,7 +1077,7 @@ class NativeStoreActivity : Activity() {
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(0xFF080B11.toInt())
+                setColor(0xFF0A1015.toInt())
                 setCornerRadii(floatArrayOf(dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), dp(26).toFloat(), 0f, 0f, 0f, 0f))
             }
             setPadding(dp(16), dp(18), dp(16), dp(22))
@@ -1111,52 +1117,52 @@ class NativeStoreActivity : Activity() {
             }
         if (insight != null) {
             status.text = "Seguridad · análisis local (sin claves externas)"
-            body.addView(label("Paquete: ${insight.packageName}", 13f, 0xFFFFFFFF.toInt()))
-            body.addView(label("Versión: ${insight.versionName} (${insight.versionCode})", 13f, 0xFFD0D0DE.toInt()).apply { setPadding(0, dp(3), 0, 0) })
-            body.addView(label("minSdk ${insight.minSdk} · targetSdk ${insight.targetSdk}", 12f, 0xFF9AA0B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
-            body.addView(label("SHA-256: ${insight.sha256.take(16)}…", 11f, 0xFF9AA0B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
-            body.addView(label("Firma: ${insight.signerDigest.take(16)}…", 11f, 0xFF9AA0B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            body.addView(label("Paquete: ${insight.packageName}", 13f, 0xFFF2F5F1.toInt()))
+            body.addView(label("Versión: ${insight.versionName} (${insight.versionCode})", 13f, 0xFFD6DEDA.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            body.addView(label("minSdk ${insight.minSdk} · targetSdk ${insight.targetSdk}", 12f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            body.addView(label("SHA-256: ${insight.sha256.take(16)}…", 11f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            body.addView(label("Firma: ${insight.signerDigest.take(16)}…", 11f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
             if (insight.dangerousPermissions.isNotEmpty()) {
-                body.addView(label("Permisos sensibles:", 13f, 0xFFFFC857.toInt(), true).apply { setPadding(0, dp(10), 0, dp(4)) })
-                insight.dangerousPermissions.forEach { body.addView(label("• $it", 12f, 0xFFD0D0DE.toInt()).apply { setPadding(dp(6), dp(2), 0, dp(2)) }) }
+                body.addView(label("Permisos sensibles:", 13f, 0xFFF4C783.toInt(), true).apply { setPadding(0, dp(10), 0, dp(4)) })
+                insight.dangerousPermissions.forEach { body.addView(label("• $it", 12f, 0xFFD6DEDA.toInt()).apply { setPadding(dp(6), dp(2), 0, dp(2)) }) }
             } else {
-                body.addView(label("Sin permisos sensibles declarados.", 12f, 0xFF9EB2FF.toInt()).apply { setPadding(0, dp(8), 0, 0) })
+                body.addView(label("Sin permisos sensibles declarados.", 12f, 0xFF80DBCB.toInt()).apply { setPadding(0, dp(8), 0, 0) })
             }
-            body.addView(label("Permisos totales: ${insight.permissions.size}", 11f, 0xFF9AA0B8.toInt()).apply { setPadding(0, dp(6), 0, 0) })
+            body.addView(label("Permisos totales: ${insight.permissions.size}", 11f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(6), 0, 0) })
         } else {
             status.text = "Seguridad · descarga primero la app"
-            body.addView(label("Descarga la app para analizar su firma, permisos y hash SHA-256 aquí.", 13f, 0xFFD0D0DE.toInt()))
+            body.addView(label("Descarga la app para analizar su firma, permisos y hash SHA-256 aquí.", 13f, 0xFFD6DEDA.toInt()))
         }
         // Download history.
         val history = NativeApkInsights.downloads(this, app.id)
         if (history.isNotEmpty()) {
-            body.addView(label("Historial de descargas", 13f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
+            body.addView(label("Historial de descargas", 13f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
             history.take(5).forEach { record ->
                 val whenText = android.text.format.DateUtils.getRelativeTimeSpanString(record.at).toString()
-                body.addView(label("v${record.version} · ${android.text.format.Formatter.formatShortFileSize(this, record.sizeBytes)} · $whenText", 12f, 0xFF9AA0B8.toInt()).apply { setPadding(dp(6), dp(2), 0, dp(2)) })
+                body.addView(label("v${record.version} · ${android.text.format.Formatter.formatShortFileSize(this, record.sizeBytes)} · $whenText", 12f, 0xFFAAB8B8.toInt()).apply { setPadding(dp(6), dp(2), 0, dp(2)) })
             }
         }
         // Mis apps shortcut.
-        body.addView(pill("Ir a Mis apps →", 0xFF111827.toInt(), 0xFF9EB2FF.toInt()) {
+        body.addView(pill("Ir a Mis apps →", 0xFF121A20.toInt(), 0xFF80DBCB.toInt()) {
             try { startActivity(Intent(this, NativeMyAppsActivity::class.java)) } catch (_: Exception) { }
         }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
     }
 
     private fun loadReviewsInto(app: AppEntry, container: LinearLayout) {
         container.removeAllViews()
-        container.addView(label("Cargando reseñas…", 13f, 0xFF9AA0B8.toInt()))
+        container.addView(label("Cargando reseñas…", 13f, 0xFFAAB8B8.toInt()))
         executor.execute {
             val reviews = fetchReviews(app)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 container.removeAllViews()
-                if (reviews.length() == 0) container.addView(label("Todavía no hay reseñas. Puedes ser la primera persona en valorar esta app.", 14f, 0xFFB7B8C8.toInt()))
+                if (reviews.length() == 0) container.addView(label("Todavía no hay reseñas. Puedes ser la primera persona en valorar esta app.", 14f, 0xFFB7C1BF.toInt()))
                 for (i in 0 until reviews.length()) {
                     val review = reviews.optJSONObject(i) ?: continue
-                    container.addView(label("${"★".repeat(review.optInt("stars").coerceIn(1, 5))}  ${review.optString("autor", "Anónimo")}", 13f, 0xFFFFC857.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
-                    container.addView(label(review.optString("texto"), 13f, 0xFFD0D0DE.toInt()))
+                    container.addView(label("${"★".repeat(review.optInt("stars").coerceIn(1, 5))}  ${review.optString("autor", "Anónimo")}", 13f, 0xFFF4C783.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
+                    container.addView(label(review.optString("texto"), 13f, 0xFFD6DEDA.toInt()))
                 }
-                container.addView(pill("Valorar", 0xFF111827.toInt(), 0xFFB7C5FF.toInt()) { showRatingDialog(app) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+                container.addView(pill("Valorar", 0xFF121A20.toInt(), 0xFFA1E8DC.toInt()) { showRatingDialog(app) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
             }
         }
     }
@@ -1200,26 +1206,26 @@ class NativeStoreActivity : Activity() {
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            background = roundRect(0xFF111827.toInt(), 0, dp(18))
+            background = roundRect(0xFF121A20.toInt(), 0, dp(18))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
         content.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(12) })
-        content.addView(label(app.category.uppercase(Locale.ROOT), 12f, 0xFF7C90F7.toInt(), true))
-        content.addView(label(app.name, 23f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(7), 0, dp(8)) })
-        content.addView(label(if (app.ratingCount > 0) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones" else "Aún sin valoraciones", 13f, 0xFFFFC857.toInt(), true))
+        content.addView(label(app.category.uppercase(Locale.ROOT), 12f, 0xFF69D9C8.toInt(), true))
+        content.addView(label(app.name, 23f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(7), 0, dp(8)) })
+        content.addView(label(if (app.ratingCount > 0) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones" else "Aún sin valoraciones", 13f, 0xFFF4C783.toInt(), true))
         content.addView(Button(this).apply {
             text = "Ver reseñas y valorar"
             isAllCaps = false
             setOnClickListener { showReviews(app) }
         }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
-        content.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto." }, 14f, 0xFFD0D0DE.toInt()).apply {
+        content.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto." }, 14f, 0xFFD6DEDA.toInt()).apply {
             setLineSpacing(dp(3).toFloat(), 1f)
         })
-        content.addView(label("Versión ${app.version.ifEmpty { "disponible" }}", 12f, 0xFF9AA0B8.toInt()).apply {
+        content.addView(label("Versión ${app.version.ifEmpty { "disponible" }}", 12f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(12), 0, 0)
         })
-        val releaseStatus = label("Consultando versiones y variantes…", 13f, 0xFF9AA0B8.toInt()).apply {
+        val releaseStatus = label("Consultando versiones y variantes…", 13f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(12), 0, 0)
         }
         content.addView(releaseStatus)
@@ -1229,16 +1235,16 @@ class NativeStoreActivity : Activity() {
         val releaseActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(releaseActions)
         if (app.changelog.isNotBlank()) {
-            content.addView(label("Novedades", 14f, 0xFFFFFFFF.toInt(), true).apply { setPadding(0, dp(14), 0, dp(5)) })
-            content.addView(label(cleanReleaseNotes(app.changelog), 13f, 0xFFB7B8C8.toInt()).apply {
+            content.addView(label("Novedades", 14f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(14), 0, dp(5)) })
+            content.addView(label(cleanReleaseNotes(app.changelog), 13f, 0xFFB7C1BF.toInt()).apply {
                 maxLines = 6
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
         }
-        content.addView(label("Catálogo Windows", 12f, 0xFF7C90F7.toInt()).apply {
+        content.addView(label("Catálogo Windows", 12f, 0xFF69D9C8.toInt()).apply {
             setPadding(0, dp(12), 0, 0)
         })
-        content.addView(label("Ficha informativa: abre el enlace desde una PC con Windows para instalar la aplicación.", 12f, 0xFFFFC857.toInt()).apply {
+        content.addView(label("Ficha informativa: abre el enlace desde una PC con Windows para instalar la aplicación.", 12f, 0xFFF4C783.toInt()).apply {
             setPadding(0, dp(10), 0, 0)
         })
         val directApk = app.downloadUrl.takeIf { it.startsWith("https://", true) && it.substringBefore('?').endsWith(".apk", true) }
@@ -1276,7 +1282,7 @@ class NativeStoreActivity : Activity() {
                         imageAssets.forEach { asset ->
                             val image = android.widget.ImageView(this).apply {
                                 scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-                                background = roundRect(0xFF111827.toInt(), 0, dp(12))
+                                background = roundRect(0xFF121A20.toInt(), 0, dp(12))
                                 clipToOutline = true
                                 loadCodeHubImage(asset.url)
                                 contentDescription = "Captura de ${app.name} · ${release.name}"
@@ -1293,7 +1299,7 @@ class NativeStoreActivity : Activity() {
                         }
                         releaseActions.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
                         if (release.notes.isNotBlank()) {
-                            releaseActions.addView(label(cleanReleaseNotes(release.notes), 12f, 0xFFB7B8C8.toInt()).apply {
+                            releaseActions.addView(label(cleanReleaseNotes(release.notes), 12f, 0xFFB7C1BF.toInt()).apply {
                                 maxLines = 4
                                 ellipsize = android.text.TextUtils.TruncateAt.END
                                 setPadding(dp(8), dp(3), dp(8), dp(5))
@@ -1526,11 +1532,11 @@ class NativeStoreActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 loading.dismiss()
                 val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(10), dp(20), dp(10)) }
-                if (reviews.length() == 0) content.addView(label("Todavía no hay reseñas. Puedes ser la primera persona en valorar esta app.", 14f, 0xFFB7B8C8.toInt()))
+                if (reviews.length() == 0) content.addView(label("Todavía no hay reseñas. Puedes ser la primera persona en valorar esta app.", 14f, 0xFFB7C1BF.toInt()))
                 for (i in 0 until reviews.length()) {
                     val review = reviews.optJSONObject(i) ?: continue
-                    content.addView(label("${"★".repeat(review.optInt("stars").coerceIn(1, 5))}  ${review.optString("autor", "Anónimo")}", 13f, 0xFFFFC857.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
-                    content.addView(label(review.optString("texto"), 13f, 0xFFD0D0DE.toInt()))
+                    content.addView(label("${"★".repeat(review.optInt("stars").coerceIn(1, 5))}  ${review.optString("autor", "Anónimo")}", 13f, 0xFFF4C783.toInt(), true).apply { setPadding(0, dp(12), 0, dp(4)) })
+                    content.addView(label(review.optString("texto"), 13f, 0xFFD6DEDA.toInt()))
                 }
                 val scroll = ScrollView(this).apply { addView(content) }
                 AlertDialog.Builder(this)
@@ -1546,7 +1552,7 @@ class NativeStoreActivity : Activity() {
     private fun showRatingDialog(app: AppEntry) {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
         val stars = android.widget.NumberPicker(this).apply { minValue = 1; maxValue = 5; value = 5; wrapSelectorWheel = false }
-        content.addView(label("Puntuación (1–5 estrellas)", 13f, 0xFFB7B8C8.toInt()))
+        content.addView(label("Puntuación (1–5 estrellas)", 13f, 0xFFB7C1BF.toInt()))
         content.addView(stars, LinearLayout.LayoutParams(-1, dp(76)))
         val author = EditText(this).apply { hint = "Nombre (opcional)"; setSingleLine(true) }
         content.addView(author, LinearLayout.LayoutParams(-1, dp(48)))

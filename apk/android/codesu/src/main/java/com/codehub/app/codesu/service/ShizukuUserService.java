@@ -30,11 +30,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
     private static volatile long lastGlobalTrimAt = 0L;
     private static final long GLOBAL_TRIM_COOLDOWN_MS = 10L * 60L * 1000L;
 
-    /** Package Manager can take longer on large caches and slower OEM builds. */
-    private static final long CACHE_CLEAR_BASE_TIMEOUT_MS = 30_000L;
-    private static final long CACHE_CLEAR_MAX_TIMEOUT_MS = 45_000L;
-    private static final long CACHE_CLEAR_BYTES_PER_EXTRA_5S = 100L * 1024L * 1024L;
-
     /** Paquete host donde vive el módulo (App.context no está inicializado aquí). */
     public static final String HOST_PACKAGE = "com.codehub.app";
 
@@ -57,6 +52,12 @@ public class ShizukuUserService extends IKillAppService.Stub {
             "com.android.phone", "com.android.packageinstaller", "com.android.permissioncontroller",
             "com.google.android.gms", "com.google.android.gsf", "com.google.android.ims",
             "com.google.android.setupwizard", "com.google.android.vending",
+            "com.google.android.dialer", "com.google.android.apps.messaging",
+            "com.samsung.android.dialer", "com.samsung.android.messaging",
+            "com.samsung.android.honeyboard", "com.miui.home", "com.oppo.launcher",
+            "com.huawei.android.launcher", "com.motorola.launcher3", "com.vivo.launcher",
+            "com.bbk.launcher2", "com.asus.launcher", "com.zui.launcher",
+            "com.android.contacts", "com.android.mms",
     };
 
     /** CodeEngine solo puede leer/escribir estas claves; nada de shell arbitrario. */
@@ -103,13 +104,17 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheDetailedWithEstimate(String pkgName, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        // Match the working Cache-Cleaner route exactly. It waits for Package
-        // Manager's observer and never falls back to a data-clearing command.
-        return runCacheClearCommand(pkgName, "0", estimatedCacheBytes);
+        // Match Cache-Cleaner's Shizuku route: invoke IPackageManager directly.
+        // The callback is intentionally omitted: the caller verifies the cache
+        // drop asynchronously, avoiding pm's synchronous observer wait.
+        return tryBinderDeleteCache(pkgName, 0);
     }
 
     /** Limpia caché por binder IPackageManager (vía ServiceManager en proceso Shizuku/shell). */
-    private String tryBinderDeleteCache(String pkgName) {
+    private String tryBinderDeleteCache(String pkgName, int userId) {
+        if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+            return "Nombre de paquete no válido.";
+        if (userId < 0) return "Identificador de usuario no válido.";
         try {
             Class<?> sm = Class.forName("android.os.ServiceManager");
             Method getService = sm.getMethod("getService", String.class);
@@ -125,12 +130,10 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 try {
                     m.setAccessible(true);
                     if (p.length == 3) {
-                        m.invoke(pm, pkgName, 0, null);
-                        Thread.sleep(250L);
+                        m.invoke(pm, pkgName, userId, null);
                         return "";
                     } else if (p.length == 4) {
-                        m.invoke(pm, pkgName, 0, null, null);
-                        Thread.sleep(250L);
+                        m.invoke(pm, pkgName, userId, null, null);
                         return "";
                     }
                 } catch (InvocationTargetException ite) {
@@ -143,7 +146,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 try {
                     m.setAccessible(true);
                     m.invoke(pm, pkgName, null);
-                    Thread.sleep(250L);
                     return "";
                 } catch (InvocationTargetException ite) {
                     Throwable c = ite.getCause() == null ? ite : ite.getCause();
@@ -156,96 +158,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
         }
     }
 
-    /** Executes the reference cache-only command; never falls back to clearing app data. */
-    private String runCacheClearCommand(String pkgName, String user) {
-        return runCacheClearCommand(pkgName, user, 0L);
-    }
-
-    private String runCacheClearCommand(String pkgName, String user, long estimatedCacheBytes) {
-        if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
-            return "Nombre de paquete no válido.";
-        // Keep the argument order and pm entry point used by the reference app.
-        return runCacheClearVariant(new String[]{"/system/bin/pm", "clear", "--cache-only",
-                "--user", user, pkgName}, estimatedCacheBytes);
-    }
-
-    private String runCacheClearVariant(String[] command, long estimatedCacheBytes) {
-        Process process = null;
-        try {
-            long extraSteps = Math.min((CACHE_CLEAR_MAX_TIMEOUT_MS - CACHE_CLEAR_BASE_TIMEOUT_MS) / 5_000L,
-                    Math.max(0L, estimatedCacheBytes) / CACHE_CLEAR_BYTES_PER_EXTRA_5S);
-            long timeoutMs = CACHE_CLEAR_BASE_TIMEOUT_MS + extraSteps * 5_000L;
-            process = new ProcessBuilder(command)
-                    .redirectErrorStream(true)
-                    .start();
-            activeCacheClearProcess = process;
-            Process running = process;
-            ByteArrayOutputStream captured = new ByteArrayOutputStream();
-            Thread outputReader = new Thread(() -> {
-                try (InputStream stream = running.getInputStream()) {
-                    byte[] buffer = new byte[512];
-                    int count;
-                    while ((count = stream.read(buffer)) >= 0) {
-                        if (count > 0) synchronized (captured) { captured.write(buffer, 0, count); }
-                    }
-                } catch (IOException ignored) { }
-            }, "codesu-cache-pm-output");
-            outputReader.setDaemon(true);
-            outputReader.start();
-
-            // Drain output while waiting; otherwise a full pipe can deadlock the package command.
-            long deadline = SystemClock.elapsedRealtime() + timeoutMs;
-            int exitCode;
-            while (true) {
-                try {
-                    exitCode = running.exitValue();
-                    break;
-                } catch (IllegalThreadStateException processStillRunning) {
-                    if (SystemClock.elapsedRealtime() >= deadline) {
-                        running.destroy();
-                        long destroyDeadline = SystemClock.elapsedRealtime() + 500L;
-                        while (SystemClock.elapsedRealtime() < destroyDeadline) {
-                            try { running.exitValue(); break; }
-                            catch (IllegalThreadStateException processStillRunningAfterDestroy) { Thread.sleep(50L); }
-                        }
-                        try { running.exitValue(); }
-                        catch (IllegalThreadStateException processStillRunningAfterTimeout) {
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) running.destroyForcibly();
-                        }
-                        try { outputReader.join(500L); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
-                        return "Package Manager superó el límite de " + (timeoutMs / 1000L)
-                                + " s para esta app" + outputSuffix(captured);
-                    }
-                    Thread.sleep(100L);
-                }
-            }
-            try { outputReader.join(1500L); } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return "Se interrumpió la lectura de respuesta de Package Manager.";
-            }
-            String output = outputSuffix(captured);
-            String lowerOutput = output.toLowerCase(java.util.Locale.ROOT);
-            if (lowerOutput.contains("failure") || lowerOutput.contains("error:"))
-                return "Package Manager rechazó la limpieza" + output;
-            if (exitCode != 0) {
-                if (lowerOutput.contains("unknown option") || lowerOutput.contains("unrecognized option")
-                        || lowerOutput.contains("usage:") || lowerOutput.contains("cache-only")) {
-                    return "Este Android no admite borrar solo la caché (pm clear --cache-only). "
-                            + "La operación se cancela para no tocar datos ni sesiones." + output;
-                }
-                return "Package Manager terminó con código " + exitCode + output;
-            }
-            if (!output.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\bsuccess\\b.*"))
-                return "Package Manager no confirmó la limpieza" + output;
-            return "";
-        } catch (Exception e) {
-            return "CodeService no pudo limpiar la caché: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        } finally {
-            if (process != null) process.destroy();
-            if (activeCacheClearProcess == process) activeCacheClearProcess = null;
-        }
-    }
-
     @Override
     public void cancelCurrentCacheClear() {
         Process process = activeCacheClearProcess;
@@ -255,14 +167,16 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheBinder(String pkgName) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        return tryBinderDeleteCache(pkgName);
+        return tryBinderDeleteCache(pkgName, 0);
     }
 
     @Override
     public String clearAppCacheShell(String pkgName, String user, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        String u = (user == null || user.trim().isEmpty()) ? "0" : user.trim();
-        return runCacheClearCommand(pkgName, u, estimatedCacheBytes);
+        int userId;
+        try { userId = (user == null || user.trim().isEmpty()) ? 0 : Integer.parseInt(user.trim()); }
+        catch (NumberFormatException invalidUser) { return "Identificador de usuario no válido."; }
+        return tryBinderDeleteCache(pkgName, userId);
     }
 
     @Override

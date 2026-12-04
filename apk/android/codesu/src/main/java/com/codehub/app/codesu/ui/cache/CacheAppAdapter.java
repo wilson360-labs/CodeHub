@@ -76,9 +76,7 @@ final class CacheAppAdapter extends RecyclerView.Adapter<CacheAppAdapter.Holder>
         boolean recommended = CacheCleaner.isDeepCleanCandidate(app);
         holder.advice.setText(recommended ? "Recomendable · limpieza segura" : app.protectedApp
                 || CacheCleaner.isProtected(app.packageName) ? "No recomendable · app protegida"
-                : app.systemApp && android.os.Build.VERSION.SDK_INT >= 36
-                ? "Protegida · sistema Android 16"
-                : "No recomendable · menos de 1 MB");
+                : "Omitida · menos de 1 MB o sin medición");
         holder.advice.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
                 recommended ? R.color.codesu_badge_recommended : R.color.codesu_badge_removed));
         holder.itemView.setAlpha(app.protectedApp ? 0.72f : 1f);
@@ -96,7 +94,7 @@ final class CacheAppAdapter extends RecyclerView.Adapter<CacheAppAdapter.Holder>
             holder.advice.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
                     R.color.codesu_text_muted));
         } else if ("failed".equals(live.status)) {
-            holder.advice.setText("Fallida · la app no respondió");
+            holder.advice.setText("Sin confirmación · caché sin cambio medible");
             holder.advice.setTextColor(ContextCompat.getColor(holder.itemView.getContext(),
                     R.color.codesu_badge_removed));
         }

@@ -151,8 +151,8 @@ class NativeWeatherActivity : Activity() {
         titleCol.addView(WeatherComponents.text(this, palette, "Pronóstico de CodeHub", 11f, palette.muted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(1) })
         topBar.addView(titleCol, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
         topBar.addView(iconButton(R.drawable.ic_store_refresh, "Actualizar") { loadWeather() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(8) })
-        topBar.addView(iconButton(android.R.drawable.ic_menu_search, "Buscar ubicación") { toggleBottomDock() }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        topBar.addView(iconButton(android.R.drawable.ic_menu_preferences, "Ajustes del clima") { scrollToSettings() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
+        topBar.addView(iconButton(R.drawable.ic_weather_search, "Buscar ubicación") { toggleBottomDock() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        topBar.addView(iconButton(R.drawable.ic_weather_settings, "Ajustes del clima") { scrollToSettings() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
         main.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
         scroll = ScrollView(this).apply {
@@ -175,7 +175,7 @@ class NativeWeatherActivity : Activity() {
         setImageResource(res)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         imageTintList = null
-        setColorFilter(palette.text, android.graphics.PorterDuff.Mode.SRC_IN)
+        setColorFilter(palette.text2, android.graphics.PorterDuff.Mode.SRC_IN)
         WeatherDesign.applyGlass(this, palette, 14, false)
         setPadding(dp(9), dp(9), dp(9), dp(9))
         contentDescription = desc
@@ -263,7 +263,7 @@ class NativeWeatherActivity : Activity() {
             topBar.childrenRecursively { v ->
                 if (v is ImageView) {
                     v.imageTintList = null
-                    v.setColorFilter(palette.text, android.graphics.PorterDuff.Mode.SRC_IN)
+                    v.setColorFilter(palette.text2, android.graphics.PorterDuff.Mode.SRC_IN)
                 }
                 if (v is TextView && (locationPill == null || v !== locationPill)) {
                     v.setTextColor(if (v.typeface?.isBold == true) palette.text else palette.muted)
@@ -461,14 +461,18 @@ class NativeWeatherActivity : Activity() {
             }
         })
 
-        // Metrics grid 2x2
+        // Metrics grid, two cards per row.
         content.addView(WeatherComponents.sectionTitle(this, palette, "Métricas detalladas"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(10) })
         val uvNow = hours.optJSONArray("uv_index")?.optDouble(currentHourIndex, 0.0) ?: 0.0
+        val pressure = current.optDouble("pressure_msl", Double.NaN)
+        val visibilityKm = current.optDouble("visibility", Double.NaN) / 1000.0
         val metrics = listOf(
             WeatherMetric("Humedad", "${current.optInt("relative_humidity_2m")}%", "Rocío aprox. ${max(0, current.optInt("temperature_2m") - ((100 - current.optInt("relative_humidity_2m")) / 5))}°", WeatherUiMapper.humidityTone(current.optInt("relative_humidity_2m"))),
             WeatherMetric("Viento", "${current.optInt("wind_speed_10m")} km/h", "Ráfagas ${current.optInt("wind_gusts_10m", current.optInt("wind_speed_10m"))} km/h", WeatherUiMapper.windTone(current.optDouble("wind_speed_10m", 0.0))),
             WeatherMetric("Índice UV", String.format(java.util.Locale.getDefault(), "%.1f", uvNow), uvHint(uvNow), WeatherUiMapper.uvTone(uvNow)),
-            WeatherMetric("Calidad / Alergenos", "AQI ${((current.optInt("cloud_cover") * .4) + 28).toInt()}", "Polen bajo · vis. ${String.format(java.util.Locale.getDefault(), "%.1f km", current.optDouble("visibility", 10000.0) / 1000.0)}", WeatherMetric.Tone.OK)
+            WeatherMetric("Presión", if (pressure.isFinite()) String.format(java.util.Locale.getDefault(), "%.0f hPa", pressure) else "—", "Presión atmosférica al nivel del mar", WeatherMetric.Tone.ACCENT),
+            WeatherMetric("Visibilidad", if (visibilityKm.isFinite()) String.format(java.util.Locale.getDefault(), "%.1f km", visibilityKm) else "—", "Alcance horizontal estimado", if (visibilityKm < 2.0) WeatherMetric.Tone.WARN else WeatherMetric.Tone.OK),
+            WeatherMetric("Precipitación", String.format(java.util.Locale.getDefault(), "%.1f mm", current.optDouble("precipitation", 0.0)), "Probabilidad por hora: $rainProb%", if (rainProb >= 50) WeatherMetric.Tone.WARN else WeatherMetric.Tone.ACCENT)
         )
         metrics.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -481,6 +485,11 @@ class NativeWeatherActivity : Activity() {
             if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(6) })
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
+        val updatedAt = current.optString("time").substringAfter('T', "").take(5)
+        content.addView(WeatherComponents.text(this, palette, "Fuente: Open-Meteo · hora local${if (updatedAt.isBlank()) "" else " · actualizado $updatedAt"}", 11f, palette.muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(12))
+        }, LinearLayout.LayoutParams(-1, -2))
 
         addBackgroundControls()
         animateEntrance(content)

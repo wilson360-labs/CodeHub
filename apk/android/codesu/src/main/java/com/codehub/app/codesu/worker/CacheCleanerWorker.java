@@ -70,7 +70,7 @@ public final class CacheCleanerWorker extends Worker {
                 if (CacheCleaner.isDeepCleanCandidate(app)) eligible++;
                 byPackage.put(app.packageName, app);
             }
-            if (eligible == 0) return failure("Ninguna app instalada por ti supera 1 MB de caché.");
+            if (eligible == 0) return failure("Ninguna app elegible supera 1 MB de caché.");
 
             SharedPreferences livePrefs = context.getSharedPreferences(
                     CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE);
@@ -85,7 +85,7 @@ public final class CacheCleanerWorker extends Worker {
                         } else if (accepted) {
                             phase = "Caché verificada";
                         } else {
-                            phase = "Android rechazó la orden";
+                            phase = "Sin reducción medible";
                         }
                         if (finished && packageName != null && !packageName.isEmpty()) {
                             appendLiveResult(context, livePrefs, byPackage.get(packageName),

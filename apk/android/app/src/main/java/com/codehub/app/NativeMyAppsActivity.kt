@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -53,6 +54,9 @@ class NativeMyAppsActivity : Activity() {
     private val ignoredUpdateIds = mutableSetOf<String>()
     private lateinit var list: LinearLayout
     private lateinit var filterRow: LinearLayout
+    private lateinit var summaryInstalled: TextView
+    private lateinit var summaryUpdates: TextView
+    private lateinit var summaryLocal: TextView
     private lateinit var search: EditText
     private lateinit var status: TextView
     private var filter = Filter.ALL
@@ -93,45 +97,62 @@ class NativeMyAppsActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFF4F1EC.toInt())
+            setBackgroundColor(0xFF0A1015.toInt())
             setPadding(dp(18), dp(12), dp(18), 0)
         }
         val title = TextView(this).apply {
             text = "Mis apps"
             textSize = 26f
-            setTextColor(0xFF202522.toInt())
+            setTextColor(0xFFF2F5F1.toInt())
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         }
         pendingBadge = TextView(this).apply {
             textSize = 12f
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(0xFF35251F.toInt())
+            setTextColor(0xFF091412.toInt())
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            setBackground(roundRect(0xFFE5B69F.toInt(), 0, dp(16)))
+            setBackground(roundRect(0xFF52C8B6.toInt(), 0, dp(16)))
         }
         val titleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         titleRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         titleRow.addView(pendingBadge)
         root.addView(titleRow)
-        root.addView(label("Biblioteca del dispositivo · apps, descargas y actualizaciones", 13f, 0xFF707772.toInt()))
+        root.addView(label("Actualizaciones, instalaciones y descargas", 13f, 0xFFAAB8B8.toInt()))
+
+        val summaryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val installedStat = summaryCard("Instaladas")
+        val updatesStat = summaryCard("Actualizaciones")
+        val localStat = summaryCard("Locales")
+        summaryInstalled = installedStat.second
+        summaryUpdates = updatesStat.second
+        summaryLocal = localStat.second
+        listOf(installedStat.first, updatesStat.first, localStat.first).forEachIndexed { index, view ->
+            summaryRow.addView(view, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                if (index > 0) marginStart = dp(7)
+            })
+        }
+        root.addView(summaryRow, LinearLayout.LayoutParams(-1, dp(62)).apply { topMargin = dp(14) })
 
         val searchRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         search = EditText(this).apply {
             setSingleLine(true)
             textSize = 15f
-            setTextColor(0xFF202522.toInt())
-            setHintTextColor(0xFF777D78.toInt())
+            setTextColor(0xFFF2F5F1.toInt())
+            setHintTextColor(0xFF74858B.toInt())
             hint = "Buscar en tus apps..."
             setPadding(dp(15), 0, dp(15), 0)
-            setBackground(roundRect(0xFFFFFDF9.toInt(), 0xFFD8D5CE.toInt(), dp(14)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14)))
         }
         searchRow.addView(search, LinearLayout.LayoutParams(0, dp(50), 1f))
-        val refresh = Button(this).apply {
-            text = "⟳"
-            textSize = 21f
-            isAllCaps = false
-            setTextColor(0xFF35251F.toInt())
-            background = roundRect(0xFFE5B69F.toInt(), 0, dp(14))
+        val refresh = ImageView(this).apply {
+            setImageResource(R.drawable.ic_store_refresh)
+            setColorFilter(0xFF52C8B6.toInt())
+            contentDescription = "Actualizar apps"
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
+            isClickable = true
+            isFocusable = true
             setOnClickListener { refreshApps() }
         }
         searchRow.addView(refresh, LinearLayout.LayoutParams(dp(52), dp(50)))
@@ -147,7 +168,7 @@ class NativeMyAppsActivity : Activity() {
         filters.addView(filterRow)
         root.addView(filters, LinearLayout.LayoutParams(-1, dp(50)))
 
-        status = label("Leyendo las apps instaladas…", 13f, 0xFF707772.toInt()).apply { gravity = Gravity.CENTER_VERTICAL }
+        status = label("Leyendo las apps instaladas…", 13f, 0xFFAAB8B8.toInt()).apply { gravity = Gravity.CENTER_VERTICAL }
         root.addView(status, LinearLayout.LayoutParams(-1, dp(34)))
         val scroll = ScrollView(this).apply { isFillViewport = true }
         list = LinearLayout(this).apply {
@@ -158,6 +179,19 @@ class NativeMyAppsActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         SystemBars.applyInsets(this)
+    }
+
+    private fun summaryCard(title: String): Pair<View, TextView> {
+        val value = label("—", 18f, 0xFFF2F5F1.toInt(), true)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
+            addView(label(title, 9f, 0xFF9BAEB0.toInt(), true), LinearLayout.LayoutParams(-1, -2))
+            addView(value, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+        }
+        return card to value
     }
 
     private fun refreshApps() {
@@ -196,7 +230,7 @@ class NativeMyAppsActivity : Activity() {
                 }
             } catch (_: Exception) {
                 runOnUiThread {
-                    status.text = if (installed.isEmpty()) "No se pudo cargar. Toca ⟳ para reintentar."
+                    status.text = if (installed.isEmpty()) "No se pudo cargar. Toca Actualizar para reintentar."
                     else "Sin conexión · mostrando los datos anteriores"
                     refreshing = false
                 }
@@ -363,16 +397,19 @@ class NativeMyAppsActivity : Activity() {
                 Filter.IGNORED -> "Ignoradas (${installed.count { it.hasUpdate && (it.id in ignoredUpdateIds || snoozedByTracker(it)) }})"
             }
             val chip = label(title,
-                13f, if (selected) 0xFF35251F.toInt() else 0xFF48504B.toInt(), true).apply {
+                13f, if (selected) 0xFF091412.toInt() else 0xFFC6D0CD.toInt(), true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(15), 0, dp(15), 0)
-                setBackground(roundRect(if (selected) 0xFFE5B69F.toInt() else 0xFFFFFDF9.toInt(), if (selected) 0 else 0xFFD8D5CE.toInt(), dp(22)))
+                setBackground(roundRect(if (selected) 0xFF52C8B6.toInt() else 0xFF121A20.toInt(), if (selected) 0 else 0xFF2A3C42.toInt(), dp(22)))
                 setOnClickListener { filter = option; renderFilters(); render() }
             }
             filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(34)).apply { rightMargin = dp(8); topMargin = dp(7) })
         }
         // NativeAppUpdateTracker: pending updates including version-bound snoozes.
         val pending = pendingUpdateCount()
+        summaryInstalled.text = installed.size.toString()
+        summaryUpdates.text = pending.toString()
+        summaryLocal.text = installed.count { it.repo.isBlank() }.toString()
         pendingBadge.text = if (pending > 0) "$pending sin actualizar" else "Al día"
         pendingBadge.visibility = if (pending > 0) android.view.View.VISIBLE else android.view.View.GONE
     }
@@ -385,29 +422,29 @@ class NativeMyAppsActivity : Activity() {
         if (filter == Filter.DOWNLOADED) {
             val visibleDownloads = downloads.filter { it.title.lowercase(Locale.ROOT).contains(query) }
             status.text = "${downloads.size} descargas · historial de CodeHub y del dispositivo"
-            if (visibleDownloads.isEmpty()) list.addView(label("Aún no hay descargas. Los APK que bajes desde CodeHub aparecerán aquí.", 14f, 0xFF707772.toInt()).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(140)))
+            if (visibleDownloads.isEmpty()) list.addView(label("Aún no hay descargas. Los APK que bajes desde CodeHub aparecerán aquí.", 14f, 0xFFAAB8B8.toInt()).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(140)))
             else visibleDownloads.forEach { entry ->
                 val installedApp = entry.packageName?.takeIf { it.isNotBlank() }
                     ?.let { pkg -> installed.firstOrNull { it.packageName == pkg } }
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(15), dp(13), dp(15), dp(13))
-                    setBackground(roundRect(0xFFFFFDF9.toInt(), 0xFFD8D5CE.toInt(), dp(16)))
+                    setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(16)))
                 }
-                row.addView(label(entry.title, 14f, 0xFF202522.toInt(), true))
+                row.addView(label(entry.title, 14f, 0xFFF2F5F1.toInt(), true))
                 val progress = if (entry.total > 0) " · ${entry.bytes * 100 / entry.total}%" else ""
                 val detail = if (entry.source == "CodeHub") {
                     val date = if (entry.completedAt > 0) java.text.SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(java.util.Date(entry.completedAt)) else ""
                     listOf("CodeHub", entry.version.takeIf { it.isNotBlank() }?.let { "v$it" }, date, android.text.format.Formatter.formatShortFileSize(this, entry.bytes))
                         .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
                 } else downloadStatus(entry.status) + progress
-                row.addView(label(detail, 12f, 0xFF707772.toInt()).apply { setPadding(0, dp(5), 0, 0) })
+                row.addView(label(detail, 12f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(5), 0, 0) })
                 if (entry.source == "CodeHub") {
                     val action = Button(this).apply {
                         text = if (installedApp != null) "Administrar app instalada" else "Volver a la tienda"
                         isAllCaps = false
-                        setTextColor(0xFF48504B.toInt())
-                        background = roundRect(0xFFEAE6DE.toInt(), 0, dp(12))
+                        setTextColor(0xFFC6D0CD.toInt())
+                        background = roundRect(0xFF17252B.toInt(), 0, dp(12))
                         setOnClickListener {
                             if (installedApp != null) showAppActions(installedApp)
                             else startActivity(Intent(this@NativeMyAppsActivity, NativeStoreActivity::class.java))
@@ -419,7 +456,7 @@ class NativeMyAppsActivity : Activity() {
                 }
                 list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
-            if (downloads.any { it.source != "CodeHub" }) list.addView(Button(this).apply { text = "Administrar descargas del dispositivo"; isAllCaps = false; setTextColor(0xFF48504B.toInt()); background = roundRect(0xFFEAE6DE.toInt(), 0, dp(12)); setOnClickListener { startActivity(Intent(this@NativeMyAppsActivity, DownloadsActivity::class.java)) } })
+            if (downloads.any { it.source != "CodeHub" }) list.addView(Button(this).apply { text = "Administrar descargas del dispositivo"; isAllCaps = false; setTextColor(0xFFC6D0CD.toInt()); background = roundRect(0xFF17252B.toInt(), 0, dp(12)); setOnClickListener { startActivity(Intent(this@NativeMyAppsActivity, DownloadsActivity::class.java)) } })
             return
         }
         val visible = installed.filter { app ->
@@ -442,29 +479,29 @@ class NativeMyAppsActivity : Activity() {
             list.addView(Button(this).apply {
                 text = "Actualizar todo · $updateCount"
                 isAllCaps = false
-                setTextColor(0xFF35251F.toInt())
-                background = roundRect(0xFFE5B69F.toInt(), 0, dp(14))
+                setTextColor(0xFF091412.toInt())
+                background = roundRect(0xFF52C8B6.toInt(), 0, dp(14))
                 setOnClickListener { updateAll(updates = installed.filter { it.hasUpdate && it.id !in ignoredUpdateIds && !snoozedByTracker(it) }) }
             }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         }
         if (filter == Filter.UPDATES && visible.isNotEmpty()) {
             list.addView(label(
                 "Estas versiones instaladas están obsoletas: actualízalas o bórralas con la papelera para liberar espacio.",
-                13f, 0xFF707772.toInt(),
+                13f, 0xFFAAB8B8.toInt(),
             ).apply { setPadding(dp(4), 0, dp(4), dp(10)) })
         }
         if (visible.isEmpty()) {
             val message = when {
                 refreshing -> "Buscando apps instaladas en este dispositivo…"
-                installed.isEmpty() && updateCheckFailed -> "No pudimos leer las apps del dispositivo. Toca ⟳ para reintentar."
+                installed.isEmpty() && updateCheckFailed -> "No pudimos leer las apps del dispositivo. Toca Actualizar para reintentar."
                 installed.isEmpty() -> "No hay aplicaciones de usuario instaladas en este dispositivo."
-                filter == Filter.UPDATES && updateCheckFailed -> "No pudimos comprobar las actualizaciones. Toca ⟳ para reintentar."
+                filter == Filter.UPDATES && updateCheckFailed -> "No pudimos comprobar las actualizaciones. Toca Actualizar para reintentar."
                 filter == Filter.UPDATES -> "Tus apps administradas por CodeHub están al día."
                 filter == Filter.LOCAL -> "No hay apps locales que coincidan."
                 filter == Filter.IGNORED -> "No has ignorado actualizaciones ni versiones específicas."
                 else -> "No encontramos apps instaladas con esa búsqueda."
             }
-            list.addView(label(message, 14f, 0xFF707772.toInt()).apply { gravity = Gravity.CENTER },
+            list.addView(label(message, 14f, 0xFFAAB8B8.toInt()).apply { gravity = Gravity.CENTER },
                 LinearLayout.LayoutParams(-1, dp(140)))
         } else visible.forEach { list.addView(appCard(it)) }
     }
@@ -473,7 +510,7 @@ class NativeMyAppsActivity : Activity() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(11))
-            setBackground(roundRect(0xFFFFFDF9.toInt(), 0xFFD8D5CE.toInt(), dp(18)))
+            setBackground(roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(18)))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         }
         val card = LinearLayout(this).apply {
@@ -482,7 +519,7 @@ class NativeMyAppsActivity : Activity() {
         }
         val icon = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            background = roundRect(0xFFEAE6DE.toInt(), 0, dp(14))
+            background = roundRect(0xFF17252B.toInt(), 0, dp(14))
             clipToOutline = true
             try {
                 setImageDrawable(packageManager.getApplicationIcon(app.packageName!!))
@@ -492,11 +529,11 @@ class NativeMyAppsActivity : Activity() {
         }
         card.addView(icon, LinearLayout.LayoutParams(dp(50), dp(50)))
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, dp(8), 0) }
-        info.addView(label(app.name, 15f, 0xFF202522.toInt(), true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        info.addView(label(app.name, 15f, 0xFFF2F5F1.toInt(), true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val versionLine = if (app.hasUpdate) "v${app.installedVersion}  →  v${app.latestVersion}" else "v${app.installedVersion} · ${if (app.repo.isBlank()) "Local" else "Al día"}"
         val shownVersion = if (updateCheckFailed && !app.hasUpdate) "v${app.installedVersion} · sin verificar" else versionLine
-        info.addView(label(shownVersion, 12f, if (app.hasUpdate) 0xFF9C4E2F.toInt() else 0xFF5E6D62.toInt()))
-        info.addView(label(app.category, 11f, 0xFF707772.toInt()))
+        info.addView(label(shownVersion, 12f, if (app.hasUpdate) 0xFFF4C783.toInt() else 0xFFAAB8B8.toInt()))
+        info.addView(label(app.category, 11f, 0xFFAAB8B8.toInt()))
         card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         card.setOnClickListener { showAppActions(app) }
         if (app.hasUpdate) {
@@ -509,8 +546,8 @@ class NativeMyAppsActivity : Activity() {
                 }
                 isAllCaps = false
                 textSize = 12f
-                setTextColor(if (hasDirectApk) 0xFF35251F.toInt() else 0xFF48504B.toInt())
-                background = roundRect(if (hasDirectApk) 0xFFE5B69F.toInt() else 0xFFEAE6DE.toInt(), 0, dp(12))
+                setTextColor(if (hasDirectApk) 0xFF091412.toInt() else 0xFFC6D0CD.toInt())
+                background = roundRect(if (hasDirectApk) 0xFF52C8B6.toInt() else 0xFF17252B.toInt(), 0, dp(12))
                 isEnabled = app.id !in activeTransfers
                 setOnClickListener { if (hasDirectApk) confirmUpdate(app) else openRelease(app) }
             }
@@ -518,9 +555,9 @@ class NativeMyAppsActivity : Activity() {
         }
         val uninstall = android.widget.ImageButton(this).apply {
             setImageResource(android.R.drawable.ic_menu_delete)
-            setColorFilter(0xFFB45C4F.toInt())
+            setColorFilter(0xFFF08783.toInt())
             contentDescription = "Desinstalar ${app.name} y liberar espacio"
-            background = roundRect(0xFFF7E4DF.toInt(), 0xFFE4BEB5.toInt(), dp(12))
+            background = roundRect(0xFF251D20.toInt(), 0xFF50363A.toInt(), dp(12))
             isClickable = true
             isFocusable = true
             setOnClickListener { requestUninstall(app) }
@@ -530,14 +567,14 @@ class NativeMyAppsActivity : Activity() {
         activeTransfers[app.id]?.let { transfer ->
             val percent = if (transfer.total > 0) (transfer.downloaded * 100 / transfer.total).toInt().coerceIn(0, 100) else 0
             val progressText = label(
-                if (transfer.total > 0) "ACTUALIZANDO  ·  $percent%" else "DESCARGANDO ACTUALIZACIÓN  ·  ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
-                10f, 0xFF58786A.toInt(), true,
+                if (transfer.total > 0) "Actualizando · $percent%" else "Descargando actualización · ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
+                10f, 0xFF5BD6C1.toInt(), true,
             )
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
                 isIndeterminate = transfer.total <= 0
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF58786A.toInt())
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFFD8E1D9.toInt())
+                progressTintList = android.content.res.ColorStateList.valueOf(0xFF5BD6C1.toInt())
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF223A37.toInt())
                 if (transfer.total > 0) setProgress(percent, false)
             }
             container.addView(progressText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
