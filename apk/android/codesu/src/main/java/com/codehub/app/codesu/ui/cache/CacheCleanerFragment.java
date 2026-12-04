@@ -715,15 +715,7 @@ public class CacheCleanerFragment extends Fragment {
     }
 
     private void updateKeepScreenOnFlag(boolean active) {
-        if (getActivity() == null) return;
-        boolean enabled = requireContext().getSharedPreferences("settings", Context.MODE_PRIVATE)
-                .getBoolean(CacheCleanerWorker.KEEP_SCREEN_ON, true);
-        boolean accessibilityRunning = requireContext().getSharedPreferences(
-                CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE)
-                .getBoolean(CacheCleanerAccessibilityService.KEY_RUNNING, false);
-        if (active && enabled && accessibilityRunning)
-            getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // MainActivity owns the foreground-only screen flag for all CodeSu tasks.
     }
     private void observeCleanupWork() {
         if (binding == null) return;

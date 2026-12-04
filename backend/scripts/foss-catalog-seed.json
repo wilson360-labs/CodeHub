@@ -815,6 +815,24 @@
       "categoria": "Productividad",
       "source_repo": "FossifyOrg/Documents",
       "imagen": "https://opengraph.githubassets.com/1/FossifyOrg/Documents"
+    },
+    {
+      "appId": "os-loop-habit-tracker",
+      "nombre": "Loop Habit Tracker",
+      "descripcion": "Seguimiento privado y offline de hábitos con estadísticas y recordatorios.",
+      "categoria": "Productividad",
+      "source_repo": "iSoron/uhabits",
+      "packageName": "org.isoron.uhabits",
+      "imagen": "https://opengraph.githubassets.com/1/iSoron/uhabits"
+    },
+    {
+      "appId": "os-rethink-dns",
+      "nombre": "Rethink DNS + Firewall",
+      "descripcion": "DNS privado, firewall por aplicación y control de conexiones en Android.",
+      "categoria": "Privacidad y seguridad",
+      "source_repo": "celzero/rethink-app",
+      "packageName": "com.celzero.bravedns",
+      "imagen": "https://opengraph.githubassets.com/1/celzero/rethink-app"
     }
   ]
 }

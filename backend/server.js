@@ -4328,7 +4328,9 @@ app.post('/api/admin/apps/replace-local-catalog', requireAdmin, async (req, res)
       const current = existingById.get(item.appId);
       const fields = {
         nombre: item.nombre, descripcion: item.descripcion || '', categoria: item.categoria || '',
-        source_repo: item.source_repo, verified: true, updatedAt: now,
+        source_repo: item.source_repo,
+        packageName: /^[A-Za-z0-9_.]+$/.test(item.packageName || '') ? item.packageName : null,
+        verified: true, updatedAt: now,
       };
       if (!current || !/^\/img\//.test(current.imagen || '')) fields.imagen = item.imagen || '';
       return { updateOne: {

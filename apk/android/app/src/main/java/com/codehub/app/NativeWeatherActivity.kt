@@ -173,7 +173,9 @@ class NativeWeatherActivity : Activity() {
 
     private fun iconButton(res: Int, desc: String, onClick: () -> Unit): ImageView = ImageView(this).apply {
         setImageResource(res)
-        imageTintList = android.content.res.ColorStateList.valueOf(palette.text)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        imageTintList = null
+        setColorFilter(palette.text, android.graphics.PorterDuff.Mode.SRC_IN)
         WeatherDesign.applyGlass(this, palette, 14, false)
         setPadding(dp(9), dp(9), dp(9), dp(9))
         contentDescription = desc
@@ -259,7 +261,10 @@ class NativeWeatherActivity : Activity() {
         if (::topBar.isInitialized) {
             topBar.invalidate()
             topBar.childrenRecursively { v ->
-                if (v is ImageView) v.imageTintList = android.content.res.ColorStateList.valueOf(palette.text)
+                if (v is ImageView) {
+                    v.imageTintList = null
+                    v.setColorFilter(palette.text, android.graphics.PorterDuff.Mode.SRC_IN)
+                }
                 if (v is TextView && (locationPill == null || v !== locationPill)) {
                     v.setTextColor(if (v.typeface?.isBold == true) palette.text else palette.muted)
                 }
