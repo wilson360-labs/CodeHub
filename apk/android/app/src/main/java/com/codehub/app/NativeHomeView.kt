@@ -145,7 +145,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
             listener.onOpenWeather()
         }
         toolsCard = actionCard(R.drawable.ic_home_tools, "Herramientas", "Utilidades de CodeHub", accent) {
-            listener.onOpenWebsite("/#services")
+            listener.onOpenWebsite("/tools")
         }
         addEntranceTarget(content, actionPair(weatherCard, toolsCard), LayoutParams(-1, -2).apply { topMargin = dp(12) })
 

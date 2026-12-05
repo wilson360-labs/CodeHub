@@ -140,6 +140,14 @@ object Account {
         val email: String? = null,
     )
 
+    private data class AccountMetadata(
+        val name: String?,
+        val handle: String?,
+        val email: String?,
+        val clientVersion: String?,
+        val visitor: String?,
+    )
+
     private var store: SecureStore? = null
     private val entries = mutableListOf<StoredAccount>()
     private val cookies = linkedMapOf<String, String>()
@@ -254,20 +262,9 @@ object Account {
             parseCookieHeader(cookieHeader, cookies)
         }
         persistCookies()
-        refreshClientConfig()
-        val rawP = fetchProfileFromNetwork()
         val emailRegex = Regex("""[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}""")
-        val detectedEmail = explicitEmail
-            ?: emailRegex.find(rawP?.handle.orEmpty())?.value
-            ?: emailRegex.find(rawP?.name.orEmpty())?.value
-            ?: emailRegex.find(cookieHeader)?.value
-        val displayName = when {
-            rawP != null && isCleanAccountName(rawP.name) -> rawP.name
-            !detectedEmail.isNullOrBlank() -> detectedEmail
-            !rawP?.handle.isNullOrBlank() && isCleanAccountName(rawP.handle) -> rawP.handle
-            else -> "Google Account"
-        }
-        val p = Profile(displayName, rawP?.handle ?: detectedEmail, rawP?.avatar)
+        val detectedEmail = explicitEmail ?: emailRegex.find(cookieHeader)?.value
+        val p = Profile(detectedEmail ?: "Google Account", detectedEmail, null)
         val id = accountId(cookieHeader)
         withContext(Dispatchers.Main) {
             val entry = StoredAccount(
@@ -289,6 +286,65 @@ object Account {
             }
             persistAccounts()
             publish()
+        }
+        refreshAccountMetadataAsync(id, cookieHeader)
+    }
+
+    private fun refreshAccountMetadataAsync(accountId: String, cookieHeader: String) {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            val metadata = runCatching {
+                val request = Request.Builder().url("https://www.youtube.com/?hl=en")
+                    .header("User-Agent", Net.USER_AGENT)
+                    .header("Cookie", cookieHeader)
+                    .build()
+                val client = Net.client.newBuilder()
+                    .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@runCatching null
+                    val html = response.body?.string().orEmpty()
+                    val email = Regex("""[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}""").find(html)?.value
+                    val name = Regex(""""accountName":\{"simpleText":"([^"]+)"""")
+                        .find(html)?.groupValues?.getOrNull(1)?.takeIf { isCleanAccountName(it) }
+                    val handle = Regex(""""channelHandle":\{"simpleText":"([^"]+)"""")
+                        .find(html)?.groupValues?.getOrNull(1)?.takeIf { isCleanAccountName(it) }
+                    AccountMetadata(
+                        name = name,
+                        handle = handle,
+                        email = email,
+                        clientVersion = Regex(""""INNERTUBE_CLIENT_VERSION":"([^"]+)"""")
+                            .find(html)?.groupValues?.getOrNull(1),
+                        visitor = Regex(""""VISITOR_DATA":"([^"]+)"""")
+                            .find(html)?.groupValues?.getOrNull(1),
+                    )
+                }
+            }.getOrNull() ?: return@launch
+
+            withContext(Dispatchers.Main) {
+                val index = entries.indexOfFirst { it.id == accountId }
+                if (index < 0) return@withContext
+                val old = entries[index]
+                val email = metadata.email ?: old.email
+                val updated = old.copy(
+                    name = metadata.name ?: email ?: metadata.handle ?: old.name,
+                    handle = metadata.handle ?: email ?: old.handle,
+                    email = email,
+                    clientVersion = metadata.clientVersion ?: old.clientVersion,
+                    visitor = metadata.visitor ?: old.visitor,
+                )
+                entries[index] = updated
+                if (activeAccountId == accountId) {
+                    metadata.clientVersion?.let { clientVersion = it }
+                    metadata.visitor?.let { visitorData = it }
+                    profile = Profile(updated.name, updated.handle, updated.avatar)
+                    store?.put(KEY_CLIENT_VERSION, clientVersion)
+                    store?.put(KEY_VISITOR, visitorData)
+                }
+                persistAccounts()
+                publish()
+            }
         }
     }
 
