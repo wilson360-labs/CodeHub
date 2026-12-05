@@ -26,7 +26,6 @@ import org.json.JSONObject;
 
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.model.CacheAppInfo;
-import com.codehub.app.codesu.service.CacheCleanerAccessibilityService;
 import com.codehub.app.codesu.util.CacheCleaner;
 
 /** User-started cache operation that remains alive when CodeSu leaves the foreground. */
@@ -41,6 +40,8 @@ public final class CacheCleanerWorker extends Worker {
     public static final String KEY_FREED = "freed";
     public static final String KEY_TARGET = "target";
     public static final String KEY_ERROR = "error";
+    public static final String PREFS = "codesu_cache_privileged_results";
+    public static final String KEY_RESULTS = "results";
     public static final String KEY_SNAPSHOT_ID = "snapshot_id";
     public static final String KEEP_SCREEN_ON = "keep_screen_on_during_cleanup";
     private static final String CHANNEL_ID = "codesu_cache_cleanup";
@@ -72,9 +73,8 @@ public final class CacheCleanerWorker extends Worker {
             }
             if (eligible == 0) return failure("Ninguna app elegible supera 1 MB de caché.");
 
-            SharedPreferences livePrefs = context.getSharedPreferences(
-                    CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE);
-            livePrefs.edit().putString(CacheCleanerAccessibilityService.KEY_RESULTS, "[]").apply();
+            SharedPreferences livePrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            livePrefs.edit().putString(KEY_RESULTS, "[]").apply();
             publish(5, "CodeService", "Usando la medición visible", 0, eligible, 0L, 0L);
             CacheCleaner.ClearResult result = CacheCleaner.clearEligibleCaches(context, apps,
                     (completed, total, packageName, finished, accepted, freed, unmeasured) -> {
@@ -149,7 +149,7 @@ public final class CacheCleanerWorker extends Worker {
                                   String packageName, boolean accepted) {
         try {
             JSONArray rows = new JSONArray(prefs.getString(
-                    CacheCleanerAccessibilityService.KEY_RESULTS, "[]"));
+                    KEY_RESULTS, "[]"));
             String label = app == null ? packageName : app.label;
             long before = app == null ? -1L : app.cacheBytes;
             long after = -1L;
@@ -163,7 +163,7 @@ public final class CacheCleanerWorker extends Worker {
                     .put("before", before).put("after", after)
                     .put("freed", after >= 0L && before >= 0L ? Math.max(0L, before - after) : 0L);
             rows.put(row);
-            prefs.edit().putString(CacheCleanerAccessibilityService.KEY_RESULTS, rows.toString()).apply();
+            prefs.edit().putString(KEY_RESULTS, rows.toString()).apply();
         } catch (Exception ignored) {
             // Los resultados son informativos: nunca bloquean la limpieza.
         }

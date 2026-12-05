@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import com.codehub.app.codesu.App;
+import com.codehub.app.codesu.ICacheClearCallback;
 import com.codehub.app.codesu.IKillAppService;
 import com.codehub.app.codesu.model.AppInfo;
 import com.codehub.app.codesu.service.ShizukuUserService;
@@ -224,6 +225,31 @@ public class ShizukuPlusUtils {
         } catch (Exception e) {
             return "CodeService no pudo ejecutar la limpieza: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    /** Solicita el borrado por AIDL sin bloquear el hilo Binder de CodeService. */
+    public static String clearAppCacheAsyncAndWait(String packageName, long timeoutMs)
+            throws InterruptedException {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        CountDownLatch completed = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<String> result =
+                new java.util.concurrent.atomic.AtomicReference<>("CodeService no confirmó la solicitud.");
+        try {
+            killAppService.clearAppCacheAsync(packageName, new ICacheClearCallback.Stub() {
+                @Override public void onComplete(String completedPackage, String error) {
+                    result.set(packageName.equals(completedPackage)
+                            ? (error == null ? "" : error)
+                            : "CodeService respondió para un paquete distinto.");
+                    completed.countDown();
+                }
+            });
+            if (!completed.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
+                return "Package Manager sigue procesando esta app; agotó la espera de "
+                        + (timeoutMs / 1000L) + " s.";
+            return result.get();
+        } catch (android.os.RemoteException e) {
+            return "CodeService perdió la conexión durante la solicitud: " + describe(e);
         }
     }
 

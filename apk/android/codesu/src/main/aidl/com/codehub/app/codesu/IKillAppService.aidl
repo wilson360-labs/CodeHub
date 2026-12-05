@@ -1,5 +1,7 @@
 package com.codehub.app.codesu;
 
+import com.codehub.app.codesu.ICacheClearCallback;
+
 interface IKillAppService {
 
     boolean killApp(String pkgName, int level);
@@ -11,6 +13,8 @@ interface IKillAppService {
     String clearAppCacheDetailed(String pkgName);
 
     String clearAppCacheDetailedWithEstimate(String pkgName, long estimatedCacheBytes);
+
+    void clearAppCacheAsync(String pkgName, ICacheClearCallback callback);
 
     void cancelCurrentCacheClear();
 

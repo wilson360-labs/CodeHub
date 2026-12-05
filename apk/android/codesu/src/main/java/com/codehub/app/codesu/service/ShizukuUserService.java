@@ -11,7 +11,10 @@ import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
+import com.codehub.app.codesu.ICacheClearCallback;
 import com.codehub.app.codesu.IKillAppService;
 import com.codehub.app.codesu.util.CacheSafety;
 
@@ -23,6 +26,13 @@ import com.codehub.app.codesu.util.CacheSafety;
  */
 @Keep
 public class ShizukuUserService extends IKillAppService.Stub {
+
+    /** Package Manager puede tardar; no se ejecuta en el hilo Binder de CodeService. */
+    private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "codesu-cache-package-manager");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private volatile Process activeCacheClearProcess;
 
@@ -110,6 +120,27 @@ public class ShizukuUserService extends IKillAppService.Stub {
         return tryBinderDeleteCache(pkgName, 0);
     }
 
+    /** Encola el borrado IPackageManager y responde cuando la llamada privilegiada termina. */
+    @Override
+    public void clearAppCacheAsync(String pkgName, ICacheClearCallback callback) {
+        if (callback == null) return;
+        if (isProtectedCacheTarget(pkgName)) {
+            notifyCacheClear(callback, pkgName, "Paquete protegido por seguridad.");
+            return;
+        }
+        try {
+            CACHE_CLEAR_EXECUTOR.execute(() ->
+                    notifyCacheClear(callback, pkgName, tryBinderDeleteCache(pkgName, 0)));
+        } catch (RuntimeException rejected) {
+            notifyCacheClear(callback, pkgName, "CodeService no pudo poner la solicitud en cola.");
+        }
+    }
+
+    private static void notifyCacheClear(ICacheClearCallback callback, String pkgName, String error) {
+        try { callback.onComplete(pkgName, error == null ? "" : error); }
+        catch (android.os.RemoteException ignored) { }
+    }
+
     /** Limpia caché por binder IPackageManager (vía ServiceManager en proceso Shizuku/shell). */
     private String tryBinderDeleteCache(String pkgName, int userId) {
         if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
@@ -127,32 +158,18 @@ public class ShizukuUserService extends IKillAppService.Stub {
             for (Method m : pm.getClass().getMethods()) {
                 if (!"deleteApplicationCacheFilesAsUser".equals(m.getName())) continue;
                 Class<?>[] p = m.getParameterTypes();
+                if (p.length != 3 || p[0] != String.class || p[1] != int.class
+                        || !android.os.IInterface.class.isAssignableFrom(p[2])) continue;
                 try {
                     m.setAccessible(true);
-                    if (p.length == 3) {
-                        m.invoke(pm, pkgName, userId, null);
-                        return "";
-                    } else if (p.length == 4) {
-                        m.invoke(pm, pkgName, userId, null, null);
-                        return "";
-                    }
+                    m.invoke(pm, pkgName, userId, null);
+                    return "";
                 } catch (InvocationTargetException ite) {
                     Throwable c = ite.getCause() == null ? ite : ite.getCause();
                     return "binder deleteAsUser: " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
                 }
             }
-            for (Method m : pm.getClass().getMethods()) {
-                if (!"deleteApplicationCacheFiles".equals(m.getName()) || m.getParameterTypes().length != 2) continue;
-                try {
-                    m.setAccessible(true);
-                    m.invoke(pm, pkgName, null);
-                    return "";
-                } catch (InvocationTargetException ite) {
-                    Throwable c = ite.getCause() == null ? ite : ite.getCause();
-                    return "binder delete: " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
-                }
-            }
-            return "método binder no disponible";
+            return "deleteApplicationCacheFilesAsUser(String, int, observer) no disponible";
         } catch (Exception e) {
             return "binder: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }

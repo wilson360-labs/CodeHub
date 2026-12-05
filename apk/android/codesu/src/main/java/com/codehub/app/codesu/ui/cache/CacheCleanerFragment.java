@@ -59,6 +59,7 @@ public class CacheCleanerFragment extends Fragment {
     private boolean autoRefreshScheduled;
     private static final String CLEANER_PREFS = "codesu_cache_cleaner";
     private static final String LAST_WORK_ID = "last_cleanup_work_id";
+    private static final String LIVE_RESULTS_KEY = "results";
     private static final int ENGINE_SHIZUKU = 0;
     private static final int ENGINE_ACCESSIBILITY = 1;
     private static final int SHIZUKU_PERMISSION_REQUEST = 7684;
@@ -324,10 +325,9 @@ public class CacheCleanerFragment extends Fragment {
                     binding.codesuCacheRefresh.setEnabled(true);
                     binding.codesuCacheRefresh.setAlpha(1f);
                     adapter.submit(apps);
-                    // Conserva el badge real (limpiada/omitida/fallida) tras el rescaneo,
-                    // pero mostrando el tamaño recién medido, no el viejo.
-                    applyLiveResults(requireContext().getSharedPreferences(
-                            CacheCleanerAccessibilityService.PREFS, Context.MODE_PRIVATE), true);
+                    // Lee el último motor usado; CodeService y Accesibilidad persisten
+                    // sus tareas por separado y no pisan el estado de la otra ruta.
+                    applyLiveResults(getLastCleanupResults(), true);
                     hasMeasurement = true;
                     measurementStale = false;
                     long totalBytes = 0L;
@@ -513,6 +513,8 @@ public class CacheCleanerFragment extends Fragment {
         String snapshotId = null;
         try {
             snapshotId = CacheCleaner.saveCleanupSnapshot(requireContext(), targets);
+            requireContext().getSharedPreferences(CLEANER_PREFS, Context.MODE_PRIVATE).edit()
+                    .putString("last_cleanup_engine", "codeservice").apply();
             Data input = new Data.Builder().putString(CacheCleanerWorker.KEY_SNAPSHOT_ID, snapshotId).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(CacheCleanerWorker.class)
                     .setInputData(input).addTag(CacheCleanerWorker.TAG).build();
@@ -540,6 +542,8 @@ public class CacheCleanerFragment extends Fragment {
         String snapshotId = null;
         try {
             snapshotId = CacheCleaner.saveCleanupSnapshot(requireContext(), targets);
+            requireContext().getSharedPreferences(CLEANER_PREFS, Context.MODE_PRIVATE).edit()
+                    .putString("last_cleanup_engine", "accessibility").apply();
             CacheCleanerAccessibilityService.begin(requireContext(), snapshotId);
             accessibilityProgressHandler.removeCallbacks(accessibilityProgressPoll);
             accessibilityProgressHandler.postDelayed(accessibilityProgressPoll, 500L);
@@ -579,7 +583,7 @@ public class CacheCleanerFragment extends Fragment {
         if (binding == null || adapter == null) return;
         try {
             JSONArray rows = new JSONArray(prefs.getString(
-                    CacheCleanerAccessibilityService.KEY_RESULTS, "[]"));
+                    LIVE_RESULTS_KEY, "[]"));
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
                 if (row == null) continue;
@@ -591,6 +595,14 @@ public class CacheCleanerFragment extends Fragment {
         } catch (Exception ignored) {
             // Resultados informativos: una medición fallida no detiene la tarea.
         }
+    }
+
+    private android.content.SharedPreferences getLastCleanupResults() {
+        String engine = requireContext().getSharedPreferences(CLEANER_PREFS, Context.MODE_PRIVATE)
+                .getString("last_cleanup_engine", "accessibility");
+        String prefsName = "codeservice".equals(engine)
+                ? CacheCleanerWorker.PREFS : CacheCleanerAccessibilityService.PREFS;
+        return requireContext().getSharedPreferences(prefsName, Context.MODE_PRIVATE);
     }
 
     private void renderAccessibilityProgress(android.content.SharedPreferences prefs) {
@@ -758,6 +770,8 @@ public class CacheCleanerFragment extends Fragment {
                 updateKeepScreenOnFlag(false);
                 return;
             }
+            applyLiveResults(requireContext().getSharedPreferences(
+                    CacheCleanerWorker.PREFS, Context.MODE_PRIVATE));
             binding.codesuCacheProgress.setIndeterminate(false);
             binding.codesuCacheProgress.setVisibility(View.VISIBLE);
             Data progress = info.getProgress();
@@ -786,6 +800,8 @@ public class CacheCleanerFragment extends Fragment {
         binding.codesuCacheRefresh.setAlpha(1f);
         binding.codesuCacheTotal.setText("Actualizando tamaños reales automáticamente");
         if (!state.isFinished()) return;
+        applyLiveResults(requireContext().getSharedPreferences(
+                CacheCleanerWorker.PREFS, Context.MODE_PRIVATE));
         measurementStale = true;
         String workId = info.getId().toString();
         String lastShown = requireContext().getSharedPreferences(CLEANER_PREFS, Context.MODE_PRIVATE)
