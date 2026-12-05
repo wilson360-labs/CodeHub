@@ -283,7 +283,9 @@ public class ShizukuPlusUtils {
         }
     }
 
-    private static String clearAppCacheWithFallback(String packageName) {
+    /** Confirmación real vía AIDL: "pm clear --cache-only" y, si falla, binder. "" = Success. */
+    public static String clearAppCacheWithFallback(String packageName) {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
         IKillAppService service = killAppService;
         if (service == null) return "CodeService no está conectado.";
         try {

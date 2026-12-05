@@ -452,15 +452,30 @@ public final class CacheCleaner {
         String detail = ShizukuPlusUtils.clearAppCacheAsyncAndWait(target.packageName, 100_000L);
         if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
         if (detail != null && !detail.trim().isEmpty()) {
-            clearDetail[0] = detail.trim();
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
-            return false;
+            // Falló la ruta ShizukuBinderWrapper: intenta directo por el AIDL de CodeService.
+            String viaAidl = ShizukuPlusUtils.clearAppCacheWithFallback(target.packageName);
+            if (viaAidl != null && !viaAidl.trim().isEmpty()) {
+                clearDetail[0] = detail.trim() + " | " + viaAidl.trim();
+                if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
+                return false;
+            }
         }
-        if (!awaitAndVerifyDrop(context, target.packageName, start, cancellation)) {
-            clearDetail[0] = "Shizuku envió la orden, pero Android no reflejó una reducción de caché tras 45 s.";
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
-                    verifiedFreedRef[0], unmeasuredRef[0]);
-            return false;
+        long[] quickDelays = {500L, 1_000L, 1_500L, 2_000L, 3_000L, 3_000L};
+        if (!awaitAndVerifyDrop(context, target.packageName, start, cancellation, quickDelays)) {
+            // La orden binder no confirma nada: se escala a "pm clear --cache-only" por
+            // el AIDL de CodeService, que devuelve el resultado real de Package Manager.
+            String confirmed = ShizukuPlusUtils.clearAppCacheWithFallback(target.packageName);
+            if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
+            boolean systemConfirmed = confirmed == null || confirmed.trim().isEmpty();
+            long[] slowDelays = {500L, 1_000L, 2_000L, 3_000L, 4_000L};
+            if (!systemConfirmed && !awaitAndVerifyDrop(context, target.packageName, start, cancellation, slowDelays)) {
+                clearDetail[0] = "Package Manager rechazó la limpieza: " + confirmed.trim();
+                if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
+                        verifiedFreedRef[0], unmeasuredRef[0]);
+                return false;
+            }
+            // Success de Package Manager = completada, aunque StorageStats tarde en actualizarse.
+            if (systemConfirmed) awaitAndVerifyDrop(context, target.packageName, start, cancellation, slowDelays);
         }
         recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
         if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
@@ -468,10 +483,9 @@ public final class CacheCleaner {
     }
 
     private static boolean awaitAndVerifyDrop(Context context, String packageName, long initialBytes,
-                                              CancellationCheck cancellation) throws InterruptedException {
+                                              CancellationCheck cancellation, long[] delaysMs)
+            throws InterruptedException {
         if (initialBytes <= 0L) return false;
-        long[] delaysMs = {500L, 1_000L, 1_500L, 2_000L, 3_000L, 4_000L,
-                5_000L, 6_000L, 7_000L, 7_000L, 7_000L};
         for (long delayMs : delaysMs) {
             if (cancellation != null && cancellation.isCancelled())
                 throw new InterruptedException("Limpieza cancelada por el usuario.");

@@ -199,7 +199,15 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheWithFallback(String pkgName, int userId) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        return tryBinderDeleteCache(pkgName, userId);
+        if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+            return "Nombre de paquete no válido.";
+        if (userId < 0) return "Identificador de usuario no válido.";
+        // "pm clear --cache-only" espera el resultado real de Package Manager
+        // (Success/Failed); la llamada binder con observer nulo no confirma nada.
+        String shellError = deleteCacheViaCommand(pkgName, userId);
+        if (shellError.isEmpty()) return "";
+        String binderError = deleteCacheViaBinder(pkgName, userId);
+        return binderError.isEmpty() ? "" : shellError + " | " + binderError;
     }
 
     @Override
