@@ -306,7 +306,8 @@ public class ShizukuPlusUtils {
                 if (parameters.length != 3 || parameters[0] != String.class || parameters[1] != int.class)
                     continue;
                 method.setAccessible(true);
-                method.invoke(packageManager, packageName, android.os.UserHandle.myUserId(), null);
+                int currentUserId = android.os.Process.myUid() / 100_000;
+                method.invoke(packageManager, packageName, currentUserId, null);
                 return "";
             }
             return "deleteApplicationCacheFilesAsUser no está disponible.";
