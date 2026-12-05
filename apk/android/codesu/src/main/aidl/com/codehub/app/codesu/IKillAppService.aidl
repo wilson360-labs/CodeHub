@@ -38,4 +38,16 @@ interface IKillAppService {
 
     /** Borra solo la caché con IPackageManager y, si falla, con "pm clear --cache-only". "" = OK. */
     String clearAppCacheWithFallback(String pkgName, int userId);
+
+    /**
+     * Limpieza profunda de UNA app: (opcional) force-stop, "pm clear --cache-only" y borrado
+     * físico de /Android/data/<pkg>/cache, midiendo bytes reales antes/después. Devuelve JSON.
+     */
+    String deepClearApp(String pkgName, int userId, boolean forceStop);
+
+    /** Escanea basura real en almacenamiento compartido. Devuelve JSON {items:[{id,label,bytes,files,safe}]}. */
+    String scanJunk(int userId);
+
+    /** Borra las categorías indicadas (ids separados por coma). Devuelve JSON con bytes liberados reales. */
+    String cleanJunk(int userId, String idsCsv);
 }

@@ -102,6 +102,7 @@ public class CacheCleanerFragment extends Fragment {
         binding.codesuCacheApps.setAdapter(adapter);
         binding.codesuUsageAccessButton.setOnClickListener(v -> openUsageAccessSettings());
         binding.codesuCacheCleanButton.setOnClickListener(v -> onPrimaryAction());
+        binding.codesuJunkButton.setOnClickListener(v -> scanJunkAndConfirm());
         binding.codesuCacheEngineShizuku.setOnClickListener(v -> configureEngine(ENGINE_SHIZUKU));
         binding.codesuCacheEngineAccessibility.setOnClickListener(v -> configureEngine(ENGINE_ACCESSIBILITY));
         binding.codesuCacheEngineAction.setOnClickListener(v -> showEngineSetupChooser());
@@ -830,5 +831,120 @@ public class CacheCleanerFragment extends Fragment {
         refreshEngineUi();
         Toast.makeText(requireContext(), result, Toast.LENGTH_LONG).show();
         scheduleAutoRefresh();
+        offerAccessibilityHandoff();
+    }
+
+    /** Apps que CodeService no pudo confirmar se ofrecen al motor de Accesibilidad. */
+    private void offerAccessibilityHandoff() {
+        if (binding == null || adapter == null || cleaning) return;
+        try {
+            JSONArray rows = new JSONArray(requireContext().getSharedPreferences(
+                    CacheCleanerWorker.PREFS, Context.MODE_PRIVATE).getString(CacheCleanerWorker.KEY_RESULTS, "[]"));
+            java.util.Set<String> unresolved = new java.util.HashSet<>();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.optJSONObject(i);
+                if (row != null && "failed".equals(row.optString("status"))) unresolved.add(row.optString("pkg"));
+            }
+            if (unresolved.isEmpty() || !CacheCleanerAccessibilityService.isEnabled(requireContext())) return;
+            List<CacheAppInfo> pending = new java.util.ArrayList<>();
+            for (CacheAppInfo app : adapter.getApps()) if (unresolved.contains(app.packageName)) pending.add(app);
+            if (pending.isEmpty()) return;
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Completar con Accesibilidad")
+                    .setMessage(pending.size() + " apps no pudieron confirmarse por CodeService. "
+                            + "Accesibilidad puede pulsar \"Borrar caché\" en Ajustes para esas apps (nunca \"Borrar datos\").")
+                    .setNegativeButton("Ahora no", null)
+                    .setPositiveButton("Continuar", (d, w) -> startAccessibilityCleaner(pending))
+                    .show();
+        } catch (Exception ignored) {
+            // Oferta opcional: nunca interrumpe el resultado.
+        }
+    }
+
+    // ---------------- Eliminador de basura (CodeService AIDL, medición real) ----------------
+
+    private void scanJunkAndConfirm() {
+        if (binding == null || cleaning) return;
+        if (!CacheCleaner.isShizukuReady()) {
+            refreshEngineUi();
+            Toast.makeText(requireContext(), "CodeService no está disponible.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        binding.codesuJunkButton.setEnabled(false);
+        binding.codesuJunkButton.setText("Escaneando basura real…");
+        App.executorService.execute(() -> {
+            JSONObject scan = ShizukuPlusUtils.scanJunk();
+            runOnUi(() -> showJunkDialog(scan));
+        });
+    }
+
+    private void runOnUi(Runnable action) {
+        if (getActivity() != null) getActivity().runOnUiThread(() -> { if (binding != null) action.run(); });
+    }
+
+    private void resetJunkButton() {
+        binding.codesuJunkButton.setEnabled(true);
+        binding.codesuJunkButton.setText("Eliminar basura (escaneo real)");
+    }
+
+    private void showJunkDialog(JSONObject scan) {
+        resetJunkButton();
+        String error = scan.optString("error", "");
+        if (!error.isEmpty()) {
+            Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        JSONArray items = scan.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            Toast.makeText(requireContext(), "No se encontró basura.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int n = items.length();
+        String[] labels = new String[n];
+        String[] ids = new String[n];
+        boolean[] checked = new boolean[n];
+        long[] bytes = new long[n];
+        for (int i = 0; i < n; i++) {
+            JSONObject item = items.optJSONObject(i);
+            ids[i] = item.optString("id");
+            bytes[i] = item.optLong("bytes");
+            labels[i] = item.optString("label") + " · " + CacheAppAdapter.formatBytes(bytes[i]);
+            checked[i] = item.optBoolean("safe", false) && bytes[i] > 0L;
+        }
+        String note = scan.optBoolean("androidDataAccess", true) ? ""
+                : "\nAndroid no permitió leer Android/data desde el servicio; la caché externa puede estar subestimada.";
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Basura real · " + CacheAppAdapter.formatBytes(scan.optLong("total")))
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setMessage(note.isEmpty() ? null : note.trim())
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar", (d, w) -> {
+                    StringBuilder csv = new StringBuilder();
+                    for (int i = 0; i < n; i++) if (checked[i]) csv.append(csv.length() == 0 ? "" : ",").append(ids[i]);
+                    if (csv.length() == 0) return;
+                    runJunkClean(csv.toString());
+                })
+                .show();
+    }
+
+    private void runJunkClean(String idsCsv) {
+        binding.codesuJunkButton.setEnabled(false);
+        binding.codesuJunkButton.setText("Eliminando basura…");
+        App.executorService.execute(() -> {
+            JSONObject result = ShizukuPlusUtils.cleanJunk(idsCsv);
+            runOnUi(() -> {
+                resetJunkButton();
+                String error = result.optString("error", "");
+                String text = error.isEmpty()
+                        ? "Basura eliminada · " + CacheAppAdapter.formatBytes(result.optLong("freed"))
+                        + " liberados reales · " + result.optLong("files") + " elementos"
+                        : "Limpieza de basura no completada · " + error;
+                binding.codesuCacheResult.setText(text);
+                binding.codesuCacheResult.setVisibility(View.VISIBLE);
+                Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show();
+                measurementStale = true;
+                scheduleAutoRefresh();
+            });
+        });
     }
 }

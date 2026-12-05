@@ -99,7 +99,8 @@ public class ShizukuPlusUtils {
                 // 9: recrea instancias previas que iniciaban toda la app anfitriona.
                 // 10: enruta la limpieza por ShizukuBinderWrapper desde el manager.
                 // 11: AIDL clearAppCacheWithFallback (binder + pm clear --cache-only).
-                .version(11);
+                // 12: AIDL deepClearApp / scanJunk / cleanJunk (medición real en disco).
+                .version(12);
     }
 
     public static boolean checkShizuku() {
@@ -340,6 +341,52 @@ public class ShizukuPlusUtils {
         } catch (Exception error) {
             return "Shizuku Package Manager: "
                     + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+        }
+    }
+
+
+    private static org.json.JSONObject errorJson(String message) {
+        try { return new org.json.JSONObject().put("error", message); }
+        catch (org.json.JSONException ignored) { return new org.json.JSONObject(); }
+    }
+
+    private static org.json.JSONObject parseJson(String raw, String emptyMessage) {
+        if (raw == null || raw.trim().isEmpty()) return errorJson(emptyMessage);
+        try { return new org.json.JSONObject(raw); }
+        catch (org.json.JSONException e) { return errorJson("Respuesta no válida de CodeService: " + raw); }
+    }
+
+    /** Limpieza profunda de una app (JSON con pm/extFreed/…; campo "error" si no se pudo). */
+    public static org.json.JSONObject deepClearApp(String packageName, boolean forceStop) {
+        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
+        try {
+            return parseJson(killAppService.deepClearApp(packageName,
+                    android.os.Process.myUid() / 100_000, forceStop), "CodeService no devolvió resultado.");
+        } catch (Exception e) {
+            return errorJson("CodeService no pudo ejecutar la limpieza profunda: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        }
+    }
+
+    public static org.json.JSONObject scanJunk() {
+        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
+        try {
+            return parseJson(killAppService.scanJunk(android.os.Process.myUid() / 100_000),
+                    "CodeService no devolvió resultado.");
+        } catch (Exception e) {
+            return errorJson("No se pudo escanear la basura: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        }
+    }
+
+    public static org.json.JSONObject cleanJunk(String idsCsv) {
+        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
+        try {
+            return parseJson(killAppService.cleanJunk(android.os.Process.myUid() / 100_000, idsCsv),
+                    "CodeService no devolvió resultado.");
+        } catch (Exception e) {
+            return errorJson("No se pudo limpiar la basura: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
         }
     }
 

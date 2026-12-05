@@ -462,6 +462,17 @@ public final class CacheCleanerAccessibilityService extends AccessibilityService
         } catch (Exception ignored) {
             // Sin permiso de uso de datos no se puede medir; la limpieza ya se ejecutó.
         }
+        // Verificación honesta: con medición disponible, "cleared" exige una reducción real.
+        // Si la caché no baja, se espera hasta 6 s (StorageStats puede tardar) y luego se
+        // informa como fallo en vez de contarla como limpiada.
+        boolean measurable = after >= 0L && app.cacheBytes > 0L;
+        boolean dropped = measurable && (after < app.cacheBytes || after <= 4096L);
+        if (measurable && !dropped) {
+            long clickedAt = prefs.getLong("clicked_at", 0L);
+            if (clickedAt > 0L && SystemClock.elapsedRealtime() - clickedAt < 6_000L) return;
+            failCurrent("pulsó \"Borrar caché\" pero la caché sigue en " + CacheCleaner.formatBytes(after));
+            return;
+        }
         appendResult(prefs, app, "cleared", app.cacheBytes, after);
         prefs.edit().putInt(KEY_INDEX, index + 1)
                 .putInt(KEY_DONE, prefs.getInt(KEY_DONE, 0) + 1)

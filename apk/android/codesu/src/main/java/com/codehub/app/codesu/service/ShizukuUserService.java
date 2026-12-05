@@ -10,7 +10,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.io.File;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -208,6 +210,261 @@ public class ShizukuUserService extends IKillAppService.Stub {
         if (shellError.isEmpty()) return "";
         String binderError = deleteCacheViaBinder(pkgName, userId);
         return binderError.isEmpty() ? "" : shellError + " | " + binderError;
+    }
+
+
+    // ------------------------------------------------------------------
+    // Motor de limpieza profunda y basura (mide bytes reales recorriendo disco)
+    // ------------------------------------------------------------------
+
+    private static final String PKG_REGEX = "[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+";
+    private static final long JUNK_MAX_MS = 90_000L;
+
+    private static String extRoot(int userId) {
+        return String.format(Locale.ROOT, "/storage/emulated/%d", userId);
+    }
+
+    private static boolean isSymlink(File f) {
+        try {
+            return android.system.OsConstants.S_ISLNK(android.system.Os.lstat(f.getPath()).st_mode);
+        } catch (Throwable t) {
+            return true; // ante la duda, no seguirlo
+        }
+    }
+
+    /** Rechaza rutas fuera del usuario y cualquier enlace en los directorios padre. */
+    private static boolean isSafeStoragePath(File storageRoot, File target) {
+        try {
+            File root = storageRoot.getAbsoluteFile();
+            File destination = target.getAbsoluteFile();
+            String rootPath = root.getPath();
+            if (isSymlink(root) || !destination.getPath().startsWith(rootPath + File.separator)) return false;
+            String canonicalRoot = root.getCanonicalPath();
+            String canonicalTarget = destination.getCanonicalPath();
+            if (!canonicalTarget.startsWith(canonicalRoot + File.separator)) return false;
+
+            String relative = destination.getPath().substring(rootPath.length() + 1);
+            File current = root;
+            for (String segment : relative.split(java.util.regex.Pattern.quote(File.separator))) {
+                if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) return false;
+                current = new File(current, segment);
+                if (!current.exists() || isSymlink(current)) return false;
+            }
+            return true;
+        } catch (Throwable unsafePath) {
+            return false;
+        }
+    }
+
+    /** Bytes de un árbol sin seguir enlaces simbólicos. */
+    private static long treeSize(File f, int depth) {
+        if (f == null || depth > 24 || isSymlink(f)) return 0L;
+        if (!f.isDirectory()) return Math.max(0L, f.length());
+        File[] children = f.listFiles();
+        if (children == null) return 0L;
+        long total = 0L;
+        for (File child : children) total += treeSize(child, depth + 1);
+        return total;
+    }
+
+    /** Borra el contenido (no la carpeta). Devuelve {bytes, archivos}. */
+    private static long[] wipeContents(File dir, int depth) {
+        long[] out = new long[]{0L, 0L};
+        if (dir == null || depth > 24 || !dir.isDirectory() || isSymlink(dir)) return out;
+        File[] children = dir.listFiles();
+        if (children == null) return out;
+        for (File child : children) {
+            if (isSymlink(child)) { child.delete(); continue; }
+            if (child.isDirectory()) {
+                long[] inner = wipeContents(child, depth + 1);
+                out[0] += inner[0];
+                out[1] += inner[1];
+                child.delete();
+            } else {
+                long len = Math.max(0L, child.length());
+                if (child.delete()) { out[0] += len; out[1]++; }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public String deepClearApp(String pkgName, int userId, boolean forceStop) {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            out.put("pkg", pkgName == null ? "" : pkgName);
+            if (isProtectedCacheTarget(pkgName)) return out.put("error", "Paquete protegido por seguridad.").toString();
+            if (!pkgName.matches(PKG_REGEX)) return out.put("error", "Nombre de paquete no válido.").toString();
+            if (userId < 0) return out.put("error", "Identificador de usuario no válido.").toString();
+            HiddenApiHelper.ensureExemptions();
+            File storageRoot = new File(extRoot(userId));
+            File extCache = new File(storageRoot, "Android/data/" + pkgName + "/cache");
+            boolean extCacheSafe = extCache.exists() && isSafeStoragePath(storageRoot, extCache);
+            long extBefore = extCacheSafe ? treeSize(extCache, 0) : 0L;
+            if (forceStop) {
+                // Libera descriptores abiertos sobre archivos de caché (un archivo borrado
+                // pero abierto sigue ocupando espacio hasta que la app lo cierra).
+                String stop = runCommand(new String[]{"/system/bin/am", "force-stop",
+                        "--user", String.valueOf(userId), pkgName}, false, 8_000L);
+                out.put("forceStop", stop);
+                try { Thread.sleep(400L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+            }
+            String pm = deleteCacheViaCommand(pkgName, userId);
+            String binder = "";
+            if (!pm.isEmpty()) binder = deleteCacheViaBinder(pkgName, userId);
+            long[] wiped = extCacheSafe ? wipeContents(extCache, 0) : new long[]{0L, 0L};
+            out.put("forced", forceStop);
+            out.put("pm", pm);
+            out.put("binder", binder);
+            out.put("pmOk", pm.isEmpty() || binder.isEmpty());
+            out.put("extBefore", extBefore);
+            out.put("extFreed", wiped[0]);
+            out.put("extAfter", extCacheSafe ? treeSize(extCache, 0) : 0L);
+            out.put("extPathSafe", extCacheSafe);
+            return out.toString();
+        } catch (Throwable e) {
+            try { out.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
+            catch (Exception ignored) { }
+            return out.toString();
+        }
+    }
+
+    private static final String[][] JUNK_THUMB_DIRS = {
+            {"/DCIM/.thumbnails"}, {"/Pictures/.thumbnails"}, {"/.thumbnails"}, {"/Android/.thumbnails"}
+    };
+    private static final String[] PARTIAL_EXT = {".crdownload", ".part", ".partial", ".tmp", ".download", ".temp"};
+
+    /** id → {bytes, files}. Con delete=true borra y devuelve lo realmente liberado. */
+    private long[] junkCategory(String id, int userId, boolean delete, long deadline) {
+        long bytes = 0L, files = 0L;
+        String root = extRoot(userId);
+        long now = System.currentTimeMillis();
+        switch (id) {
+            case "app_cache": {
+                File storageRoot = new File(root);
+                File dataRoot = new File(storageRoot, "Android/data");
+                if (!isSafeStoragePath(storageRoot, dataRoot)) break;
+                File[] apps = dataRoot.listFiles();
+                if (apps == null) break;
+                for (File app : apps) {
+                    if (SystemClock.elapsedRealtime() > deadline) break;
+                    String name = app.getName();
+                    if (!name.matches(PKG_REGEX) || isProtectedCacheTarget(name)
+                            || !isSafeStoragePath(storageRoot, app)) continue;
+                    File cache = new File(app, "cache");
+                    if (!cache.isDirectory() || !isSafeStoragePath(storageRoot, cache)) continue;
+                    if (delete) { long[] w = wipeContents(cache, 0); bytes += w[0]; files += w[1]; }
+                    else { long sz = treeSize(cache, 0); if (sz > 0) { bytes += sz; files++; } }
+                }
+                break;
+            }
+            case "thumbnails": {
+                File storageRoot = new File(root);
+                for (String[] rel : JUNK_THUMB_DIRS) {
+                    File dir = new File(storageRoot, rel[0].substring(1));
+                    if (!dir.isDirectory() || !isSafeStoragePath(storageRoot, dir)) continue;
+                    if (delete) { long[] w = wipeContents(dir, 0); bytes += w[0]; files += w[1]; }
+                    else { long sz = treeSize(dir, 0); bytes += sz; if (sz > 0) files++; }
+                }
+                break;
+            }
+            case "partial_downloads": {
+                File storageRoot = new File(root);
+                File downloadDir = new File(storageRoot, "Download");
+                if (!downloadDir.isDirectory() || !isSafeStoragePath(storageRoot, downloadDir)) break;
+                File[] list = downloadDir.listFiles();
+                if (list == null) break;
+                for (File f : list) {
+                    if (!f.isFile() || !isSafeStoragePath(storageRoot, f)) continue;
+                    if (now - f.lastModified() < 24L * 60L * 60L * 1000L) continue; // descarga posiblemente activa
+                    String lower = f.getName().toLowerCase(Locale.ROOT);
+                    boolean partial = false;
+                    for (String ext : PARTIAL_EXT) if (lower.endsWith(ext)) { partial = true; break; }
+                    if (!partial) continue;
+                    long len = Math.max(0L, f.length());
+                    if (delete) { if (f.delete()) { bytes += len; files++; } }
+                    else { bytes += len; files++; }
+                }
+                break;
+            }
+            case "old_apk": {
+                File storageRoot = new File(root);
+                File downloadDir = new File(storageRoot, "Download");
+                if (!downloadDir.isDirectory() || !isSafeStoragePath(storageRoot, downloadDir)) break;
+                File[] list = downloadDir.listFiles();
+                if (list == null) break;
+                for (File f : list) {
+                    if (!f.isFile() || !isSafeStoragePath(storageRoot, f)) continue;
+                    if (now - f.lastModified() < 30L * 24L * 60L * 60L * 1000L) continue;
+                    if (!f.getName().toLowerCase(Locale.ROOT).endsWith(".apk")) continue;
+                    long len = Math.max(0L, f.length());
+                    if (delete) { if (f.delete()) { bytes += len; files++; } }
+                    else { bytes += len; files++; }
+                }
+                break;
+            }
+            default:
+                break;
+        }
+        return new long[]{bytes, files};
+    }
+
+    private static final String[][] JUNK_CATALOG = {
+            // id, etiqueta, seguro (se marca por defecto)
+            {"app_cache", "Caché externa de apps", "1"},
+            {"thumbnails", "Miniaturas huérfanas", "1"},
+            {"partial_downloads", "Descargas incompletas (+24 h)", "1"},
+            {"old_apk", "APK antiguos en Descargas (+30 días)", "0"},
+    };
+
+    @Override
+    public String scanJunk(int userId) {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            if (userId < 0) return out.put("error", "Identificador de usuario no válido.").toString();
+            long deadline = SystemClock.elapsedRealtime() + JUNK_MAX_MS;
+            org.json.JSONArray items = new org.json.JSONArray();
+            long total = 0L;
+            for (String[] c : JUNK_CATALOG) {
+                long[] r = junkCategory(c[0], userId, false, deadline);
+                total += r[0];
+                items.put(new org.json.JSONObject().put("id", c[0]).put("label", c[1])
+                        .put("bytes", r[0]).put("files", r[1]).put("safe", "1".equals(c[2])));
+            }
+            boolean access = new File(extRoot(userId) + "/Android/data").list() != null;
+            return out.put("items", items).put("total", total).put("androidDataAccess", access).toString();
+        } catch (Throwable e) {
+            try { out.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
+            catch (Exception ignored) { }
+            return out.toString();
+        }
+    }
+
+    @Override
+    public String cleanJunk(int userId, String idsCsv) {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            if (userId < 0 || idsCsv == null || idsCsv.trim().isEmpty())
+                return out.put("error", "No hay categorías seleccionadas.").toString();
+            long deadline = SystemClock.elapsedRealtime() + JUNK_MAX_MS;
+            org.json.JSONArray items = new org.json.JSONArray();
+            long freed = 0L, files = 0L;
+            for (String id : idsCsv.split(",")) {
+                String clean = id.trim();
+                boolean known = false;
+                for (String[] c : JUNK_CATALOG) if (c[0].equals(clean)) { known = true; break; }
+                if (!known) continue;
+                long[] r = junkCategory(clean, userId, true, deadline);
+                freed += r[0];
+                files += r[1];
+                items.put(new org.json.JSONObject().put("id", clean).put("freed", r[0]).put("files", r[1]));
+            }
+            return out.put("items", items).put("freed", freed).put("files", files).toString();
+        } catch (Throwable e) {
+            try { out.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
+            catch (Exception ignored) { }
+            return out.toString();
+        }
     }
 
     @Override

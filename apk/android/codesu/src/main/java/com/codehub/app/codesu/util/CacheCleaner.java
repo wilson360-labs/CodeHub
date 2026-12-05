@@ -422,10 +422,6 @@ public final class CacheCleaner {
                         : clearDetail[0]));
                 if (listener != null) listener.onProgress(index + 1, targets.size(), target.packageName,
                         true, false, freedRef[0], unmeasuredRef[0]);
-                // No encolar más paquetes si Package Manager todavía no respondió:
-                // evita dejar una cola de borrados privilegiados ejecutándose a ciegas.
-                if (clearDetail[0].contains("agotó la espera")
-                        || clearDetail[0].contains("no reflejó una reducción de caché")) break;
             }
             if (index + 1 < targets.size()) {
                 if (cancellation != null && cancellation.isCancelled())
@@ -441,45 +437,65 @@ public final class CacheCleaner {
         return new ClearResult(success, failure, verifiedFreed, unmeasured, targetBytes, failureSummary);
     }
 
+    /**
+     * Limpieza profunda por app, todo vía CodeService (AIDL):
+     * 1) pm clear --cache-only + borrado físico de la caché externa, midiendo bytes reales;
+     * 2) si StorageStats no baja, repite con force-stop (libera archivos abiertos).
+     * Solo se marca como completada si hay una reducción medida o bytes borrados comprobados
+     * en disco. Si no, se informa el motivo real y la app queda para Accesibilidad.
+     */
     private static boolean clearOneAppZipStyle(Context context, CacheAppInfo target, ProgressListener listener,
                                                int index, int total, long[] verifiedFreedRef, int[] unmeasuredRef,
                                                CancellationCheck cancellation, String[] clearDetail) throws InterruptedException {
         if (cancellation != null && cancellation.isCancelled())
             throw new InterruptedException("Limpieza cancelada por el usuario.");
-        // Reutiliza el escaneo ya mostrado en pantalla.
         long start = Math.max(0L, target.cacheBytes);
+        try { start = Math.max(start, queryCacheBytes(context, target.packageName)); } catch (Exception ignored) { }
         if (listener != null) listener.onProgress(index, total, target.packageName, false, false, verifiedFreedRef[0], unmeasuredRef[0]);
-        String detail = ShizukuPlusUtils.clearAppCacheAsyncAndWait(target.packageName, 100_000L);
-        if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-        if (detail != null && !detail.trim().isEmpty()) {
-            // Falló la ruta ShizukuBinderWrapper: intenta directo por el AIDL de CodeService.
-            String viaAidl = ShizukuPlusUtils.clearAppCacheWithFallback(target.packageName);
-            if (viaAidl != null && !viaAidl.trim().isEmpty()) {
-                clearDetail[0] = detail.trim() + " | " + viaAidl.trim();
+
+        long extFreedTotal = 0L;
+        String lastPm = "";
+        boolean dropped = false;
+        for (int pass = 0; pass < 2 && !dropped; pass++) {
+            JSONObject r = ShizukuPlusUtils.deepClearApp(target.packageName, pass == 1);
+            if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
+            String error = r.optString("error", "");
+            if (!error.isEmpty()) {
+                clearDetail[0] = error;
                 if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
                 return false;
             }
+            extFreedTotal += Math.max(0L, r.optLong("extFreed", 0L));
+            String pm = r.optString("pm", "");
+            lastPm = pm.isEmpty() ? "Success" : pm;
+            long[] delays = pass == 0 ? new long[]{400L, 800L, 1_200L, 1_600L, 2_000L, 2_000L}
+                    : new long[]{600L, 1_000L, 1_500L, 2_000L, 3_000L, 3_000L};
+            dropped = awaitAndVerifyDrop(context, target.packageName, start, cancellation, delays);
         }
-        long[] quickDelays = {500L, 1_000L, 1_500L, 2_000L, 3_000L, 3_000L};
-        if (!awaitAndVerifyDrop(context, target.packageName, start, cancellation, quickDelays)) {
-            // La orden binder no confirma nada: se escala a "pm clear --cache-only" por
-            // el AIDL de CodeService, que devuelve el resultado real de Package Manager.
-            String confirmed = ShizukuPlusUtils.clearAppCacheWithFallback(target.packageName);
-            if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-            boolean systemConfirmed = confirmed == null || confirmed.trim().isEmpty();
-            long[] slowDelays = {500L, 1_000L, 2_000L, 3_000L, 4_000L};
-            if (!systemConfirmed && !awaitAndVerifyDrop(context, target.packageName, start, cancellation, slowDelays)) {
-                clearDetail[0] = "Package Manager rechazó la limpieza: " + confirmed.trim();
-                if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
-                        verifiedFreedRef[0], unmeasuredRef[0]);
-                return false;
-            }
-            // Success de Package Manager = completada, aunque StorageStats tarde en actualizarse.
-            if (systemConfirmed) awaitAndVerifyDrop(context, target.packageName, start, cancellation, slowDelays);
+
+        long now = start;
+        try { now = queryCacheBytes(context, target.packageName); } catch (Exception ignored) { }
+        long statsFreed = Math.max(0L, start - now);
+        long freed = Math.max(statsFreed, extFreedTotal);
+        if (!dropped && extFreedTotal <= 0L) {
+            clearDetail[0] = "Package Manager respondió \"" + lastPm + "\" pero la caché sigue en "
+                    + formatBytes(now) + " (antes " + formatBytes(start) + "). La app la regenera o la bloquea; "
+                    + "esta app queda para el motor de Accesibilidad.";
+            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
+                    verifiedFreedRef[0], unmeasuredRef[0]);
+            return false;
         }
-        recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
+        verifiedFreedRef[0] += freed;
+        if (freed <= 0L) unmeasuredRef[0]++;
         if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
         return true;
+    }
+
+    public static String formatBytes(long bytes) {
+        if (bytes < 1024L) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        if (bytes < 1024L * 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0);
+        return String.format(java.util.Locale.ROOT, "%.2f GB", bytes / 1073741824.0);
     }
 
     private static boolean awaitAndVerifyDrop(Context context, String packageName, long initialBytes,
