@@ -171,10 +171,10 @@ public class ShizukuUserService extends IKillAppService.Stub {
                     AtomicReference<Boolean> removed = new AtomicReference<>();
                     String descriptor = "android.content.pm.IPackageDataObserver";
                     Class<?> observerStub = Class.forName(descriptor + "$Stub");
-                    CacheObserverBinder binder = new CacheObserverBinder(descriptor, IBinder.FIRST_CALL_TRANSACTION,
+                    CacheObserverBinder observerBinder = new CacheObserverBinder(descriptor, IBinder.FIRST_CALL_TRANSACTION,
                             completed, removed, pkgName);
-                    Method asInterface = observerStub.getMethod("asInterface", IBinder.class);
-                    Object observer = asInterface.invoke(null, binder);
+                    Method observerAsInterface = observerStub.getMethod("asInterface", IBinder.class);
+                    Object observer = observerAsInterface.invoke(null, observerBinder);
                     m.setAccessible(true);
                     m.invoke(pm, pkgName, userId, observer);
                     if (!completed.await(90L, TimeUnit.SECONDS))
