@@ -271,8 +271,10 @@ object CodeSuWirelessAdb {
             if (!connected && !adb.isConnected) throw IllegalStateException("Android rechazó la conexión ADB. Repite el emparejamiento con un código nuevo.")
 
             progress("Iniciando el servidor Binder integrado y preparando los permisos…")
-            val startError = if (!Shizuku.pingBinder()) {
-                runCatching { startEmbeddedServer(app, adb) }.exceptionOrNull()
+            val binderReady = Shizuku.pingBinder()
+            val authorized = binderReady && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            val startError = if (!authorized) {
+                runCatching { startEmbeddedServer(app, adb, forceRestart = binderReady) }.exceptionOrNull()
             } else null
 
             progress("Esperando confirmación Binder y permisos de CodeSu…")
@@ -334,7 +336,7 @@ object CodeSuWirelessAdb {
     /** Reconnects using Android's saved ADB identity and current mDNS port. */
     @JvmStatic
     fun reconnectAndStartServer(context: Context, progress: (String) -> Unit): Boolean {
-        if (Shizuku.pingBinder()) return true
+        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
         if (!isPaired(context)) return false
         val app = context.applicationContext
         val adb = manager(app)
@@ -342,7 +344,8 @@ object CodeSuWirelessAdb {
             progress("Restableciendo la conexión ADB emparejada…")
             val endpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 12_000) ?: return false
             if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) return false
-            runCatching { startEmbeddedServer(app, adb) }
+            val staleBinder = Shizuku.pingBinder()
+            runCatching { startEmbeddedServer(app, adb, forceRestart = staleBinder) }
                 .onFailure { progress("No se pudo lanzar el servidor: ${it.message ?: it.javaClass.simpleName}") }
             return awaitBinder(20_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } finally {
@@ -366,8 +369,8 @@ object CodeSuWirelessAdb {
         }
     }
 
-    private fun startEmbeddedServer(context: Context, adb: AdbManager) {
-        if (Shizuku.pingBinder()) return
+    private fun startEmbeddedServer(context: Context, adb: AdbManager, forceRestart: Boolean = false) {
+        if (Shizuku.pingBinder() && !forceRestart) return
         val apk = shellQuote(context.applicationInfo.sourceDir)
         val nativeDir = shellQuote(context.applicationInfo.nativeLibraryDir)
         val marker = SERVER_LAUNCH_MARKER
@@ -379,12 +382,26 @@ object CodeSuWirelessAdb {
         //  - se ignora SIGHUP (trap) y se crea una sesión nueva (setsid) si existe,
         //  - todo corre en un subshell en segundo plano con stdin/stdout/stderr
         //    desconectados del stream de ADB.
-        val command = "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; " +
-            "S=; command -v setsid >/dev/null 2>&1 && S=setsid; " +
+        val launchCommand = "S=; command -v setsid >/dev/null 2>&1 && S=setsid; " +
             "(trap '' HUP; CLASSPATH=$apk \$S /system/bin/app_process -Djava.class.path=$apk " +
             "-Dshizuku.library.path=$nativeDir /system/bin --nice-name=$SERVER_PROCESS_NAME " +
             "$SERVER_MAIN >$SERVER_LOG 2>&1 </dev/null &); echo $marker"
-        executeShell(context, adb, command, marker)
+        if (forceRestart) {
+            executeShell(context, adb,
+                "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; echo $marker", marker)
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5_000L
+            while (Shizuku.pingBinder() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(100L)
+            }
+            if (Shizuku.pingBinder()) {
+                throw IllegalStateException("El servidor CodeSu anterior no cerró para aplicar la autorización nueva.")
+            }
+            executeShell(context, adb, launchCommand, marker)
+        } else {
+            executeShell(context, adb,
+                "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; $launchCommand",
+                marker)
+        }
     }
 
     private fun executeShell(

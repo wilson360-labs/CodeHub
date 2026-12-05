@@ -83,9 +83,9 @@ public final class CacheCleanerWorker extends Worker {
                         if (!finished) {
                             phase = "EJECUTANDO · Package Manager";
                         } else if (accepted) {
-                            phase = "Caché verificada";
+                            phase = "Package Manager confirmó la limpieza";
                         } else {
-                            phase = "Sin reducción medible";
+                            phase = "Package Manager rechazó la limpieza";
                         }
                         if (finished && packageName != null && !packageName.isEmpty()) {
                             appendLiveResult(context, livePrefs, byPackage.get(packageName),
@@ -111,11 +111,11 @@ public final class CacheCleanerWorker extends Worker {
                     .putInt("success_rate", successRate)
                     .putInt("space_rate", spaceRate)
                     .putString(KEY_ERROR, result.failureSummary.isEmpty()
-                            ? (result.cleared == 0 ? "CodeService no confirmó una reducción real de caché." : "")
+                            ? (result.cleared == 0 ? "Package Manager no confirmó ninguna limpieza." : "")
                             : result.failureSummary)
                     .build();
             publish(100, result.failed == 0 ? "Limpieza completada" : "Tanda detenida tras un error",
-                    result.cleared + " apps verificadas", result.cleared, result.failed,
+                    result.cleared + " apps confirmadas por Package Manager", result.cleared, result.failed,
                     result.verifiedFreedBytes, result.targetBytes);
             return result.cleared == 0 ? Result.failure(output) : Result.success(output);
         } catch (InterruptedException e) {

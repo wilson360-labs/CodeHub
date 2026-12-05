@@ -34,7 +34,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -65,28 +64,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public static final String MANAGER_APPLICATION_ID;
 
     static {
-        String packageName = null;
-        try {
-            String apk = System.getenv("CLASSPATH");
-
-            int lastSlash = apk.lastIndexOf(File.separatorChar);
-            String parentDir = apk.substring(0, lastSlash);
-
-            int secondLastSlash = parentDir.lastIndexOf(File.separatorChar);
-            String dirName = parentDir.substring(secondLastSlash + 1);
-
-            int dash = dirName.indexOf('-');
-            if (dash > 0) {
-                packageName = dirName.substring(0, dash);
-            } else {
-                packageName = dirName;
-            }
-
-            LOGGER.i("Manager package name is " + packageName);
-        } catch (Throwable tr) {
-            LOGGER.w("Couldn't get manager package name from CLASSPATH", tr);
-        }
-        MANAGER_APPLICATION_ID = packageName;
+        // Use the package identity configured by the embedding app. Parsing
+        // CLASSPATH is brittle and can leave CodeHub connected but unauthorized.
+        MANAGER_APPLICATION_ID = BuildConfig.MANAGER_APPLICATION_ID;
+        LOGGER.i("Manager package name is " + MANAGER_APPLICATION_ID);
     }
 
 

@@ -448,45 +448,18 @@ public final class CacheCleaner {
         // Reutiliza el escaneo ya mostrado en pantalla.
         long start = Math.max(0L, target.cacheBytes);
         if (listener != null) listener.onProgress(index, total, target.packageName, false, false, verifiedFreedRef[0], unmeasuredRef[0]);
-        String detail = ShizukuPlusUtils.clearAppCacheAsyncAndWait(target.packageName, 60_000L);
+        String detail = ShizukuPlusUtils.clearAppCacheAsyncAndWait(target.packageName, 100_000L);
         if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
         if (detail != null && !detail.trim().isEmpty()) {
             clearDetail[0] = detail.trim();
             if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
             return false;
         }
-        boolean measuredDrop = awaitAndVerifyDrop(context, target.packageName, start, cancellation);
-        // El callback desacopla Package Manager del Binder de CodeService;
-        // aún exigimos una reducción observada antes de marcar la app como limpia.
-        if (measuredDrop) {
-            recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
-            return true;
-        }
-        clearDetail[0] = "Package Manager terminó, pero Android no mostró una reducción medible tras 45 s.";
-        if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
-        return false;
-    }
-
-    private static boolean awaitAndVerifyDrop(Context context, String pkg, long start,
-                                              CancellationCheck cancellation) throws InterruptedException {
-        // Missing baseline means we cannot prove any bytes were released.
-        if (start <= 0L) return false;
-        // deleteApplicationCacheFilesAsUser is asynchronous. StorageStatsManager
-        // puede publicar el tamaño nuevo después de que Package Manager termina.
-        // Damos hasta 45 s; no convertimos un límite de 10 s en fallo.
-        long[] delaysMs = {500L, 1_000L, 1_500L, 2_000L, 3_000L, 4_000L,
-                5_000L, 6_000L, 7_000L, 7_000L, 7_000L};
-        for (long delayMs : delaysMs) {
-            if (cancellation != null && cancellation.isCancelled())
-                throw new InterruptedException("Limpieza cancelada por el usuario.");
-            try { Thread.sleep(delayMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw e; }
-            try {
-                long now = queryCacheBytes(context, pkg);
-                if (now < start) return true;
-            } catch (Exception ignored) { }
-        }
-        return false;
+        // The observer callback reports the actual Package Manager result.
+        // StorageStats may lag or round unchanged, so it is informational only.
+        recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
+        if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
+        return true;
     }
 
     private static void recordCleared(Context context, CacheAppInfo target, long start,
@@ -495,6 +468,7 @@ public final class CacheCleaner {
             long now = queryCacheBytes(context, target.packageName);
             long freed = Math.max(0L, start - now);
             verifiedFreedRef[0] += freed;
+            if (freed == 0L) unmeasuredRef[0]++;
         } catch (Exception ignored) {
             unmeasuredRef[0]++;
         }

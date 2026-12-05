@@ -1,6 +1,9 @@
 package com.codehub.app.codesu.service;
 
 import android.os.IBinder;
+import android.os.Binder;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import androidx.annotation.Keep;
 
@@ -13,6 +16,9 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.codehub.app.codesu.ICacheClearCallback;
 import com.codehub.app.codesu.IKillAppService;
@@ -161,17 +167,66 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 if (p.length != 3 || p[0] != String.class || p[1] != int.class
                         || !android.os.IInterface.class.isAssignableFrom(p[2])) continue;
                 try {
+                    CountDownLatch completed = new CountDownLatch(1);
+                    AtomicReference<Boolean> removed = new AtomicReference<>();
+                    String descriptor = "android.content.pm.IPackageDataObserver";
+                    Class<?> observerStub = Class.forName(descriptor + "$Stub");
+                    CacheObserverBinder binder = new CacheObserverBinder(descriptor, IBinder.FIRST_CALL_TRANSACTION,
+                            completed, removed, pkgName);
+                    Method asInterface = observerStub.getMethod("asInterface", IBinder.class);
+                    Object observer = asInterface.invoke(null, binder);
                     m.setAccessible(true);
-                    m.invoke(pm, pkgName, userId, null);
-                    return "";
+                    m.invoke(pm, pkgName, userId, observer);
+                    if (!completed.await(90L, TimeUnit.SECONDS))
+                        return "Android aceptó la solicitud, pero Package Manager no confirmó su finalización en 90 s.";
+                    return Boolean.TRUE.equals(removed.get()) ? ""
+                            : "Package Manager informó que no pudo borrar la caché.";
                 } catch (InvocationTargetException ite) {
                     Throwable c = ite.getCause() == null ? ite : ite.getCause();
                     return "binder deleteAsUser: " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return "Limpieza interrumpida mientras Package Manager procesaba la solicitud.";
                 }
             }
             return "deleteApplicationCacheFilesAsUser(String, int, observer) no disponible";
         } catch (Exception e) {
             return "binder: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    /** Real Binder endpoint for the hidden IPackageDataObserver callback. */
+    private static final class CacheObserverBinder extends Binder {
+        private final String descriptor;
+        private final int transaction;
+        private final CountDownLatch completed;
+        private final AtomicReference<Boolean> removed;
+        private final String expectedPackage;
+
+        CacheObserverBinder(String descriptor, int transaction, CountDownLatch completed,
+                            AtomicReference<Boolean> removed, String expectedPackage) {
+            this.descriptor = descriptor;
+            this.transaction = transaction;
+            this.completed = completed;
+            this.removed = removed;
+            this.expectedPackage = expectedPackage;
+            attachInterface(null, descriptor);
+        }
+
+        @Override
+        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            if (code == INTERFACE_TRANSACTION) {
+                if (reply != null) reply.writeString(descriptor);
+                return true;
+            }
+            if (code != transaction) return super.onTransact(code, data, reply, flags);
+            data.enforceInterface(descriptor);
+            String packageName = data.readString();
+            boolean success = data.readInt() != 0;
+            if (expectedPackage.equals(packageName)) removed.set(success);
+            completed.countDown();
+            if (reply != null) reply.writeNoException();
+            return true;
         }
     }
 
