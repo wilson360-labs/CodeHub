@@ -1,9 +1,6 @@
 package com.codehub.app.codesu.service;
 
 import android.os.IBinder;
-import android.os.Binder;
-import android.os.Parcel;
-import android.os.RemoteException;
 import android.os.SystemClock;
 import androidx.annotation.Keep;
 
@@ -16,9 +13,6 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 import com.codehub.app.codesu.ICacheClearCallback;
 import com.codehub.app.codesu.IKillAppService;
@@ -33,7 +27,7 @@ import com.codehub.app.codesu.util.CacheSafety;
 @Keep
 public class ShizukuUserService extends IKillAppService.Stub {
 
-    /** Package Manager puede tardar; no se ejecuta en el hilo Binder de CodeService. */
+    /** La solicitud AIDL se reenvía fuera del hilo Binder del servicio. */
     private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "codesu-cache-package-manager");
         thread.setDaemon(true);
@@ -120,13 +114,12 @@ public class ShizukuUserService extends IKillAppService.Stub {
     @Override
     public String clearAppCacheDetailedWithEstimate(String pkgName, long estimatedCacheBytes) {
         if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
-        // Match Cache-Cleaner's Shizuku route: invoke IPackageManager directly.
-        // The callback is intentionally omitted: the caller verifies the cache
-        // drop asynchronously, avoiding pm's synchronous observer wait.
+        // Legacy synchronous endpoint. Cache Cleaner uses clearAppCacheAsync,
+        // which routes through ShizukuBinderWrapper in the authorized app process.
         return tryBinderDeleteCache(pkgName, 0);
     }
 
-    /** Encola el borrado IPackageManager y responde cuando la llamada privilegiada termina. */
+    /** Pide al proceso autorizado de CodeHub que use la ruta ShizukuBinderWrapper. */
     @Override
     public void clearAppCacheAsync(String pkgName, ICacheClearCallback callback) {
         if (callback == null) return;
@@ -135,8 +128,14 @@ public class ShizukuUserService extends IKillAppService.Stub {
             return;
         }
         try {
-            CACHE_CLEAR_EXECUTOR.execute(() ->
-                    notifyCacheClear(callback, pkgName, tryBinderDeleteCache(pkgName, 0)));
+            CACHE_CLEAR_EXECUTOR.execute(() -> {
+                try {
+                    callback.onRequestClear(pkgName);
+                } catch (android.os.RemoteException disconnected) {
+                    notifyCacheClear(callback, pkgName,
+                            "CodeHub se desconectó antes de ejecutar la solicitud Shizuku.");
+                }
+            });
         } catch (RuntimeException rejected) {
             notifyCacheClear(callback, pkgName, "CodeService no pudo poner la solicitud en cola.");
         }
@@ -167,20 +166,12 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 if (p.length != 3 || p[0] != String.class || p[1] != int.class
                         || !android.os.IInterface.class.isAssignableFrom(p[2])) continue;
                 try {
-                    CountDownLatch completed = new CountDownLatch(1);
-                    AtomicReference<Boolean> removed = new AtomicReference<>();
-                    String descriptor = "android.content.pm.IPackageDataObserver";
-                    Class<?> observerStub = Class.forName(descriptor + "$Stub");
-                    CacheObserverBinder observerBinder = new CacheObserverBinder(descriptor, IBinder.FIRST_CALL_TRANSACTION,
-                            completed, removed, pkgName);
-                    Method observerAsInterface = observerStub.getMethod("asInterface", IBinder.class);
-                    Object observer = observerAsInterface.invoke(null, observerBinder);
                     m.setAccessible(true);
-                    m.invoke(pm, pkgName, userId, observer);
-                    if (!completed.await(90L, TimeUnit.SECONDS))
-                        return "Android aceptó la solicitud, pero Package Manager no confirmó su finalización en 90 s.";
-                    return Boolean.TRUE.equals(removed.get()) ? ""
-                            : "Package Manager informó que no pudo borrar la caché.";
+                    // Keep the compatibility path identical to Cache-Cleaner's
+                    // API call. Its production path is ShizukuBinderWrapper in
+                    // the app process (clearAppCacheAsync above).
+                    m.invoke(pm, pkgName, userId, null);
+                    return "";
                 } catch (InvocationTargetException ite) {
                     Throwable c = ite.getCause() == null ? ite : ite.getCause();
                     return "binder deleteAsUser: " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
@@ -192,41 +183,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
             return "deleteApplicationCacheFilesAsUser(String, int, observer) no disponible";
         } catch (Exception e) {
             return "binder: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        }
-    }
-
-    /** Real Binder endpoint for the hidden IPackageDataObserver callback. */
-    private static final class CacheObserverBinder extends Binder {
-        private final String descriptor;
-        private final int transaction;
-        private final CountDownLatch completed;
-        private final AtomicReference<Boolean> removed;
-        private final String expectedPackage;
-
-        CacheObserverBinder(String descriptor, int transaction, CountDownLatch completed,
-                            AtomicReference<Boolean> removed, String expectedPackage) {
-            this.descriptor = descriptor;
-            this.transaction = transaction;
-            this.completed = completed;
-            this.removed = removed;
-            this.expectedPackage = expectedPackage;
-            attachInterface(null, descriptor);
-        }
-
-        @Override
-        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
-            if (code == INTERFACE_TRANSACTION) {
-                if (reply != null) reply.writeString(descriptor);
-                return true;
-            }
-            if (code != transaction) return super.onTransact(code, data, reply, flags);
-            data.enforceInterface(descriptor);
-            String packageName = data.readString();
-            boolean success = data.readInt() != 0;
-            if (expectedPackage.equals(packageName)) removed.set(success);
-            completed.countDown();
-            if (reply != null) reply.writeNoException();
-            return true;
         }
     }
 

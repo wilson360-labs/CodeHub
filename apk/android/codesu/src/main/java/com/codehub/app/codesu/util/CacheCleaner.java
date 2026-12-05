@@ -424,7 +424,8 @@ public final class CacheCleaner {
                         true, false, freedRef[0], unmeasuredRef[0]);
                 // No encolar más paquetes si Package Manager todavía no respondió:
                 // evita dejar una cola de borrados privilegiados ejecutándose a ciegas.
-                if (clearDetail[0].contains("agotó la espera")) break;
+                if (clearDetail[0].contains("agotó la espera")
+                        || clearDetail[0].contains("no reflejó una reducción de caché")) break;
             }
             if (index + 1 < targets.size()) {
                 if (cancellation != null && cancellation.isCancelled())
@@ -455,11 +456,35 @@ public final class CacheCleaner {
             if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
             return false;
         }
-        // The observer callback reports the actual Package Manager result.
-        // StorageStats may lag or round unchanged, so it is informational only.
+        if (!awaitAndVerifyDrop(context, target.packageName, start, cancellation)) {
+            clearDetail[0] = "Shizuku envió la orden, pero Android no reflejó una reducción de caché tras 45 s.";
+            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
+                    verifiedFreedRef[0], unmeasuredRef[0]);
+            return false;
+        }
         recordCleared(context, target, start, verifiedFreedRef, unmeasuredRef);
         if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
         return true;
+    }
+
+    private static boolean awaitAndVerifyDrop(Context context, String packageName, long initialBytes,
+                                              CancellationCheck cancellation) throws InterruptedException {
+        if (initialBytes <= 0L) return false;
+        long[] delaysMs = {500L, 1_000L, 1_500L, 2_000L, 3_000L, 4_000L,
+                5_000L, 6_000L, 7_000L, 7_000L, 7_000L};
+        for (long delayMs : delaysMs) {
+            if (cancellation != null && cancellation.isCancelled())
+                throw new InterruptedException("Limpieza cancelada por el usuario.");
+            try { Thread.sleep(delayMs); }
+            catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw interrupted;
+            }
+            try {
+                if (queryCacheBytes(context, packageName) < initialBytes) return true;
+            } catch (Exception ignored) { }
+        }
+        return false;
     }
 
     private static void recordCleared(Context context, CacheAppInfo target, long start,

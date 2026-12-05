@@ -8,6 +8,9 @@ import android.util.Log;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.ICacheClearCallback;
@@ -15,11 +18,18 @@ import com.codehub.app.codesu.IKillAppService;
 import com.codehub.app.codesu.model.AppInfo;
 import com.codehub.app.codesu.service.ShizukuUserService;
 import rikka.shizuku.Shizuku;
+import rikka.shizuku.ShizukuBinderWrapper;
+import rikka.shizuku.SystemServiceHelper;
 
 public class ShizukuPlusUtils {
 
     private static final String TAG = "CodeSuUserService";
     private static final long SERVICE_BIND_TIMEOUT_SECONDS = 20L;
+    private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "codesu-cache-shizuku-request");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private static volatile IKillAppService killAppService = null;
     private static volatile CountDownLatch bindLatch = null;
@@ -87,7 +97,8 @@ public class ShizukuPlusUtils {
                 .debuggable(false)
                 // 8: la interfaz AIDL añadió get/setSystemSetting y forceDeviceIdle.
                 // 9: recrea instancias previas que iniciaban toda la app anfitriona.
-                .version(9);
+                // 10: enruta la limpieza por ShizukuBinderWrapper desde el manager.
+                .version(10);
     }
 
     public static boolean checkShizuku() {
@@ -228,28 +239,84 @@ public class ShizukuPlusUtils {
         }
     }
 
-    /** Solicita el borrado por AIDL sin bloquear el hilo Binder de CodeService. */
+    /** CodeService AIDL routes the request; Cache-Cleaner's Shizuku wrapper performs it. */
     public static String clearAppCacheAsyncAndWait(String packageName, long timeoutMs)
             throws InterruptedException {
         if (!ensureServiceBound()) return "CodeService no está conectado.";
         CountDownLatch completed = new CountDownLatch(1);
-        java.util.concurrent.atomic.AtomicReference<String> result =
+        AtomicReference<String> result =
                 new java.util.concurrent.atomic.AtomicReference<>("CodeService no confirmó la solicitud.");
         try {
-            killAppService.clearAppCacheAsync(packageName, new ICacheClearCallback.Stub() {
-                @Override public void onComplete(String completedPackage, String error) {
-                    result.set(packageName.equals(completedPackage)
-                            ? (error == null ? "" : error)
-                            : "CodeService respondió para un paquete distinto.");
-                    completed.countDown();
+            ICacheClearCallback.Stub callback = new ICacheClearCallback.Stub() {
+                @Override public void onRequestClear(String requestedPackage) {
+                    try {
+                        CACHE_CLEAR_EXECUTOR.execute(() -> {
+                            String error = packageName.equals(requestedPackage)
+                                    ? clearAppCacheThroughShizuku(requestedPackage)
+                                    : "CodeService solicitó un paquete distinto.";
+                            finishCacheClear(packageName, requestedPackage, error, result, completed);
+                        });
+                    } catch (RuntimeException rejected) {
+                        finishCacheClear(packageName, requestedPackage,
+                                "CodeHub no pudo poner la solicitud Shizuku en cola.", result, completed);
+                    }
                 }
-            });
+
+                @Override public void onComplete(String completedPackage, String error) {
+                    finishCacheClear(packageName, completedPackage,
+                            error == null ? "" : error, result, completed);
+                }
+            };
+            killAppService.clearAppCacheAsync(packageName, callback);
             if (!completed.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
-                return "Package Manager sigue procesando esta app; agotó la espera de "
+                return "CodeService no completó la solicitud Shizuku dentro de "
                         + (timeoutMs / 1000L) + " s.";
             return result.get();
         } catch (android.os.RemoteException e) {
             return "CodeService perdió la conexión durante la solicitud: " + describe(e);
+        }
+    }
+
+    private static void finishCacheClear(String expectedPackage, String actualPackage, String error,
+                                         AtomicReference<String> result, CountDownLatch completed) {
+        result.set(expectedPackage.equals(actualPackage)
+                ? (error == null ? "" : error)
+                : "CodeService respondió para un paquete distinto.");
+        completed.countDown();
+    }
+
+    /** Same hidden PackageManager call and ShizukuBinderWrapper route as Cache-Cleaner. */
+    private static String clearAppCacheThroughShizuku(String packageName) {
+        if (!packageName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+            return "Nombre de paquete no válido.";
+        if (CacheSafety.isCritical(packageName) || CacheCleaner.isProtected(packageName))
+            return "Paquete protegido por seguridad.";
+        if (!checkShizuku()) return "CodeHub perdió la autorización de Shizuku.";
+        try {
+            IBinder rawPackageService = SystemServiceHelper.getSystemService("package");
+            if (rawPackageService == null) return "Package Manager no está disponible.";
+            IBinder wrappedPackageService = new ShizukuBinderWrapper(rawPackageService);
+            Class<?> stub = Class.forName("android.content.pm.IPackageManager$Stub");
+            java.lang.reflect.Method asInterface = stub.getMethod("asInterface", IBinder.class);
+            Object packageManager = asInterface.invoke(null, wrappedPackageService);
+            if (packageManager == null) return "No se pudo obtener IPackageManager vía Shizuku.";
+            for (java.lang.reflect.Method method : packageManager.getClass().getMethods()) {
+                if (!"deleteApplicationCacheFilesAsUser".equals(method.getName())) continue;
+                Class<?>[] parameters = method.getParameterTypes();
+                if (parameters.length != 3 || parameters[0] != String.class || parameters[1] != int.class)
+                    continue;
+                method.setAccessible(true);
+                method.invoke(packageManager, packageName, android.os.UserHandle.myUserId(), null);
+                return "";
+            }
+            return "deleteApplicationCacheFilesAsUser no está disponible.";
+        } catch (java.lang.reflect.InvocationTargetException invocationError) {
+            Throwable cause = invocationError.getCause() == null ? invocationError : invocationError.getCause();
+            return "Shizuku Package Manager: "
+                    + (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage());
+        } catch (Exception error) {
+            return "Shizuku Package Manager: "
+                    + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
         }
     }
 
