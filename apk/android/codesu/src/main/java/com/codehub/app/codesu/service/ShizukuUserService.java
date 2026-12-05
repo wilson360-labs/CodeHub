@@ -172,6 +172,28 @@ public class ShizukuUserService extends IKillAppService.Stub {
             Method asInterface = stub.getMethod("asInterface", IBinder.class);
             Object pm = asInterface.invoke(null, binder);
             if (pm == null) return "No se pudo obtener IPackageManager.";
+            // Android 13+ puede ignorar silenciosamente esta llamada si el UID tiene el
+            // permiso antiguo DELETE_CACHE_FILES pero no INTERNAL_DELETE_CACHE_FILES.
+            // Consultar el permiso antes de interpretar una llamada Binder sin excepción
+            // como una solicitud aceptada.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                int permission;
+                try {
+                    Class<?> ipm = Class.forName("android.content.pm.IPackageManager");
+                    Method checkUidPermission = ipm.getMethod("checkUidPermission", String.class, int.class);
+                    permission = (Integer) checkUidPermission.invoke(pm,
+                            "android.permission.INTERNAL_DELETE_CACHE_FILES", android.os.Process.myUid());
+                } catch (Throwable checkFailed) {
+                    return "CodeService no pudo verificar android.permission.INTERNAL_DELETE_CACHE_FILES: "
+                            + (checkFailed.getMessage() == null ? checkFailed.getClass().getSimpleName()
+                            : checkFailed.getMessage());
+                }
+                if (permission != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    return "CodeService UID " + android.os.Process.myUid()
+                            + " no tiene android.permission.INTERNAL_DELETE_CACHE_FILES; "
+                            + "Package Manager no permite borrar caché por Binder en este modo.";
+                }
+            }
             for (Method m : HiddenApiHelper.findMethods(pm, "deleteApplicationCacheFilesAsUser")) {
                 Class<?>[] p = m.getParameterTypes();
                 if (p.length != 3 || p[0] != String.class || p[1] != int.class) continue;
@@ -342,7 +364,12 @@ public class ShizukuUserService extends IKillAppService.Stub {
             // pasada con force-stop, y siempre detrás del disyuntor. El motor mide en disco.
             String binder = deleteCacheViaBinder(pkgName, userId);
             String pm;
-            if (binder.isEmpty()) {
+            if (binder.contains("INTERNAL_DELETE_CACHE_FILES")) {
+                // `cmd package clear --cache-only` llega a la misma API protegida y puede
+                // quedarse esperando un callback que Android no enviará; no encolar otra vez.
+                pm = binder;
+                out.put("pmRaw", "omitido: permiso interno no concedido");
+            } else if (binder.isEmpty() && !forceStop) {
                 // El borrado lo hace el Package Manager en una cola serial y lenta: un `cmd`
                 // adicional solo apila más trabajo (y "se cuelga" esperando esa cola).
                 pm = "";

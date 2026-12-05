@@ -219,7 +219,8 @@ public final class CacheEngine {
                     + " · queda para Accesibilidad";
             if (failures.size() < 6) failures.add(app.label + " (" + app.packageName + "): " + reason);
             String failNote = note == null ? "" : note;
-            String failCode = failNote.contains("restricted") ? "CE-102"
+            String failCode = failNote.contains("INTERNAL_DELETE_CACHE_FILES") ? "CE-106"
+                    : failNote.contains("restricted") ? "CE-102"
                     : failNote.contains("superó") ? "CE-101"
                     : failNote.contains("omitido") ? "CE-103"
                     : failNote.contains("binder") ? "CE-104"
