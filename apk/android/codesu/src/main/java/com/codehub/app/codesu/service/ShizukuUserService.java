@@ -342,9 +342,11 @@ public class ShizukuUserService extends IKillAppService.Stub {
             // pasada con force-stop, y siempre detrás del disyuntor. El motor mide en disco.
             String binder = deleteCacheViaBinder(pkgName, userId);
             String pm;
-            if (binder.isEmpty() && !forceStop) {
+            if (binder.isEmpty()) {
+                // El borrado lo hace el Package Manager en una cola serial y lenta: un `cmd`
+                // adicional solo apila más trabajo (y "se cuelga" esperando esa cola).
                 pm = "";
-                out.put("pmRaw", "omitido: binder ok");
+                out.put("pmRaw", "omitido: binder ok (borrado asíncrono del sistema)");
             } else {
                 pm = deleteCacheViaCommand(pkgName, userId);
                 out.put("pmRaw", pm);

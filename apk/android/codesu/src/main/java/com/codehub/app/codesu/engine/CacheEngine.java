@@ -169,9 +169,9 @@ public final class CacheEngine {
                     if (pending.isEmpty()) break;
                 }
                 issue(context, pool, pending, force, extFreed, notes, listener, cancel, total, doneCount, freedTotal, unmeasured);
-                sleepChecked(level == 0 ? 2_000L : 3_000L, cancel);
+                sleepChecked(2_000L, cancel);
                 pending = measure(context, pending, before, extFreed, freedByApp, freedTotal, unmeasured,
-                        listener, cancel, total, doneCount, 3);
+                        listener, cancel, total, doneCount, level == 0 ? 90 : 45);
                 guard(context, startedAt);
             }
 
@@ -297,8 +297,17 @@ public final class CacheEngine {
                                               CacheCleaner.CancellationCheck cancel, int total, int[] doneCount,
                                               int attempts) throws InterruptedException {
         List<CacheAppInfo> pending = new ArrayList<>(list);
+        // El Package Manager borra en una cola serial: se espera mientras haya progreso real
+        // (menos apps pendientes o más espacio libre) y se corta si pasa ~15 s sin avance.
+        int idle = 0;
+        int lastPending = pending.size();
+        long lastFree = availableBytes();
         for (int attempt = 0; attempt < attempts && !pending.isEmpty(); attempt++) {
             if (attempt > 0) sleepChecked(1_000L, cancel);
+            long free = availableBytes();
+            if (attempt > 0 && attempt % 5 == 0)
+                EngineLog.log(context, "ESPERA t=" + attempt + "s pendientes=" + pending.size()
+                        + " libre=" + CacheCleaner.formatBytes(free));
             List<CacheAppInfo> next = new ArrayList<>();
             for (CacheAppInfo app : pending) {
                 checkCancel(cancel);
@@ -322,6 +331,11 @@ public final class CacheEngine {
                 }
             }
             pending = next;
+            long freeNow = availableBytes();
+            if (pending.size() < lastPending || freeNow - lastFree > 256L * 1024L) idle = 0; else idle++;
+            lastPending = pending.size();
+            lastFree = Math.max(lastFree, freeNow);
+            if (idle >= 15) break;
         }
         return pending;
     }
