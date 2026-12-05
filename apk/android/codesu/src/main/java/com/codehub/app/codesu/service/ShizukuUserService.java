@@ -175,9 +175,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 } catch (InvocationTargetException ite) {
                     Throwable c = ite.getCause() == null ? ite : ite.getCause();
                     return "binder deleteAsUser: " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return "Limpieza interrumpida mientras Package Manager procesaba la solicitud.";
                 }
             }
             return "deleteApplicationCacheFilesAsUser(String, int, observer) no disponible";
