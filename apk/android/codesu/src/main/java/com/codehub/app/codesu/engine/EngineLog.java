@@ -19,6 +19,28 @@ public final class EngineLog {
 
     private EngineLog() { }
 
+    /** Errores de la ejecución en curso (código + mensaje): alimenta el resumen enviado al bot. */
+    private static final java.util.List<String> RUN_ERRORS = new java.util.ArrayList<>();
+
+    public static void beginRun() { synchronized (RUN_ERRORS) { RUN_ERRORS.clear(); } }
+
+    public static java.util.List<String> runErrors() {
+        synchronized (RUN_ERRORS) { return new java.util.ArrayList<>(RUN_ERRORS); }
+    }
+
+    /** Registra el error en la bitácora, lo guarda para el resumen y lo envía al bot con su código. */
+    public static void error(Context context, String code, String message) {
+        log(context, "ERR[" + code + "] " + message);
+        synchronized (RUN_ERRORS) { if (RUN_ERRORS.size() < 200) RUN_ERRORS.add(code + " " + message); }
+        BotReporter.report(context, code, message, tail(context, 1800));
+    }
+
+    public static void error(Context context, String code, String message, Throwable t) {
+        log(context, "ERR[" + code + "] " + message + " · " + t);
+        synchronized (RUN_ERRORS) { if (RUN_ERRORS.size() < 200) RUN_ERRORS.add(code + " " + message + " · " + t); }
+        BotReporter.reportThrowable(context, code, message, t);
+    }
+
     public static void log(Context context, String message) {
         if (context == null || message == null) return;
         synchronized (LOCK) {
@@ -29,6 +51,7 @@ public final class EngineLog {
                         + " " + message + "\n";
                 try (FileOutputStream out = new FileOutputStream(file, true)) {
                     out.write(line.getBytes(StandardCharsets.UTF_8));
+                    out.getFD().sync(); // sobrevive a un reinicio brusco del equipo
                 }
             } catch (IOException | RuntimeException ignored) {
                 // La bitácora nunca interrumpe la limpieza.

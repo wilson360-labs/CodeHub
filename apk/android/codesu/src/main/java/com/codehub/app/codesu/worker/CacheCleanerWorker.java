@@ -126,6 +126,7 @@ public final class CacheCleanerWorker extends Worker {
         } catch (SecurityException e) {
             return failure("CodeService perdió la autorización durante la limpieza. Vuelve a conectar el motor CodeSu.");
         } catch (Exception e) {
+            com.codehub.app.codesu.engine.EngineLog.error(context, "CW-900", "Excepción en CacheCleanerWorker", e);
             String detail = e.getMessage();
             return failure(detail == null || detail.trim().isEmpty()
                     ? "Error inesperado durante la limpieza de caché." : detail);
@@ -141,6 +142,9 @@ public final class CacheCleanerWorker extends Worker {
     }
 
     private Result failure(String message) {
+        try { com.codehub.app.codesu.engine.BotReporter.report(getApplicationContext(), "CW-001",
+                "Tarea de caché terminó con error: " + message, com.codehub.app.codesu.engine.EngineLog.tail(getApplicationContext(), 1800)); }
+        catch (Throwable ignored) { }
         Data data = new Data.Builder().putString(KEY_ERROR, message).putInt(KEY_CLEARED, 0)
                 .putInt(KEY_FAILED, 0).putLong(KEY_FREED, 0L).build();
         return Result.failure(data);

@@ -101,7 +101,8 @@ public class ShizukuPlusUtils {
                 // 11: AIDL clearAppCacheWithFallback (binder + pm clear --cache-only).
                 // 12: AIDL deepClearApp / scanJunk / cleanJunk (medición real en disco).
                 // 13: Cache Engine: engineProbe y trimCachesBy.
-                .version(13);
+                // 14: disyuntor de `cmd package clear`, binder primero, sin trim global.
+                .version(14);
     }
 
     public static boolean checkShizuku() {
@@ -151,6 +152,8 @@ public class ShizukuPlusUtils {
             }
             if (!connected) {
                 Log.e(TAG, lastBindError);
+                try { com.codehub.app.codesu.engine.BotReporter.report(App.context, "CS-001",
+                        "CodeService no enlazó", lastBindError); } catch (Throwable ignored) { }
                 Shizuku.unbindUserService(userServiceArgs(), userServiceConnection, false);
             }
             return connected;

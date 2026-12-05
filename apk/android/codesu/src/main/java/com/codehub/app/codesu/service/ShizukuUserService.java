@@ -190,10 +190,39 @@ public class ShizukuUserService extends IKillAppService.Stub {
         }
     }
 
+    // ── Disyuntor de `cmd package clear --cache-only` ─────────────────────────────
+    // En Samsung/Android 16 el comando se cuelga siempre (incluso con un paquete que no
+    // existe). Lanzarlo 3 en paralelo × 30 s × N apps saturaba system_server y el equipo
+    // se reiniciaba. Ahora: de uno en uno, 10 s máx., y tras 2 timeouts seguidos se
+    // desactiva 5 minutos y el motor solo usa la ruta Binder.
+    private static final Object CACHE_CMD_LOCK = new Object();
+    private static final long CACHE_CMD_TIMEOUT_MS = 10_000L;
+    private static final long CACHE_CMD_BREAKER_MS = 5L * 60L * 1000L;
+    private static volatile int cacheCmdTimeouts = 0;
+    private static volatile long cacheCmdLastTimeoutAt = 0L;
+
+    private static boolean cacheCmdBreakerOpen() {
+        return cacheCmdTimeouts >= 2
+                && SystemClock.elapsedRealtime() - cacheCmdLastTimeoutAt < CACHE_CMD_BREAKER_MS;
+    }
+
     /** Ruta alterna de la app de referencia: solo caché, nunca datos ni cuentas. */
     private String deleteCacheViaCommand(String pkgName, int userId) {
-        String out = runCommand(new String[]{"/system/bin/cmd", "package", "clear", "--cache-only",
-                "--user", String.valueOf(userId), pkgName}, true, 30_000L);
+        if (cacheCmdBreakerOpen())
+            return "pm clear --cache-only: omitido (comando colgado " + cacheCmdTimeouts + " veces seguidas)";
+        String out;
+        synchronized (CACHE_CMD_LOCK) {
+            if (cacheCmdBreakerOpen())
+                return "pm clear --cache-only: omitido (comando colgado " + cacheCmdTimeouts + " veces seguidas)";
+            out = runCommand(new String[]{"/system/bin/cmd", "package", "clear", "--cache-only",
+                    "--user", String.valueOf(userId), pkgName}, true, CACHE_CMD_TIMEOUT_MS);
+        }
+        if (out.startsWith("El comando superó")) {
+            cacheCmdTimeouts++;
+            cacheCmdLastTimeoutAt = SystemClock.elapsedRealtime();
+        } else {
+            cacheCmdTimeouts = 0;
+        }
         if (out.toLowerCase(java.util.Locale.ROOT).contains("success")) return "";
         return "pm clear --cache-only: " + (out.isEmpty() ? "sin respuesta" : out);
     }
@@ -309,13 +338,17 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 out.put("forceStop", stop);
                 try { Thread.sleep(400L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
-            String pmRaw = runCommand(new String[]{"/system/bin/cmd", "package", "clear", "--cache-only",
-                    "--user", String.valueOf(userId), pkgName}, true, 30_000L);
-            String pm = pmRaw.toLowerCase(Locale.ROOT).contains("success") ? ""
-                    : "pm clear --cache-only: " + (pmRaw.isEmpty() ? "sin respuesta" : pmRaw);
-            out.put("pmRaw", pmRaw);
-            String binder = "";
-            if (!pm.isEmpty()) binder = deleteCacheViaBinder(pkgName, userId);
+            // Binder primero (no bloquea). `cmd package clear` solo si el binder falla, o en la
+            // pasada con force-stop, y siempre detrás del disyuntor. El motor mide en disco.
+            String binder = deleteCacheViaBinder(pkgName, userId);
+            String pm;
+            if (binder.isEmpty() && !forceStop) {
+                pm = "";
+                out.put("pmRaw", "omitido: binder ok");
+            } else {
+                pm = deleteCacheViaCommand(pkgName, userId);
+                out.put("pmRaw", pm);
+            }
             long[] wiped = extCacheSafe ? wipeContents(extCache, 0) : new long[]{0L, 0L};
             out.put("forced", forceStop);
             out.put("pm", pm);
@@ -489,6 +522,8 @@ public class ShizukuUserService extends IKillAppService.Stub {
                     "--cache-only", "--user", "0", "com.invalid.cacheengine.probe"}, true, 8_000L));
             String[] names = new File(extRoot(0) + "/Android/data").list();
             o.put("androidDataVisible", names == null ? -1 : names.length);
+            o.put("cacheCmdTimeouts", cacheCmdTimeouts);
+            o.put("cacheCmdBreakerOpen", cacheCmdBreakerOpen());
             boolean found = false;
             String types = "";
             try {

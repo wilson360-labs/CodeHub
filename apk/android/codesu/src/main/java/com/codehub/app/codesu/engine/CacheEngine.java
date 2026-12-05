@@ -50,7 +50,60 @@ public final class CacheEngine {
 
     private CacheEngine() { }
 
+    /**
+     * `trim-caches` global: desactivado. Pide al sistema purgar cachés de todo el equipo y es
+     * el principal sospechoso de los reinicios del móvil. Actívalo solo para pruebas.
+     */
+    private static final boolean ENABLE_GLOBAL_TRIM = false;
+
+    /** Envoltorio: marca la ejecución (detecta reinicios), reporta cada fallo y envía el resumen al bot. */
     public static CacheCleaner.ClearResult run(Context context, List<CacheAppInfo> apps,
+                                               CacheCleaner.ProgressListener listener,
+                                               CacheCleaner.CancellationCheck cancel) throws Exception {
+        EngineLog.beginRun();
+        BotReporter.markRunStart(context, Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT
+                + " apps=" + (apps == null ? 0 : apps.size()));
+        try {
+            CacheCleaner.ClearResult r = runInternal(context, apps, listener, cancel);
+            sendSummary(context, r, null);
+            return r;
+        } catch (InterruptedException e) {
+            EngineLog.log(context, "CANCELADO " + e.getMessage());
+            throw e;
+        } catch (Throwable t) {
+            EngineLog.error(context, "CE-900", "Cache Engine abortó", t);
+            sendSummary(context, null, t);
+            if (t instanceof Exception) throw (Exception) t;
+            throw new RuntimeException(t);
+        } finally {
+            BotReporter.markRunEnd(context);
+        }
+    }
+
+    /** Un solo mensaje con todos los códigos de error de la ejecución + bitácora. */
+    private static void sendSummary(Context context, CacheCleaner.ClearResult r, Throwable fatal) {
+        try {
+            List<String> errors = EngineLog.runErrors();
+            if (errors.isEmpty() && fatal == null && r != null && r.failed == 0) return;
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (String e : errors) {
+                String code = e.split(" ", 2)[0];
+                Integer n = counts.get(code);
+                counts.put(code, n == null ? 1 : n + 1);
+            }
+            StringBuilder sb = new StringBuilder();
+            if (r != null) sb.append("limpias=").append(r.cleared).append(" fallidas=").append(r.failed)
+                    .append(" liberado=").append(CacheCleaner.formatBytes(r.verifiedFreedBytes)).append('\n');
+            sb.append("CÓDIGOS: ").append(counts).append("\n--- errores ---\n");
+            int shown = 0;
+            for (String e : errors) { if (shown++ >= 12) break; sb.append(e).append('\n'); }
+            sb.append("--- bitácora ---\n").append(EngineLog.tail(context, 1500));
+            BotReporter.report(context, "CE-RESUMEN", "Resumen Cache Engine · " + counts.size() + " tipos de error",
+                    sb.toString(), fatal != null, true);
+        } catch (Throwable ignored) { }
+    }
+
+    private static CacheCleaner.ClearResult runInternal(Context context, List<CacheAppInfo> apps,
                                                CacheCleaner.ProgressListener listener,
                                                CacheCleaner.CancellationCheck cancel) throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
@@ -105,6 +158,16 @@ public final class CacheEngine {
         try {
             for (int level = 0; level < 2 && !pending.isEmpty(); level++) {
                 boolean force = level == 1;
+                if (force) {
+                    List<CacheAppInfo> retry = new ArrayList<>();
+                    for (CacheAppInfo app : pending) {
+                        String n = notes.get(app.packageName);
+                        if (n != null && n.contains("restricted")) continue; // el sistema lo bloquea: reintentar no sirve
+                        retry.add(app);
+                    }
+                    pending = retry;
+                    if (pending.isEmpty()) break;
+                }
                 issue(context, pool, pending, force, extFreed, notes, listener, cancel, total, doneCount, freedTotal, unmeasured);
                 sleepChecked(level == 0 ? 2_000L : 3_000L, cancel);
                 pending = measure(context, pending, before, extFreed, freedByApp, freedTotal, unmeasured,
@@ -112,7 +175,11 @@ public final class CacheEngine {
                 guard(context, startedAt);
             }
 
-            if (!pending.isEmpty()) {
+            if (!pending.isEmpty() && !ENABLE_GLOBAL_TRIM) {
+                EngineLog.log(context, "TRIM global omitido (pendientes=" + pending.size()
+                        + "); se reportan como fallidas en lugar de purgar el sistema");
+            }
+            if (!pending.isEmpty() && ENABLE_GLOBAL_TRIM) {
                 long needed = 0L;
                 for (CacheAppInfo app : pending) needed += before.get(app.packageName);
                 String err = ShizukuPlusUtils.trimCachesBy(needed + 32L * 1024L * 1024L);
@@ -151,7 +218,13 @@ public final class CacheEngine {
                     + (note == null || note.isEmpty() ? "" : " · " + note)
                     + " · queda para Accesibilidad";
             if (failures.size() < 6) failures.add(app.label + " (" + app.packageName + "): " + reason);
-            EngineLog.log(context, "FAIL " + app.packageName + " " + reason);
+            String failNote = note == null ? "" : note;
+            String failCode = failNote.contains("restricted") ? "CE-102"
+                    : failNote.contains("superó") ? "CE-101"
+                    : failNote.contains("omitido") ? "CE-103"
+                    : failNote.contains("binder") ? "CE-104"
+                    : failNote.contains("no respondió") ? "CE-105" : "CE-110";
+            EngineLog.error(context, failCode, app.packageName + " " + reason);
             if (listener != null) listener.onProgress(cleared + failed, total, app.packageName, true, false, freedTotal[0], unmeasured[0]);
         }
 
@@ -183,6 +256,7 @@ public final class CacheEngine {
                 futures.put(app, pool.submit(() -> ShizukuPlusUtils.deepClearApp(app.packageName, force)));
             }
             for (Map.Entry<CacheAppInfo, Future<JSONObject>> entry : futures.entrySet()) {
+                checkCancel(cancel);
                 String pkg = entry.getKey().packageName;
                 try {
                     JSONObject r = entry.getValue().get(150L, TimeUnit.SECONDS);
@@ -194,11 +268,21 @@ public final class CacheEngine {
                             ? "pm=" + (r.optString("pm", "").isEmpty() ? "Success" : r.optString("pm"))
                             + " ext=" + CacheCleaner.formatBytes(ext) + (force ? " force-stop" : "")
                             : error;
+                    String pmField = r.optString("pm", "");
+                    String binderField = r.optString("binder", "");
+                    if (!pmField.isEmpty()) note += " | " + pmField;
+                    if (!binderField.isEmpty()) note += " | binder: " + binderField;
                     notes.put(pkg, note);
                     EngineLog.log(context, (force ? "FORCE " : "CLEAN ") + pkg + " " + note);
+                    // Cada fallo de la llamada llega al bot con su código (el detalle va en el resumen).
+                    if (!error.isEmpty()) EngineLog.error(context, "CE-120", pkg + " " + error);
+                    else if (pmField.contains("superó")) EngineLog.error(context, "CE-101", pkg + " " + pmField);
+                    else if (pmField.contains("restricted")) EngineLog.error(context, "CE-102", pkg + " " + pmField);
+                    else if (pmField.contains("omitido")) EngineLog.error(context, "CE-103", pkg + " " + pmField);
+                    if (!binderField.isEmpty()) EngineLog.error(context, "CE-104", pkg + " " + binderField);
                 } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
                     notes.put(pkg, "CodeService no respondió a tiempo");
-                    EngineLog.log(context, "ERR " + pkg + " " + e);
+                    EngineLog.error(context, "CE-105", "CodeService no respondió para " + pkg, e);
                 }
             }
             if (from + BATCH < list.size()) sleepChecked(CacheSafety.MIN_PAUSE_MS, cancel);

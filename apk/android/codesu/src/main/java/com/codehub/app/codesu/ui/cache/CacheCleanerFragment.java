@@ -969,6 +969,11 @@ public class CacheCleanerFragment extends Fragment {
                         .setTitle("Diagnóstico de Cache Engine")
                         .setMessage(full)
                         .setNegativeButton("Cerrar", null)
+                        .setNeutralButton("Enviar al bot", (d, w) -> {
+                            com.codehub.app.codesu.engine.BotReporter.report(appContext, "CE-DIAG",
+                                    "Diagnóstico manual de Cache Engine", full, false, true);
+                            Toast.makeText(requireContext(), "Diagnóstico enviado al bot", Toast.LENGTH_SHORT).show();
+                        })
                         .setPositiveButton("Copiar", (d, w) -> {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager)
                                     requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
