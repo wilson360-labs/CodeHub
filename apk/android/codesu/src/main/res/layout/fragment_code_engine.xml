@@ -115,6 +115,21 @@
                     android:layout_marginTop="8dp"
                     android:text="Conectar tareas CodeSu" />
 
+                <Button
+                    android:id="@+id/engine_adb_command"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Ver comando para terminal ADB" />
+
+                <Button
+                    android:id="@+id/engine_stop_server"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Detener servidor CodeSu"
+                    android:visibility="gone" />
+
                 <CheckBox
                     android:id="@+id/engine_codeservice_keep_alive"
                     android:layout_width="match_parent"

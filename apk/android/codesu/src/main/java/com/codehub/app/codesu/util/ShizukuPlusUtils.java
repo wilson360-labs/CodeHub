@@ -303,6 +303,16 @@ public class ShizukuPlusUtils {
         }
     }
 
+    public static String stopCodeSuServer() {
+        if (!ensureServiceBound()) return "CodeService no pudo conectar su servicio AIDL.";
+        try {
+            String result = killAppService.stopCodeSuServer();
+            return result == null ? "CodeService no confirmó la parada." : result;
+        } catch (Exception e) {
+            return "No se pudo solicitar la parada de CodeSu: " + describe(e);
+        }
+    }
+
     /** CodeEngine: lectura acotada de ajustes del sistema. "" cuando no hay valor. */
     public static String getSystemSetting(String namespace, String key) {
         if (!ensureServiceBound()) return "CodeService no está conectado.";

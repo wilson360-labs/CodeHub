@@ -227,7 +227,9 @@ public class MainActivity extends Activity {
     private void initAdMob() {
         ConsentManager.init(this, () -> {
             runOnUiThread(() -> {
-                if (!ConsentManager.canRequestAds()) return;
+                boolean allowed = ConsentManager.canRequestAds();
+                UnityAdsManager.setConsentState(true, allowed);
+                if (!allowed) return;
                 UnityAdsManager.init(MainActivity.this, bannerSlot);
             });
         });
@@ -1773,7 +1775,7 @@ public class MainActivity extends Activity {
         try { if (nativeHome != null) nativeHome.refreshActivitySummary(); } catch (Throwable ignored) {}
         try { if (nativeHome != null) nativeHome.refreshPrivacyStatus(); } catch (Throwable ignored) {}
         if (webView != null) webView.onResume();
-        UnityAdsManager.onActivityResume();
+        UnityAdsManager.onActivityResume(this);
         injectNativeFlags(webView);
         syncNativeSessionToWebView(webView);
         // Re-verificar Shizuku al volver a la app: si el usuario acaba de

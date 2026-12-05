@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
 import android.widget.FrameLayout;
 
 import com.unity3d.ads.IUnityAdsInitializationListener;
@@ -58,6 +59,9 @@ public final class UnityAdsManager {
     private static String lastRewardedError;
     private static String lastInterstitialError;
     private static String lastBannerError;
+    private static boolean bannerLoaded;
+    private static boolean consentResolved;
+    private static boolean consentAllowsAds;
 
     /** Handler principal para reintentos de carga (fill intermitente). */
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -112,17 +116,20 @@ public final class UnityAdsManager {
 
     private UnityAdsManager() {}
 
+    public static void setConsentState(boolean resolved, boolean allowed) {
+        consentResolved = resolved;
+        consentAllowsAds = allowed;
+    }
+
     // ------------------------------------------------------------------
     //  INIT
     // ------------------------------------------------------------------
     public static void init(final Activity activity, final ViewGroup reservedBannerSlot) {
         if (activity == null) return;
         if (initialized) {
-            // Ya inicializado: si el banner no estaba adjunto y ahora hay franja, se monta.
-            if (bannerSlot == null && reservedBannerSlot != null) {
-                bannerSlot = reservedBannerSlot;
+            if (reservedBannerSlot != null) bannerSlot = reservedBannerSlot;
+            if (bannerView == null && bannerSlot != null)
                 try { setupBanner(activity); } catch (Throwable t) { Log.w(TAG, "banner setup", t); }
-            }
             return;
         }
         // Rotación/recreación de Activity: el SDK ya vive en el proceso, solo
@@ -427,12 +434,15 @@ public final class UnityAdsManager {
             }
             bannerSlot.removeAllViews();
             BannerView view = new BannerView(activity, PLACEMENT_BANNER, new UnityBannerSize(320, 50));
+            bannerLoaded = false;
             view.setListener(new BannerView.IListener() {
                 @Override
                 public void onBannerLoaded(BannerView bannerAdView) {
+                    if (bannerAdView != bannerView || released) return;
                     bannerRetries = 0;
                     lastBannerError = null;
-                    Log.i(TAG, "banner cargado");
+                    bannerLoaded = true;
+                    Log.i(TAG, "banner cargado: " + bannerAdView.getPlacementId());
                 }
 
                 @Override
@@ -442,10 +452,12 @@ public final class UnityAdsManager {
 
                 @Override
                 public void onBannerFailedToLoad(BannerView bannerAdView, BannerErrorInfo errorInfo) {
+                    if (bannerAdView != bannerView || released) return;
                     lastBannerError = errorInfo != null
                             ? (errorInfo.errorCode + " " + errorInfo.errorMessage)
                             : "desconocido";
-                    Log.w(TAG, "banner no cargo: " + lastBannerError);
+                    bannerLoaded = false;
+                    Log.w(TAG, "banner no cargo (" + bannerAdView.getPlacementId() + "): " + lastBannerError);
                     if (initialized && !released && bannerRetries < MAX_RETRIES) {
                         long delay = loadRetryDelay(bannerRetries);
                         bannerRetries++;
@@ -468,7 +480,8 @@ public final class UnityAdsManager {
             });
             bannerSlot.removeAllViews();
             bannerSlot.addView(view, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL));
             bannerSlot.setVisibility(View.VISIBLE);
             bannerView = view;
             view.load();
@@ -499,12 +512,23 @@ public final class UnityAdsManager {
     }
 
     /** Al volver: resetea reintentos y recarga lo que el backoff haya agotado. */
-    public static void onActivityResume() {
+    public static void onActivityResume(Activity activity) {
         if (!initialized || released) return;
+        if (bannerView == null && activity != null && bannerSlot != null) setupBanner(activity);
         rewardedRetries = 0;
         interstitialRetries = 0;
         bannerRetries = 0;
-        if (!bannerHiddenByUser) showBanner();
+        if (!bannerHiddenByUser) {
+            showBanner();
+            // Si el SDK agotó los reintentos mientras no había fill/red, volver
+            // al primer plano debe disparar una nueva solicitud del banner.
+            if (bannerView != null && !bannerLoaded && lastBannerError != null) {
+                lastBannerError = null;
+                MAIN.postDelayed(() -> {
+                    if (!released && !bannerHiddenByUser && bannerView != null) bannerView.load();
+                }, 500L);
+            }
+        }
         if (!rewardedReady && !rewardedLoading && !rewardedShowing) loadRewarded();
         if (!interstitialReady && !interstitialLoading && !interstitialShowing) loadInterstitial();
     }
@@ -579,9 +603,14 @@ public final class UnityAdsManager {
                 + ",\"initialized\":" + initialized
                 + ",\"sdkInitialized\":" + sdkInitialized
                 + ",\"testMode\":" + testMode
+                + ",\"consentResolved\":" + consentResolved
+                + ",\"consentAllowsAds\":" + consentAllowsAds
                 + ",\"rewardedReady\":" + rewardedReady
                 + ",\"interstitialReady\":" + interstitialReady
                 + ",\"bannerAttached\":" + (bannerView != null)
+                + ",\"bannerLoaded\":" + bannerLoaded
+                + ",\"bannerViewVisible\":" + (bannerView != null && bannerView.getVisibility() == View.VISIBLE)
+                + ",\"bannerSlotVisible\":" + (bannerSlot != null && bannerSlot.getVisibility() == View.VISIBLE)
                 + ",\"released\":" + released
                 + ",\"loading\":{\"rewarded\":" + rewardedLoading + ",\"interstitial\":" + interstitialLoading + "}"
                 + ",\"showing\":{\"rewarded\":" + rewardedShowing + ",\"interstitial\":" + interstitialShowing + "}"

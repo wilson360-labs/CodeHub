@@ -2,6 +2,8 @@ package com.codehub.app.codesu.ui.engine;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -16,7 +18,10 @@ import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.graphics.Typeface;
 import android.widget.ArrayAdapter;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -76,6 +81,8 @@ public class CodeEngineFragment extends Fragment {
         binding.engineShizukuOpen.setOnClickListener(v -> startEmbeddedRootServer());
         binding.engineShizukuPermission.setOnClickListener(v -> showPairingCodeEntry());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());
+        binding.engineAdbCommand.setOnClickListener(v -> showAdbStartCommand());
+        binding.engineStopServer.setOnClickListener(v -> confirmStopEmbeddedServer());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
@@ -143,6 +150,8 @@ public class CodeEngineFragment extends Fragment {
         boolean alive = CodeSuEmbeddedServer.isConnected();
         boolean authorized = CodeSuEmbeddedServer.isAuthorized();
         if (!alive) {
+            binding.engineStopServer.setVisibility(View.GONE);
+            binding.engineAdbCommand.setEnabled(true);
             binding.engineShizukuStatus.setText(CodeSuWirelessAdb.isPaired(requireContext())
                     ? "CodeService desconectado · hay ADB guardado; toca Conectar tareas para recuperarlo."
                     : "CodeService desconectado · inicia con Root o empareja ADB inalámbrico.");
@@ -153,6 +162,9 @@ public class CodeEngineFragment extends Fragment {
             renderKeepAliveState();
             return;
         }
+        binding.engineAdbCommand.setEnabled(false);
+        binding.engineStopServer.setVisibility(authorized ? View.VISIBLE : View.GONE);
+        binding.engineStopServer.setEnabled(!taskRunning);
         if (authorized) {
             binding.engineShizukuPermission.setText("Volver a emparejar ADB");
             if (ShizukuPlusUtils.isCodeServiceConnected()) {
@@ -214,6 +226,71 @@ public class CodeEngineFragment extends Fragment {
                 showResult(result);
             });
         }, "codesu-embedded-server-root").start();
+    }
+
+    private void showAdbStartCommand() {
+        if (!isAdded() || binding == null) return;
+        String command = CodeSuEmbeddedServer.adbStartCommand(requireContext());
+        TextView commandText = new TextView(requireContext());
+        int padding = Math.round(16 * getResources().getDisplayMetrics().density);
+        commandText.setPadding(padding, padding, padding, padding);
+        commandText.setTypeface(Typeface.MONOSPACE);
+        commandText.setTextIsSelectable(true);
+        commandText.setText(command);
+        ScrollView scroll = new ScrollView(requireContext());
+        scroll.addView(commandText);
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Iniciar CodeSu desde terminal")
+                .setMessage("Conecta el teléfono por ADB y pega este comando en PowerShell:")
+                .setView(scroll)
+                .setPositiveButton("Copiar comando", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) requireContext()
+                            .getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) clipboard.setPrimaryClip(
+                            ClipData.newPlainText("Comando de inicio CodeSu", command));
+                    showResult("Comando ADB copiado. Pégalo en PowerShell con el teléfono conectado.");
+                })
+                .setNegativeButton("Cerrar", null)
+                .show();
+    }
+
+    private void confirmStopEmbeddedServer() {
+        if (!isAdded() || binding == null || taskRunning) return;
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Detener CodeSu")
+                .setMessage("Se desconectarán los motores y se interrumpirán las tareas privilegiadas que estén en curso.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Detener servidor", (dialog, which) -> stopEmbeddedServer())
+                .show();
+    }
+
+    private void stopEmbeddedServer() {
+        if (!isAdded() || binding == null || taskRunning) return;
+        taskRunning = true;
+        binding.engineStopServer.setEnabled(false);
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            String result = ShizukuPlusUtils.stopCodeSuServer();
+            boolean disconnected = false;
+            for (int attempt = 0; attempt < 20 && CodeSuEmbeddedServer.isConnected(); attempt++) {
+                try { Thread.sleep(150L); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            disconnected = !CodeSuEmbeddedServer.isConnected();
+            String finalResult = disconnected ? "Servidor CodeSu detenido."
+                    : "No se confirmó la parada. " + result;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                taskRunning = false;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineStopServer.setEnabled(true);
+                refreshConnection();
+                showResult(finalResult);
+            });
+        }, "codesu-stop-server-ui").start();
     }
 
     private void startSelectedEngine() {

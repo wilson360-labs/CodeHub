@@ -86,6 +86,11 @@ public class SettingsFragment extends Fragment {
         } catch (RuntimeException ignored) {
             // El Binder puede reiniciarse entre disponibilidad y autorización.
         }
+        if (granted && settingsViewModel != null) {
+            Integer selectedMode = settingsViewModel.getKillerMode().getValue();
+            if (selectedMode == null || selectedMode != 3)
+                settingsViewModel.setKillerMode(3);
+        }
         if (!available) {
             binding.shizukuStatus.setText("Servidor CodeSu detenido. Inícialo desde Motor CodeSu con Root o ADB.");
             binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));

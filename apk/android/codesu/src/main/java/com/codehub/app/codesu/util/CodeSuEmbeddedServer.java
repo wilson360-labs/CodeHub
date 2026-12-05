@@ -68,10 +68,18 @@ public final class CodeSuEmbeddedServer {
     private static String serverCommand(Context context, boolean detached) {
         String apk = quote(context.getApplicationInfo().sourceDir);
         String nativeDir = quote(context.getApplicationInfo().nativeLibraryDir);
-        return "CLASSPATH=" + apk + " app_process -Djava.class.path=" + apk
+        String launch = "CLASSPATH=" + apk + " /system/bin/app_process -Djava.class.path=" + apk
                 + " -Dshizuku.library.path=" + nativeDir
-                + " /system/bin --nice-name=codehub_codesu_server " + SERVER_MAIN
-                + (detached ? " >/data/local/tmp/codesu-server-root.log 2>&1 </dev/null &" : "");
+                + " /system/bin --nice-name=codehub_codesu_server " + SERVER_MAIN;
+        return detached
+                ? "(trap '' HUP; " + launch
+                    + " >/data/local/tmp/codesu-server-root.log 2>&1 </dev/null &)"
+                : launch;
+    }
+
+    /** Comando que se puede pegar en PowerShell con ADB conectado al teléfono. */
+    public static String adbStartCommand(Context context) {
+        return "adb shell \"" + serverCommand(context, true) + "\"";
     }
 
     private static boolean awaitBinder() throws InterruptedException {

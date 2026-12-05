@@ -24,6 +24,8 @@ interface IKillAppService {
 
     String clearAppCacheShell(String pkgName, String user, long estimatedCacheBytes);
 
+    String stopCodeSuServer();
+
     String freeStorageAndNotify();
 
     String trimCaches(long bytes);

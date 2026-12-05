@@ -196,6 +196,32 @@ public class ShizukuUserService extends IKillAppService.Stub {
         return tryBinderDeleteCache(pkgName, userId);
     }
 
+    /** Detiene únicamente el servidor CodeSu que inició este módulo. */
+    @Override
+    public String stopCodeSuServer() {
+        try {
+            Thread stopper = new Thread(() -> {
+                try {
+                    Thread.sleep(400L); // Permite que el cliente reciba la respuesta AIDL.
+                    Process stop = new ProcessBuilder("/system/bin/sh", "-c",
+                            "for pid in $(pidof codehub_codesu_server 2>/dev/null); do "
+                                    + "/system/bin/kill -TERM \"$pid\" 2>/dev/null; done")
+                            .redirectErrorStream(true).start();
+                    stop.waitFor(2L, java.util.concurrent.TimeUnit.SECONDS);
+                    stop.destroy();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } catch (Exception ignored) { }
+            }, "codesu-stop-server");
+            stopper.setDaemon(true);
+            stopper.start();
+            return "Parada del servidor CodeSu solicitada.";
+        } catch (RuntimeException error) {
+            return "No se pudo detener CodeSu: "
+                    + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+        }
+    }
+
     @Override
     public String freeStorageAndNotify() {
         // Antes pedía 1 TB de espacio libre: eso dispara una purga desbocada del
