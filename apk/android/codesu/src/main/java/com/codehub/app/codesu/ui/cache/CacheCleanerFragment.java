@@ -103,6 +103,7 @@ public class CacheCleanerFragment extends Fragment {
         binding.codesuUsageAccessButton.setOnClickListener(v -> openUsageAccessSettings());
         binding.codesuCacheCleanButton.setOnClickListener(v -> onPrimaryAction());
         binding.codesuJunkButton.setOnClickListener(v -> scanJunkAndConfirm());
+        binding.codesuEngineDiagButton.setOnClickListener(v -> showEngineDiagnostics());
         binding.codesuCacheEngineShizuku.setOnClickListener(v -> configureEngine(ENGINE_SHIZUKU));
         binding.codesuCacheEngineAccessibility.setOnClickListener(v -> configureEngine(ENGINE_ACCESSIBILITY));
         binding.codesuCacheEngineAction.setOnClickListener(v -> showEngineSetupChooser());
@@ -944,6 +945,37 @@ public class CacheCleanerFragment extends Fragment {
                 Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show();
                 measurementStale = true;
                 scheduleAutoRefresh();
+            });
+        });
+    }
+
+    // ---------------- Diagnóstico de Cache Engine ----------------
+
+    private void showEngineDiagnostics() {
+        if (binding == null) return;
+        binding.codesuEngineDiagButton.setEnabled(false);
+        binding.codesuEngineDiagButton.setText("Diagnosticando…");
+        final Context appContext = requireContext().getApplicationContext();
+        App.executorService.execute(() -> {
+            JSONObject probe = ShizukuPlusUtils.engineProbe();
+            String log = com.codehub.app.codesu.engine.EngineLog.tail(appContext, 6000);
+            String report;
+            try { report = probe.toString(2); } catch (Exception e) { report = probe.toString(); }
+            final String full = "== Dispositivo ==\n" + report + "\n\n== Bitácora ==\n" + log;
+            runOnUi(() -> {
+                binding.codesuEngineDiagButton.setEnabled(true);
+                binding.codesuEngineDiagButton.setText("Diagnóstico del motor");
+                new AlertDialog.Builder(requireContext())
+                        .setTitle("Diagnóstico de Cache Engine")
+                        .setMessage(full)
+                        .setNegativeButton("Cerrar", null)
+                        .setPositiveButton("Copiar", (d, w) -> {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Cache Engine", full));
+                            Toast.makeText(requireContext(), "Diagnóstico copiado", Toast.LENGTH_SHORT).show();
+                        })
+                        .show();
             });
         });
     }

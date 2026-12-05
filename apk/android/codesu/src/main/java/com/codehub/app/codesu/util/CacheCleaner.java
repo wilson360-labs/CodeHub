@@ -305,7 +305,7 @@ public final class CacheCleaner {
                 || packageName.startsWith("org.chromium.webview_shell");
     }
 
-    private static Set<String> getProtectedPackages(Context context) {
+    public static Set<String> getProtectedPackages(Context context) {
         Set<String> result = new HashSet<>(PROTECTED_PACKAGES);
         PackageManager pm = context.getPackageManager();
         try {
@@ -342,12 +342,7 @@ public final class CacheCleaner {
         return CodeSuEmbeddedServer.isAuthorized();
     }
 
-    /**
-     * Limpieza por app con CodeService. Usa la misma operación que la app de
-     * referencia "Cache Cleaner" (IPackageManager por Shizuku), con los topes que a
-     * esa app le faltan: plan acotado, pausas entre apps, parada por calor/batería
-     * y duración máxima de la tanda.
-     */
+    /** Compatibilidad para llamadores antiguos: toda limpieza privilegiada usa Cache Engine. */
     public static ClearResult clearEligibleCaches(Context context, List<CacheAppInfo> apps, ProgressListener listener)
             throws Exception {
         return clearEligibleCaches(context, apps, listener, null);
@@ -356,139 +351,7 @@ public final class CacheCleaner {
     public static ClearResult clearEligibleCaches(Context context, List<CacheAppInfo> apps,
                                                     ProgressListener listener,
                                                     CancellationCheck cancellation) throws Exception {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
-            throw new IllegalStateException("La limpieza selectiva con protección de apps requiere Android 11 o posterior.");
-        if (!isShizukuReady()) throw new SecurityException("CodeService no está activo o CodeHub no tiene autorización.");
-        if (!ShizukuPlusUtils.startCodeSuService()) {
-            String detail = ShizukuPlusUtils.getLastServiceError().trim();
-            throw new IllegalStateException(detail.isEmpty()
-                    ? "CodeService no pudo iniciar su servicio AIDL de tareas."
-                    : "CodeService no pudo iniciar su servicio AIDL de tareas: " + detail);
-        }
-        String blocked = CacheSafety.blockingReason(context);
-        if (blocked != null) throw new IllegalStateException(blocked);
-
-        Set<String> protectedPackages = getProtectedPackages(context);
-        List<CacheAppInfo> targets = new ArrayList<>();
-        for (CacheAppInfo app : buildCleanupPlan(apps)) {
-            if (protectedPackages.contains(app.packageName)) continue;
-            if (CacheSafety.isCritical(app.packageName)) continue;
-            targets.add(app);
-        }
-        if (targets.isEmpty()) return new ClearResult(0, 0, 0L, 0, 0L, "");
-        long targetBytes = 0L;
-        for (CacheAppInfo target : targets) targetBytes += target.cacheBytes;
-
-        int success = 0;
-        int failure = 0;
-        int unmeasured = 0;
-        List<String> failures = new ArrayList<>();
-
-        // CodeService procesa cada paquete por su AIDL. No ejecutar primero el
-        // recorte global: añade hasta 36 s de espera y vuelve a tocar las mismas apps.
-        long[] freedRef = new long[]{0L};
-        int[] unmeasuredRef = new int[]{0};
-        long startedAt = android.os.SystemClock.elapsedRealtime();
-        for (int index = 0; index < targets.size(); index++) {
-            if (cancellation != null && cancellation.isCancelled())
-                throw new InterruptedException("Limpieza cancelada por el usuario.");
-            if (android.os.SystemClock.elapsedRealtime() - startedAt > CacheSafety.MAX_RUN_MS) {
-                failures.add("Tanda detenida al alcanzar el límite de tiempo de seguridad.");
-                break;
-            }
-            String blockedNow = CacheSafety.blockingReason(context);
-            if (blockedNow != null) {
-                failures.add(blockedNow);
-                break;
-            }
-            CacheAppInfo target = targets.get(index);
-            boolean cleared;
-            String[] clearDetail = new String[]{""};
-            try {
-                cleared = clearOneAppZipStyle(context, target, listener, index, targets.size(), freedRef,
-                        unmeasuredRef, cancellation, clearDetail);
-            } catch (InterruptedException ie) {
-                throw ie;
-            } catch (Exception e) {
-                cleared = false;
-            }
-            if (cleared) {
-                success++;
-            } else {
-                failure++;
-                if (failures.size() < 5) failures.add(target.label + " (" + target.packageName + "): "
-                        + (clearDetail[0].isEmpty()
-                        ? "Package Manager no mostró una reducción de caché medible."
-                        : clearDetail[0]));
-                if (listener != null) listener.onProgress(index + 1, targets.size(), target.packageName,
-                        true, false, freedRef[0], unmeasuredRef[0]);
-            }
-            if (index + 1 < targets.size()) {
-                if (cancellation != null && cancellation.isCancelled())
-                    throw new InterruptedException("Limpieza cancelada por el usuario.");
-                // Pausa proporcional al tamaño: deja que el sistema recupere IO y CPU.
-                long pause = CacheSafety.pauseFor(target.cacheBytes);
-                try { Thread.sleep(pause); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw ie; }
-            }
-        }
-        long verifiedFreed = freedRef[0];
-        unmeasured = unmeasuredRef[0];
-        String failureSummary = android.text.TextUtils.join("\n", failures);
-        return new ClearResult(success, failure, verifiedFreed, unmeasured, targetBytes, failureSummary);
-    }
-
-    /**
-     * Limpieza profunda por app, todo vía CodeService (AIDL):
-     * 1) pm clear --cache-only + borrado físico de la caché externa, midiendo bytes reales;
-     * 2) si StorageStats no baja, repite con force-stop (libera archivos abiertos).
-     * Solo se marca como completada si hay una reducción medida o bytes borrados comprobados
-     * en disco. Si no, se informa el motivo real y la app queda para Accesibilidad.
-     */
-    private static boolean clearOneAppZipStyle(Context context, CacheAppInfo target, ProgressListener listener,
-                                               int index, int total, long[] verifiedFreedRef, int[] unmeasuredRef,
-                                               CancellationCheck cancellation, String[] clearDetail) throws InterruptedException {
-        if (cancellation != null && cancellation.isCancelled())
-            throw new InterruptedException("Limpieza cancelada por el usuario.");
-        long start = Math.max(0L, target.cacheBytes);
-        try { start = Math.max(start, queryCacheBytes(context, target.packageName)); } catch (Exception ignored) { }
-        if (listener != null) listener.onProgress(index, total, target.packageName, false, false, verifiedFreedRef[0], unmeasuredRef[0]);
-
-        long extFreedTotal = 0L;
-        String lastPm = "";
-        boolean dropped = false;
-        for (int pass = 0; pass < 2 && !dropped; pass++) {
-            JSONObject r = ShizukuPlusUtils.deepClearApp(target.packageName, pass == 1);
-            if (cancellation != null && cancellation.isCancelled()) throw new InterruptedException("Limpieza cancelada por el usuario.");
-            String error = r.optString("error", "");
-            if (!error.isEmpty()) {
-                clearDetail[0] = error;
-                if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false, verifiedFreedRef[0], unmeasuredRef[0]);
-                return false;
-            }
-            extFreedTotal += Math.max(0L, r.optLong("extFreed", 0L));
-            String pm = r.optString("pm", "");
-            lastPm = pm.isEmpty() ? "Success" : pm;
-            long[] delays = pass == 0 ? new long[]{400L, 800L, 1_200L, 1_600L, 2_000L, 2_000L}
-                    : new long[]{600L, 1_000L, 1_500L, 2_000L, 3_000L, 3_000L};
-            dropped = awaitAndVerifyDrop(context, target.packageName, start, cancellation, delays);
-        }
-
-        long now = start;
-        try { now = queryCacheBytes(context, target.packageName); } catch (Exception ignored) { }
-        long statsFreed = Math.max(0L, start - now);
-        long freed = Math.max(statsFreed, extFreedTotal);
-        if (!dropped && extFreedTotal <= 0L) {
-            clearDetail[0] = "Package Manager respondió \"" + lastPm + "\" pero la caché sigue en "
-                    + formatBytes(now) + " (antes " + formatBytes(start) + "). La app la regenera o la bloquea; "
-                    + "esta app queda para el motor de Accesibilidad.";
-            if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, false,
-                    verifiedFreedRef[0], unmeasuredRef[0]);
-            return false;
-        }
-        verifiedFreedRef[0] += freed;
-        if (freed <= 0L) unmeasuredRef[0]++;
-        if (listener != null) listener.onProgress(index + 1, total, target.packageName, true, true, verifiedFreedRef[0], unmeasuredRef[0]);
-        return true;
+        return com.codehub.app.codesu.engine.CacheEngine.run(context, apps, listener, cancellation);
     }
 
     public static String formatBytes(long bytes) {
@@ -496,38 +359,6 @@ public final class CacheCleaner {
         if (bytes < 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0);
         if (bytes < 1024L * 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0);
         return String.format(java.util.Locale.ROOT, "%.2f GB", bytes / 1073741824.0);
-    }
-
-    private static boolean awaitAndVerifyDrop(Context context, String packageName, long initialBytes,
-                                              CancellationCheck cancellation, long[] delaysMs)
-            throws InterruptedException {
-        if (initialBytes <= 0L) return false;
-        for (long delayMs : delaysMs) {
-            if (cancellation != null && cancellation.isCancelled())
-                throw new InterruptedException("Limpieza cancelada por el usuario.");
-            try { Thread.sleep(delayMs); }
-            catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw interrupted;
-            }
-            try {
-                long current = queryCacheBytes(context, packageName);
-                if (current < initialBytes || current <= 4096L) return true;
-            } catch (Exception ignored) { }
-        }
-        return false;
-    }
-
-    private static void recordCleared(Context context, CacheAppInfo target, long start,
-                                      long[] verifiedFreedRef, int[] unmeasuredRef) {
-        try {
-            long now = queryCacheBytes(context, target.packageName);
-            long freed = Math.max(0L, start - now);
-            verifiedFreedRef[0] += freed;
-            if (freed == 0L) unmeasuredRef[0]++;
-        } catch (Exception ignored) {
-            unmeasuredRef[0]++;
-        }
     }
 
     /** Limpia apps de usuario y de sistema, excepto paquetes críticos/protegidos. */
@@ -538,22 +369,20 @@ public final class CacheCleaner {
     }
 
     /**
-     * Plan de una tanda. Tope de apps y de bytes para que el sistema pueda
-     * absorber el trabajo sin congelarse ni provocar un reinicio.
+     * Plan de Cache Engine: TODAS las apps con más de 1 MB de caché que no sean críticas
+     * ni estén protegidas, de mayor a menor. La seguridad ya no depende de topes de apps o
+     * bytes: Cache Engine procesa por lotes con pausas y se detiene por calor o batería.
      */
     public static List<CacheAppInfo> buildCleanupPlan(List<CacheAppInfo> apps) {
         List<CacheAppInfo> plan = new ArrayList<>();
         if (apps == null) return plan;
         Set<String> seen = new HashSet<>();
-        long total = 0L;
         for (CacheAppInfo app : apps) {
             if (!isDeepCleanCandidate(app)) continue;
             if (!seen.add(app.packageName)) continue;
-            if (!plan.isEmpty() && total + app.cacheBytes > CacheSafety.MAX_BYTES_PER_RUN) break;
             plan.add(app);
-            total += app.cacheBytes;
-            if (plan.size() >= CacheSafety.MAX_APPS_PER_RUN) break;
         }
+        java.util.Collections.sort(plan, (a, b) -> Long.compare(b.cacheBytes, a.cacheBytes));
         return plan;
     }
 
@@ -603,7 +432,7 @@ public final class CacheCleaner {
         public final int unmeasuredApps;
         public final long targetBytes;
         public final String failureSummary;
-        ClearResult(int cleared, int failed, long verifiedFreedBytes, int unmeasuredApps, long targetBytes,
+        public ClearResult(int cleared, int failed, long verifiedFreedBytes, int unmeasuredApps, long targetBytes,
                     String failureSummary) {
             this.cleared = cleared;
             this.failed = failed;

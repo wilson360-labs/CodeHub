@@ -44,7 +44,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Limpieza de caché"
+                    android:text="Cache Engine"
                     android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
@@ -117,6 +117,19 @@
                 android:layout_marginTop="8dp"
                 android:minHeight="40dp"
                 android:text="Eliminar basura (escaneo real)"
+                android:textAllCaps="false"
+                android:textColor="@color/codesu_accent_text"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/codesu_accent_text" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/codesu_engine_diag_button"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="40dp"
+                android:text="Diagnóstico del motor"
                 android:textAllCaps="false"
                 android:textColor="@color/codesu_accent_text"
                 app:cornerRadius="12dp"

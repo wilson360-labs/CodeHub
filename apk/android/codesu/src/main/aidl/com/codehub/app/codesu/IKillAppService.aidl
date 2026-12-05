@@ -50,4 +50,10 @@ interface IKillAppService {
 
     /** Borra las categorías indicadas (ids separados por coma). Devuelve JSON con bytes liberados reales. */
     String cleanJunk(int userId, String idsCsv);
+
+    /** Diagnóstico real del dispositivo para Cache Engine (JSON). */
+    String engineProbe();
+
+    /** Pide al sistema liberar exactamente "extraBytes" más que el espacio libre actual (acotado). "" = OK. */
+    String trimCachesBy(long extraBytes);
 }

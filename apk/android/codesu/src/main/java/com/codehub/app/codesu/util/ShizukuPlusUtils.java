@@ -100,7 +100,8 @@ public class ShizukuPlusUtils {
                 // 10: enruta la limpieza por ShizukuBinderWrapper desde el manager.
                 // 11: AIDL clearAppCacheWithFallback (binder + pm clear --cache-only).
                 // 12: AIDL deepClearApp / scanJunk / cleanJunk (medición real en disco).
-                .version(12);
+                // 13: Cache Engine: engineProbe y trimCachesBy.
+                .version(13);
     }
 
     public static boolean checkShizuku() {
@@ -387,6 +388,27 @@ public class ShizukuPlusUtils {
         } catch (Exception e) {
             return errorJson("No se pudo limpiar la basura: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        }
+    }
+
+    public static org.json.JSONObject engineProbe() {
+        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
+        try {
+            return parseJson(killAppService.engineProbe(), "CodeService no devolvió diagnóstico.");
+        } catch (Exception e) {
+            return errorJson("No se pudo diagnosticar: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        }
+    }
+
+    /** Recorte global acotado: libera "extraBytes" por encima del espacio libre actual. "" = OK. */
+    public static String trimCachesBy(long extraBytes) {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        try {
+            String result = killAppService.trimCachesBy(extraBytes);
+            return result == null ? "" : result;
+        } catch (Exception e) {
+            return "trim-caches: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
 

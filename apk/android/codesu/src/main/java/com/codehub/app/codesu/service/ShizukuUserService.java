@@ -232,7 +232,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
         }
     }
 
-    /** Rechaza rutas fuera del usuario y cualquier enlace en los directorios padre. */
+    /** Rechaza destinos fuera del almacenamiento del usuario y enlaces en cualquier padre. */
     private static boolean isSafeStoragePath(File storageRoot, File target) {
         try {
             File root = storageRoot.getAbsoluteFile();
@@ -309,7 +309,11 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 out.put("forceStop", stop);
                 try { Thread.sleep(400L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
-            String pm = deleteCacheViaCommand(pkgName, userId);
+            String pmRaw = runCommand(new String[]{"/system/bin/cmd", "package", "clear", "--cache-only",
+                    "--user", String.valueOf(userId), pkgName}, true, 30_000L);
+            String pm = pmRaw.toLowerCase(Locale.ROOT).contains("success") ? ""
+                    : "pm clear --cache-only: " + (pmRaw.isEmpty() ? "sin respuesta" : pmRaw);
+            out.put("pmRaw", pmRaw);
             String binder = "";
             if (!pm.isEmpty()) binder = deleteCacheViaBinder(pkgName, userId);
             long[] wiped = extCacheSafe ? wipeContents(extCache, 0) : new long[]{0L, 0L};
@@ -361,6 +365,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
             case "thumbnails": {
                 File storageRoot = new File(root);
                 for (String[] rel : JUNK_THUMB_DIRS) {
+                    if (SystemClock.elapsedRealtime() > deadline) break;
                     File dir = new File(storageRoot, rel[0].substring(1));
                     if (!dir.isDirectory() || !isSafeStoragePath(storageRoot, dir)) continue;
                     if (delete) { long[] w = wipeContents(dir, 0); bytes += w[0]; files += w[1]; }
@@ -375,6 +380,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 File[] list = downloadDir.listFiles();
                 if (list == null) break;
                 for (File f : list) {
+                    if (SystemClock.elapsedRealtime() > deadline) break;
                     if (!f.isFile() || !isSafeStoragePath(storageRoot, f)) continue;
                     if (now - f.lastModified() < 24L * 60L * 60L * 1000L) continue; // descarga posiblemente activa
                     String lower = f.getName().toLowerCase(Locale.ROOT);
@@ -394,6 +400,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 File[] list = downloadDir.listFiles();
                 if (list == null) break;
                 for (File f : list) {
+                    if (SystemClock.elapsedRealtime() > deadline) break;
                     if (!f.isFile() || !isSafeStoragePath(storageRoot, f)) continue;
                     if (now - f.lastModified() < 30L * 24L * 60L * 60L * 1000L) continue;
                     if (!f.getName().toLowerCase(Locale.ROOT).endsWith(".apk")) continue;
@@ -464,6 +471,57 @@ public class ShizukuUserService extends IKillAppService.Stub {
             try { out.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
             catch (Exception ignored) { }
             return out.toString();
+        }
+    }
+
+
+    private long lastEngineTrimAt = 0L;
+
+    @Override
+    public String engineProbe() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            HiddenApiHelper.ensureExemptions();
+            o.put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
+            o.put("android", android.os.Build.VERSION.RELEASE + " (sdk " + android.os.Build.VERSION.SDK_INT + ")");
+            o.put("uid", android.os.Process.myUid());
+            o.put("cacheOnlyCommand", runCommand(new String[]{"/system/bin/cmd", "package", "clear",
+                    "--cache-only", "--user", "0", "com.invalid.cacheengine.probe"}, true, 8_000L));
+            String[] names = new File(extRoot(0) + "/Android/data").list();
+            o.put("androidDataVisible", names == null ? -1 : names.length);
+            boolean found = false;
+            String types = "";
+            try {
+                Class<?> sm = Class.forName("android.os.ServiceManager");
+                IBinder binder = (IBinder) sm.getMethod("getService", String.class).invoke(null, "package");
+                Object pm = Class.forName("android.content.pm.IPackageManager$Stub")
+                        .getMethod("asInterface", IBinder.class).invoke(null, binder);
+                for (Method m : HiddenApiHelper.findMethods(pm, "deleteApplicationCacheFilesAsUser")) {
+                    found = true;
+                    types = java.util.Arrays.toString(m.getParameterTypes());
+                }
+            } catch (Throwable t) { types = "error: " + t; }
+            o.put("binderMethod", found ? types : "no disponible " + types);
+            o.put("freeBytes", new android.os.StatFs("/data").getAvailableBytes());
+        } catch (Throwable e) {
+            try { o.put("error", e.toString()); } catch (Exception ignored) { }
+        }
+        return o.toString();
+    }
+
+    @Override
+    public String trimCachesBy(long extraBytes) {
+        long now = SystemClock.elapsedRealtime();
+        if (lastEngineTrimAt > 0L && now - lastEngineTrimAt < 60_000L)
+            return "Recorte en enfriamiento (60 s entre recortes).";
+        try {
+            long extra = CacheSafety.clampTrimBytes(extraBytes);
+            long desired = new android.os.StatFs("/data").getAvailableBytes() + extra;
+            lastEngineTrimAt = now;
+            return runCommand(new String[]{"/system/bin/cmd", "package", "trim-caches", String.valueOf(desired)},
+                    false, 90_000L);
+        } catch (Throwable e) {
+            return "trim-caches: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
 

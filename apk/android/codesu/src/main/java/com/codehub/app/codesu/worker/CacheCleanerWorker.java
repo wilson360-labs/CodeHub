@@ -75,8 +75,8 @@ public final class CacheCleanerWorker extends Worker {
 
             SharedPreferences livePrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             livePrefs.edit().putString(KEY_RESULTS, "[]").apply();
-            publish(5, "CodeService", "Usando la medición visible", 0, eligible, 0L, 0L);
-            CacheCleaner.ClearResult result = CacheCleaner.clearEligibleCaches(context, apps,
+            publish(5, "Cache Engine", "Leyendo " + eligible + " apps con más de 1 MB", 0, eligible, 0L, 0L);
+            CacheCleaner.ClearResult result = com.codehub.app.codesu.engine.CacheEngine.run(context, apps,
                     (completed, total, packageName, finished, accepted, freed, unmeasured) -> {
                         int percent = total == 0 ? 95 : 5 + (int) (completed * 90L / total);
                         String phase;
@@ -114,8 +114,10 @@ public final class CacheCleanerWorker extends Worker {
                             ? (result.cleared == 0 ? "Package Manager no confirmó ninguna limpieza." : "")
                             : result.failureSummary)
                     .build();
-            publish(100, result.failed == 0 ? "Limpieza completada" : "Tanda detenida tras un error",
-                    result.cleared + " apps confirmadas por Package Manager", result.cleared, result.failed,
+            publish(100, result.failed == 0 ? "Cache Engine completado" : "Cache Engine terminó con apps pendientes",
+                    result.cleared + " apps limpias · espacio libre real +"
+                            + CacheCleaner.formatBytes(com.codehub.app.codesu.engine.CacheEngine.lastDeviceFreedBytes),
+                    result.cleared, result.failed,
                     result.verifiedFreedBytes, result.targetBytes);
             return result.cleared == 0 ? Result.failure(output) : Result.success(output);
         } catch (InterruptedException e) {
