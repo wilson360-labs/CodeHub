@@ -311,7 +311,7 @@
   box-shadow: none;
 }
 .product-slide.is-active .product-shot { border-color: var(--product-line-2); }
-.product-shot img { display: none; width: 100%; height: 100%; max-width: 100%; object-fit: cover; }
+.product-shot img { display: none; width: 100%; height: 100%; max-width: 100%; object-fit: contain; background: var(--product-ink); }
 .product-slide.has-image .product-shot img { display: block; }
 .product-slide.has-image .product-shot-empty { display: none; }
 .product-shot-empty {

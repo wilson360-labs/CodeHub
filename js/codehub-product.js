@@ -63,6 +63,11 @@
       var image = slide.querySelector('img');
       var url = (slide.getAttribute('data-image-url') || '').trim();
       if (url && image) {
+        image.referrerPolicy = 'no-referrer';
+        image.decoding = 'async';
+        // La imagen está oculta (display:none) hasta que carga; con lazy el
+        // navegador nunca la solicita y el carrusel se queda en el placeholder.
+        image.loading = 'eager';
         image.src = url;
         image.addEventListener('load', function () { slide.classList.add('has-image'); });
         image.addEventListener('error', function () { slide.classList.remove('has-image'); });
