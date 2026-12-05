@@ -63,6 +63,7 @@ public class App {
         if (database != null)
             return;
         context = appContext.getApplicationContext();
+        com.codehub.app.codesu.util.HiddenApiHelper.ensureExemptions();
         database = Room.databaseBuilder(context, Database.class, "database").build();
         settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
         executorService = Executors.newSingleThreadExecutor();

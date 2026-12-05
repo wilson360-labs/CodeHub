@@ -98,7 +98,8 @@ public class ShizukuPlusUtils {
                 // 8: la interfaz AIDL añadió get/setSystemSetting y forceDeviceIdle.
                 // 9: recrea instancias previas que iniciaban toda la app anfitriona.
                 // 10: enruta la limpieza por ShizukuBinderWrapper desde el manager.
-                .version(10);
+                // 11: AIDL clearAppCacheWithFallback (binder + pm clear --cache-only).
+                .version(11);
     }
 
     public static boolean checkShizuku() {
@@ -271,9 +272,27 @@ public class ShizukuPlusUtils {
             if (!completed.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS))
                 return "CodeService no completó la solicitud Shizuku dentro de "
                         + (timeoutMs / 1000L) + " s.";
-            return result.get();
+            String primary = result.get();
+            if (primary == null || primary.isEmpty()) return "";
+            if (primary.contains("protegido")) return primary;
+            // Ruta alterna 100 % por el AIDL de CodeService (binder + pm clear --cache-only).
+            String fallback = clearAppCacheWithFallback(packageName);
+            return fallback.isEmpty() ? "" : primary + " | " + fallback;
         } catch (android.os.RemoteException e) {
             return "CodeService perdió la conexión durante la solicitud: " + describe(e);
+        }
+    }
+
+    private static String clearAppCacheWithFallback(String packageName) {
+        IKillAppService service = killAppService;
+        if (service == null) return "CodeService no está conectado.";
+        try {
+            String result = service.clearAppCacheWithFallback(packageName,
+                    android.os.Process.myUid() / 100_000);
+            return result == null ? "CodeService no devolvió resultado." : result;
+        } catch (Exception e) {
+            return "CodeService no pudo ejecutar la ruta alterna: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
 
@@ -293,6 +312,7 @@ public class ShizukuPlusUtils {
             return "Paquete protegido por seguridad.";
         if (!checkShizuku()) return "CodeHub perdió la autorización de Shizuku.";
         try {
+            HiddenApiHelper.ensureExemptions();
             IBinder rawPackageService = SystemServiceHelper.getSystemService("package");
             if (rawPackageService == null) return "Package Manager no está disponible.";
             IBinder wrappedPackageService = new ShizukuBinderWrapper(rawPackageService);
@@ -300,8 +320,8 @@ public class ShizukuPlusUtils {
             java.lang.reflect.Method asInterface = stub.getMethod("asInterface", IBinder.class);
             Object packageManager = asInterface.invoke(null, wrappedPackageService);
             if (packageManager == null) return "No se pudo obtener IPackageManager vía Shizuku.";
-            for (java.lang.reflect.Method method : packageManager.getClass().getMethods()) {
-                if (!"deleteApplicationCacheFilesAsUser".equals(method.getName())) continue;
+            for (java.lang.reflect.Method method :
+                    HiddenApiHelper.findMethods(packageManager, "deleteApplicationCacheFilesAsUser")) {
                 Class<?>[] parameters = method.getParameterTypes();
                 if (parameters.length != 3 || parameters[0] != String.class || parameters[1] != int.class)
                     continue;

@@ -35,4 +35,7 @@ interface IKillAppService {
     String setSystemSetting(String namespace, String key, String value);
 
     String forceDeviceIdle(boolean force);
+
+    /** Borra solo la caché con IPackageManager y, si falla, con "pm clear --cache-only". "" = OK. */
+    String clearAppCacheWithFallback(String pkgName, int userId);
 }

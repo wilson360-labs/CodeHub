@@ -51,6 +51,9 @@ dependencies {
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
     implementation("org.conscrypt:conscrypt-android:2.7.0")
+    // Desbloquea IPackageManager.deleteApplicationCacheFilesAsUser (API oculta) en el
+    // proceso de CodeHub; es el mismo bypass que usa la app de referencia Cache-Cleaner.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 
     implementation("androidx.room:room-runtime:2.8.4")
     annotationProcessor("androidx.room:room-compiler:2.8.4")

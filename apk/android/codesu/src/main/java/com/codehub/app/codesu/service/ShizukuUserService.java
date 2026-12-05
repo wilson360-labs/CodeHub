@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import com.codehub.app.codesu.ICacheClearCallback;
 import com.codehub.app.codesu.IKillAppService;
 import com.codehub.app.codesu.util.CacheSafety;
+import com.codehub.app.codesu.util.HiddenApiHelper;
 
 /**
  * UserService de CodeSu que corre como shell en el proceso de Shizuku.
@@ -146,12 +147,21 @@ public class ShizukuUserService extends IKillAppService.Stub {
         catch (android.os.RemoteException ignored) { }
     }
 
-    /** Limpia caché por binder IPackageManager (vía ServiceManager en proceso Shizuku/shell). */
+    /** Binder IPackageManager y, si no está disponible o falla, "pm clear --cache-only". */
     private String tryBinderDeleteCache(String pkgName, int userId) {
         if (pkgName == null || !pkgName.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
             return "Nombre de paquete no válido.";
         if (userId < 0) return "Identificador de usuario no válido.";
+        String binderError = deleteCacheViaBinder(pkgName, userId);
+        if (binderError.isEmpty()) return "";
+        String shellError = deleteCacheViaCommand(pkgName, userId);
+        if (shellError.isEmpty()) return "";
+        return binderError + " | " + shellError;
+    }
+
+    private String deleteCacheViaBinder(String pkgName, int userId) {
         try {
+            HiddenApiHelper.ensureExemptions();
             Class<?> sm = Class.forName("android.os.ServiceManager");
             Method getService = sm.getMethod("getService", String.class);
             IBinder binder = (IBinder) getService.invoke(null, "package");
@@ -160,16 +170,11 @@ public class ShizukuUserService extends IKillAppService.Stub {
             Method asInterface = stub.getMethod("asInterface", IBinder.class);
             Object pm = asInterface.invoke(null, binder);
             if (pm == null) return "No se pudo obtener IPackageManager.";
-            for (Method m : pm.getClass().getMethods()) {
-                if (!"deleteApplicationCacheFilesAsUser".equals(m.getName())) continue;
+            for (Method m : HiddenApiHelper.findMethods(pm, "deleteApplicationCacheFilesAsUser")) {
                 Class<?>[] p = m.getParameterTypes();
-                if (p.length != 3 || p[0] != String.class || p[1] != int.class
-                        || !android.os.IInterface.class.isAssignableFrom(p[2])) continue;
+                if (p.length != 3 || p[0] != String.class || p[1] != int.class) continue;
                 try {
                     m.setAccessible(true);
-                    // Keep the compatibility path identical to Cache-Cleaner's
-                    // API call. Its production path is ShizukuBinderWrapper in
-                    // the app process (clearAppCacheAsync above).
                     m.invoke(pm, pkgName, userId, null);
                     return "";
                 } catch (InvocationTargetException ite) {
@@ -178,9 +183,23 @@ public class ShizukuUserService extends IKillAppService.Stub {
                 }
             }
             return "deleteApplicationCacheFilesAsUser(String, int, observer) no disponible";
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return "binder: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
+    }
+
+    /** Ruta alterna de la app de referencia: solo caché, nunca datos ni cuentas. */
+    private String deleteCacheViaCommand(String pkgName, int userId) {
+        String out = runCommand(new String[]{"/system/bin/cmd", "package", "clear", "--cache-only",
+                "--user", String.valueOf(userId), pkgName}, true, 30_000L);
+        if (out.toLowerCase(java.util.Locale.ROOT).contains("success")) return "";
+        return "pm clear --cache-only: " + (out.isEmpty() ? "sin respuesta" : out);
+    }
+
+    @Override
+    public String clearAppCacheWithFallback(String pkgName, int userId) {
+        if (isProtectedCacheTarget(pkgName)) return "Paquete protegido por seguridad.";
+        return tryBinderDeleteCache(pkgName, userId);
     }
 
     @Override
@@ -350,6 +369,10 @@ public class ShizukuUserService extends IKillAppService.Stub {
 
     /** Comando corto y acotado para CodeEngine; salida máxima 240 caracteres. */
     private String runShortCommand(String[] command, boolean returnOutput) {
+        return runCommand(command, returnOutput, 8_000L);
+    }
+
+    private String runCommand(String[] command, boolean returnOutput, long timeoutMs) {
         Process process = null;
         try {
             process = new ProcessBuilder(command).redirectErrorStream(true).start();
@@ -365,7 +388,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
             }, "codesu-engine-command");
             reader.setDaemon(true);
             reader.start();
-            long deadline = SystemClock.elapsedRealtime() + 8_000L;
+            long deadline = SystemClock.elapsedRealtime() + timeoutMs;
             boolean finished = false;
             while (SystemClock.elapsedRealtime() < deadline) {
                 try {
@@ -379,7 +402,7 @@ public class ShizukuUserService extends IKillAppService.Stub {
             }
             if (!finished) {
                 destroyProcessTree(running);
-                return "El comando superó 8 s";
+                return "El comando superó " + (timeoutMs / 1000L) + " s";
             }
             try { reader.join(500L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             int exit = -1;

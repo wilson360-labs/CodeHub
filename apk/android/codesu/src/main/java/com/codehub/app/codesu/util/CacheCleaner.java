@@ -481,7 +481,8 @@ public final class CacheCleaner {
                 throw interrupted;
             }
             try {
-                if (queryCacheBytes(context, packageName) < initialBytes) return true;
+                long current = queryCacheBytes(context, packageName);
+                if (current < initialBytes || current <= 4096L) return true;
             } catch (Exception ignored) { }
         }
         return false;
