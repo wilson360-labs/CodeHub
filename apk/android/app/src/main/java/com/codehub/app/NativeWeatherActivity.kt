@@ -174,12 +174,27 @@ class NativeWeatherActivity : Activity() {
     private fun iconButton(res: Int, desc: String, onClick: () -> Unit): ImageView = ImageView(this).apply {
         setImageResource(res)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
-        imageTintList = null
-        setColorFilter(palette.text2, android.graphics.PorterDuff.Mode.SRC_IN)
-        WeatherDesign.applyGlass(this, palette, 14, false)
+        styleTopBarIcon(this)
         setPadding(dp(9), dp(9), dp(9), dp(9))
         contentDescription = desc
         setOnClickListener { onClick() }
+    }
+
+    private fun styleTopBarIcon(icon: ImageView) {
+        val nightSurface = ColorUtils.calculateLuminance(palette.bgBottom) < .35
+        WeatherDesign.applyGlass(icon, palette, 14, false)
+        icon.imageTintList = null
+        icon.setColorFilter(
+            if (nightSurface) palette.text2 else palette.text,
+            android.graphics.PorterDuff.Mode.SRC_IN
+        )
+        if (!nightSurface) {
+            icon.background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), 0xFFB8C4BF.toInt())
+            }
+        }
     }
 
     private fun toggleBottomDock() {
@@ -262,8 +277,7 @@ class NativeWeatherActivity : Activity() {
             topBar.invalidate()
             topBar.childrenRecursively { v ->
                 if (v is ImageView) {
-                    v.imageTintList = null
-                    v.setColorFilter(palette.text2, android.graphics.PorterDuff.Mode.SRC_IN)
+                    styleTopBarIcon(v)
                 }
                 if (v is TextView && (locationPill == null || v !== locationPill)) {
                     v.setTextColor(if (v.typeface?.isBold == true) palette.text else palette.muted)
