@@ -32,9 +32,19 @@ object ShizukuBridge {
     /** Executes only the bundled ACC cleaner script through CodeSu's existing AIDL service. */
     suspend fun exec(ctx: Context, script: String): String = withContext(Dispatchers.IO) {
         if (!CodeSuEmbeddedServer.isAuthorized())
-            throw SecurityException("CodeService no está iniciado o CodeHub no está autorizado.")
+            throw SecurityException(
+                tr(
+                    "El servicio ADB no está iniciado o CodeHub no está autorizado.",
+                    "The ADB service isn't running or CodeHub isn't authorized.",
+                )
+            )
         if (!ShizukuPlusUtils.startCodeSuService())
-            throw IllegalStateException("CodeService no pudo iniciar su servicio AIDL.")
+            throw IllegalStateException(
+                tr(
+                    "El servicio ADB no pudo iniciar su servicio AIDL.",
+                    "The ADB service couldn't start its AIDL service.",
+                )
+            )
         if (script.trim() == "appops set ${ctx.packageName} GET_USAGE_STATS allow") {
             val grant = ShizukuPlusUtils.grantAccUsageStatsAccess()
             if (grant.isNotBlank()) throw IllegalStateException(grant)

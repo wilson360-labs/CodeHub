@@ -26,7 +26,12 @@
     <fragment
         android:id="@+id/navigation_cache"
         android:name="com.codehub.app.codesu.ui.cache.AccCacheCleanerFragment"
-        android:label="Cache" />
+        android:label="Cache">
+        <argument
+            android:name="acc_screen"
+            android:defaultValue="home"
+            app:argType="string" />
+    </fragment>
 
     <fragment
         android:id="@+id/navigation_settings"

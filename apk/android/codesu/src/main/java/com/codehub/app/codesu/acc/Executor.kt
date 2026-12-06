@@ -2,8 +2,13 @@ package com.codehub.app.codesu.acc
 
 import android.content.Context
 
-enum class Backend(val label: String) {
-    Auto("Auto"), Shizuku("CodeService (ADB)"), Root("Root"), Accessibility("Accessibility");
+enum class Backend(private val es: String, private val en: String) {
+    Auto("Auto", "Auto"),
+    Shizuku("Servicio ADB", "ADB service"),
+    Root("Root", "Root"),
+    Accessibility("Accesibilidad", "Accessibility");
+
+    val label: String get() = tr(es, en)
 
     fun next() = entries[(ordinal + 1) % entries.size]
 }
@@ -30,7 +35,12 @@ object Executor {
 
     suspend fun exec(ctx: Context, backend: Backend, script: String): String = when (backend) {
         Backend.Root -> RootBridge.exec(script)
-        Backend.Accessibility -> throw IllegalStateException("The accessibility backend can't run shell scripts")
+        Backend.Accessibility -> throw IllegalStateException(
+            tr(
+                "El modo accesibilidad no puede ejecutar scripts de shell",
+                "The accessibility backend can't run shell scripts",
+            )
+        )
         else -> ShizukuBridge.exec(ctx, script)
     }
 }

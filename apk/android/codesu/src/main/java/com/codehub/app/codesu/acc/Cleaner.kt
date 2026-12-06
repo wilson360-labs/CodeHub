@@ -53,7 +53,9 @@ object Cleaner {
     suspend fun run(ctx: Context, scheduled: Boolean = false): CleanResult {
         val prefs = Prefs(ctx)
         val scanner = CacheScanner(ctx)
-        val backend = Executor.resolve(ctx) ?: throw IllegalStateException("No Shizuku, root or accessibility access")
+        val backend = Executor.resolve(ctx) ?: throw IllegalStateException(
+            tr("Sin servicio ADB, root ni accesibilidad", "No ADB service, root or accessibility access")
+        )
         val excluded = prefs.excluded.filter { PACKAGE_NAME.matches(it) }.toSet()
         if (backend == Backend.Accessibility) return runAccessibility(ctx, prefs, scanner, excluded, scheduled)
 
@@ -74,7 +76,10 @@ object Cleaner {
         val out = Executor.exec(ctx, backend, first)
         prefs.lastLog = out.takeLast(4_000)
         val ok = Regex("ok=(\\d+)").find(out)?.groupValues?.get(1)?.toIntOrNull()
-            ?: throw IllegalStateException("The cleaning script didn't finish. " + out.trim().takeLast(160))
+            ?: throw IllegalStateException(
+                tr("El script de limpieza no terminó. ", "The cleaning script didn't finish. ") +
+                    out.trim().takeLast(160)
+            )
         val trimOk = Regex("trim=(\\d+|-)").find(out)?.groupValues?.get(1) == "0"
         val err = Regex("err=(.*)").find(out)?.groupValues?.get(1)?.trim()
 
@@ -82,9 +87,13 @@ object Cleaner {
         if (prefs.cleanCache && targets.isNotEmpty() && !trimOk && ok == 0) {
             throw IllegalStateException(
                 if (excluded.isEmpty()) {
-                    "Android refused to clear caches" + (if (!err.isNullOrBlank()) ": $err" else "")
+                    tr("Android se negó a borrar las cachés", "Android refused to clear caches") +
+                        (if (!err.isNullOrBlank()) ": $err" else "")
                 } else {
-                    "This Android version won't clear single apps. Remove the excluded apps to use the global clean."
+                    tr(
+                        "Esta versión de Android no borra apps por separado. Quita las apps excluidas para usar la limpieza global.",
+                        "This Android version won't clear single apps. Remove the excluded apps to use the global clean.",
+                    )
                 }
             )
         }
@@ -130,16 +139,25 @@ object Cleaner {
     private suspend fun runAccessibility(
         ctx: Context, prefs: Prefs, scanner: CacheScanner, excluded: Set<String>, scheduled: Boolean,
     ): CleanResult {
-        if (!prefs.cleanCache) throw IllegalStateException("App cache is off. This mode can only clear app cache.")
+        if (!prefs.cleanCache) throw IllegalStateException(
+            tr(
+                "La caché de apps está apagada. Este modo solo puede borrar caché de apps.",
+                "App cache is off. This mode can only clear app cache.",
+            )
+        )
         val power = ctx.getSystemService(PowerManager::class.java)
         val keyguard = ctx.getSystemService(KeyguardManager::class.java)
         if (!power.isInteractive || keyguard.isKeyguardLocked) {
-            throw IllegalStateException("The phone is locked or the screen is off")
+            throw IllegalStateException(
+                tr("El teléfono está bloqueado o la pantalla está apagada", "The phone is locked or the screen is off")
+            )
         }
         // With WRITE_SECURE_SETTINGS the service is switched on just for this run.
         if (CacheAccessibilityService.instance == null) AccessibilityToggle.ensureEnabled(ctx)
         val svc = CacheAccessibilityService.instance
-            ?: throw IllegalStateException("The accessibility service isn't running")
+            ?: throw IllegalStateException(
+                tr("El servicio de accesibilidad no está activo", "The accessibility service isn't running")
+            )
 
         try {
             // "Clean every app" is for manual runs only: scheduled runs live in a background job with a time limit.
@@ -170,7 +188,7 @@ object Cleaner {
     /** Runs a clean and stores the outcome so the UI can show it later. */
     suspend fun runRecorded(ctx: Context, scheduled: Boolean = false): kotlin.Result<CleanResult> {
         if (!RunState.running.compareAndSet(false, true)) {
-            return kotlin.Result.failure(IllegalStateException("Already cleaning"))
+            return kotlin.Result.failure(IllegalStateException(tr("Ya se está limpiando", "Already cleaning")))
         }
         try {
             return withContext(Dispatchers.Default) {
@@ -182,7 +200,7 @@ object Cleaner {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    prefs.saveLast(System.currentTimeMillis(), -1L, e.message ?: "Cleaning failed")
+                    prefs.saveLast(System.currentTimeMillis(), -1L, e.message ?: tr("Falló la limpieza", "Cleaning failed"))
                     kotlin.Result.failure(e)
                 }
             }

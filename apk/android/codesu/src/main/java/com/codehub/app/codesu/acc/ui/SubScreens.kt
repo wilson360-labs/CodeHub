@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.codehub.app.codesu.acc.AppEntry
 import com.codehub.app.codesu.acc.Backend
 import com.codehub.app.codesu.acc.UiState
+import com.codehub.app.codesu.acc.tr
 
 @Composable
 fun WhatToCleanScreen(
@@ -46,29 +47,48 @@ fun WhatToCleanScreen(
     onAll: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
-    SubScreen("What to clean", onBack) {
+    SubScreen(tr("Qué limpiar", "What to clean"), onBack) {
         Panel {
-            SwitchRow("App cache", "Internal and external cache of every app", ui.cleanCache, onCache)
-            Hairline()
-            SwitchRow("Thumbnails and logs", "Gallery thumbnails and the system log", ui.cleanJunk, onJunk)
+            SwitchRow(
+                tr("Caché de apps", "App cache"),
+                tr("Caché interna y externa de cada app", "Internal and external cache of every app"),
+                ui.cleanCache,
+                onCache,
+            )
             Hairline()
             SwitchRow(
-                "Leftover folders",
-                "Deletes data folders of uninstalled apps. Can't be undone.",
+                tr("Miniaturas y registros", "Thumbnails and logs"),
+                tr("Miniaturas de la galería y registro del sistema", "Gallery thumbnails and the system log"),
+                ui.cleanJunk,
+                onJunk,
+            )
+            Hairline()
+            SwitchRow(
+                tr("Carpetas sobrantes", "Leftover folders"),
+                tr(
+                    "Borra carpetas de datos de apps desinstaladas. No se puede deshacer.",
+                    "Deletes data folders of uninstalled apps. Can't be undone.",
+                ),
                 ui.cleanLeftover,
                 onLeftover,
             )
         }
         Panel(Modifier.padding(top = 12.dp)) {
             SwitchRow(
-                "Clean every app",
-                "Accessibility mode only. Removes the limit of 40 apps and the 1 MB minimum, so it takes much longer.",
+                tr("Limpiar todas las apps", "Clean every app"),
+                tr(
+                    "Solo en modo accesibilidad. Quita el límite de 40 apps y el mínimo de 1 MB, así que tarda mucho más.",
+                    "Accessibility mode only. Removes the limit of 40 apps and the 1 MB minimum, so it takes much longer.",
+                ),
                 ui.a11yAll,
                 onAll,
             )
         }
         Text(
-            "Accessibility mode can only clear app cache. The rest needs CodeService or root.",
+            tr(
+                "El modo accesibilidad solo puede borrar la caché de apps. Lo demás necesita el servicio ADB o root.",
+                "Accessibility mode can only clear app cache. The rest needs the ADB service or root.",
+            ),
             style = AccType.small,
             color = Acc.colors.mute,
             modifier = Modifier.padding(top = 12.dp, start = 4.dp),
@@ -84,12 +104,21 @@ fun AccessScreen(ui: UiState, onChoose: (Backend) -> Unit, onOffAfter: (Boolean)
     val c = Acc.colors
     val clipboard = LocalClipboardManager.current
     val options = listOf(
-        Backend.Auto to "Tries CodeService, then root, then accessibility.",
-        Backend.Shizuku to "Fast and silent. Needs the CodeService app running.",
-        Backend.Root to "Fast and silent. Needs root.",
-        Backend.Accessibility to "No extra tools. Slower, and it takes over the screen.",
+        Backend.Auto to tr(
+            "Prueba el servicio ADB, luego root y por último accesibilidad.",
+            "Tries the ADB service, then root, then accessibility.",
+        ),
+        Backend.Shizuku to tr(
+            "Rápido y silencioso. Necesita el servicio ADB activo.",
+            "Fast and silent. Needs the ADB service running.",
+        ),
+        Backend.Root to tr("Rápido y silencioso. Necesita root.", "Fast and silent. Needs root."),
+        Backend.Accessibility to tr(
+            "Sin herramientas extra. Más lento y toma control de la pantalla.",
+            "No extra tools. Slower, and it takes over the screen.",
+        ),
     )
-    SubScreen("Access method", onBack) {
+    SubScreen(tr("Método de acceso", "Access method"), onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Panel {
                 options.forEachIndexed { i, (backend, description) ->
@@ -100,36 +129,47 @@ fun AccessScreen(ui: UiState, onChoose: (Backend) -> Unit, onOffAfter: (Boolean)
                 }
             }
             Text(
-                text = ui.active?.let { "Using ${it.label} right now." } ?: "Nothing is available right now.",
+                text = ui.active?.let {
+                    tr("Usando ${it.label} ahora mismo.", "Using ${it.label} right now.")
+                } ?: tr("No hay nada disponible ahora mismo.", "Nothing is available right now."),
                 style = AccType.small,
                 color = c.mute,
                 modifier = Modifier.padding(top = 12.dp, start = 4.dp),
             )
 
             Text(
-                "Accessibility mode",
+                tr("Modo accesibilidad", "Accessibility mode"),
                 style = AccType.smallMedium,
                 color = c.mute,
                 modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp),
             )
             Panel {
                 SwitchRow(
-                    "Turn it off after cleaning",
-                    "Banking apps such as bKash can refuse to run while an accessibility service is on.",
+                    tr("Apagarlo después de limpiar", "Turn it off after cleaning"),
+                    tr(
+                        "Apps bancarias como bKash pueden negarse a abrir mientras el servicio de accesibilidad está activo.",
+                        "Banking apps such as bKash can refuse to run while an accessibility service is on.",
+                    ),
                     ui.accessOffAfter,
                     onOffAfter,
                 )
             }
             if (ui.canSecure) {
                 Text(
-                    "ACC switches the service on by itself for each clean, so it only runs while cleaning.",
+                    tr(
+                        "ACC activa el servicio solo para cada limpieza, así que únicamente corre mientras limpia.",
+                        "ACC switches the service on by itself for each clean, so it only runs while cleaning.",
+                    ),
                     style = AccType.small,
                     color = c.mute,
                     modifier = Modifier.padding(top = 12.dp, start = 4.dp),
                 )
             } else {
                 Text(
-                    "To let ACC switch it on by itself, run this once from a computer with USB debugging:",
+                    tr(
+                        "Para que ACC lo active solo, ejecuta esto una vez desde una computadora con depuración USB:",
+                        "To let ACC switch it on by itself, run this once from a computer with USB debugging:",
+                    ),
                     style = AccType.small,
                     color = c.mute,
                     modifier = Modifier.padding(top = 12.dp, start = 4.dp),
@@ -144,14 +184,18 @@ fun AccessScreen(ui: UiState, onChoose: (Backend) -> Unit, onOffAfter: (Boolean)
                             )
                         }
                         Row(Modifier.padding(top = 12.dp)) {
-                            SmallButton("Copy command", { clipboard.setText(AnnotatedString(GRANT_COMMAND)) }, ghost = true)
+                            SmallButton(
+                                tr("Copiar comando", "Copy command"),
+                                { clipboard.setText(AnnotatedString(GRANT_COMMAND)) },
+                                ghost = true,
+                            )
                         }
                     }
                 }
             }
 
             Text(
-                "Diagnostics",
+                tr("Diagnóstico", "Diagnostics"),
                 style = AccType.smallMedium,
                 color = c.mute,
                 modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp),
@@ -159,8 +203,9 @@ fun AccessScreen(ui: UiState, onChoose: (Backend) -> Unit, onOffAfter: (Boolean)
             Panel {
                 val hasLog = ui.lastLog.isNotBlank()
                 ListRow(
-                    "Copy last clean log",
-                    if (hasLog) "Paste it into a bug report" else "Nothing recorded yet",
+                    tr("Copiar último registro", "Copy last clean log"),
+                    if (hasLog) tr("Pégalo en un reporte de error", "Paste it into a bug report")
+                    else tr("Nada registrado todavía", "Nothing recorded yet"),
                     onClick = if (hasLog) ({ clipboard.setText(AnnotatedString(ui.lastLog)) }) else null,
                 )
             }
@@ -180,17 +225,24 @@ fun ScheduleScreen(
     val c = Acc.colors
     var pickTime by remember { mutableStateOf(false) }
     val modes = listOf(
-        Triple("daily", "Every day", null),
-        Triple("weekly", "Every week", "Every 7 days"),
-        Triple("monthly", "Every month", "Every 30 days"),
-        Triple("custom", "Custom", "Every ${ui.customDays} days"),
+        Triple("daily", tr("Todos los días", "Every day"), null),
+        Triple("weekly", tr("Cada semana", "Every week"), tr("Cada 7 días", "Every 7 days")),
+        Triple("monthly", tr("Cada mes", "Every month"), tr("Cada 30 días", "Every 30 days")),
+        Triple("custom", tr("Personalizado", "Custom"), tr("Cada ${ui.customDays} días", "Every ${ui.customDays} days")),
     )
-    SubScreen("Scheduled cleaning", onBack) {
+    SubScreen(tr("Limpieza programada", "Scheduled cleaning"), onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Panel { SwitchRow("Clean automatically", if (ui.scheduleOn) "On" else "Off", ui.scheduleOn, onToggle) }
+            Panel {
+                SwitchRow(
+                    tr("Limpiar automáticamente", "Clean automatically"),
+                    if (ui.scheduleOn) tr("Activada", "On") else tr("Apagada", "Off"),
+                    ui.scheduleOn,
+                    onToggle,
+                )
+            }
 
             Text(
-                "Repeat",
+                tr("Repetir", "Repeat"),
                 style = AccType.smallMedium,
                 color = c.mute,
                 modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 4.dp),
@@ -207,13 +259,17 @@ fun ScheduleScreen(
             }
 
             Panel(Modifier.padding(top = 12.dp)) {
-                ListRow("Time", onClick = { pickTime = true }) {
+                ListRow(tr("Hora", "Time"), onClick = { pickTime = true }) {
                     Text(formatTime(ui.hour, ui.minute), style = AccType.body, color = c.mute)
                 }
             }
             Text(
-                "The first clean runs at the next ${formatTime(ui.hour, ui.minute)}, then repeats. " +
-                    "Android may delay it a little to save battery.",
+                tr(
+                    "La primera limpieza corre a las ${formatTime(ui.hour, ui.minute)} y luego se repite. " +
+                        "Android puede retrasarla un poco para ahorrar batería.",
+                    "The first clean runs at the next ${formatTime(ui.hour, ui.minute)}, then repeats. " +
+                        "Android may delay it a little to save battery.",
+                ),
                 style = AccType.small,
                 color = c.mute,
                 modifier = Modifier.padding(top = 12.dp, start = 4.dp),
@@ -242,7 +298,12 @@ private fun DaysStepper(days: Int, onChange: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Days between cleans", style = AccType.bodyMedium, color = c.ink, modifier = Modifier.weight(1f))
+        Text(
+            tr("Días entre limpiezas", "Days between cleans"),
+            style = AccType.bodyMedium,
+            color = c.ink,
+            modifier = Modifier.weight(1f),
+        )
         SmallButton("\u2212", { onChange((days - 1).coerceAtLeast(1)) }, ghost = true)
         Text(
             "$days",
@@ -274,9 +335,12 @@ fun ExclusionsScreen(
         }
     }
 
-    SubScreen("Excluded apps", onBack) {
+    SubScreen(tr("Apps excluidas", "Excluded apps"), onBack) {
         Text(
-            "Their cache and folders are left alone by every clean.",
+            tr(
+                "Cada limpieza deja intactas su caché y sus carpetas.",
+                "Their cache and folders are left alone by every clean.",
+            ),
             style = AccType.desc,
             color = c.mute,
             modifier = Modifier.padding(bottom = 12.dp),
@@ -285,7 +349,7 @@ fun ExclusionsScreen(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text("Search apps", style = AccType.body) },
+            placeholder = { Text(tr("Buscar apps", "Search apps"), style = AccType.body) },
             textStyle = AccType.body,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -302,7 +366,7 @@ fun ExclusionsScreen(
             ),
         )
         Panel(Modifier.padding(top = 12.dp)) {
-            SwitchRow("Show system apps", null, showSystem) { showSystem = it }
+            SwitchRow(tr("Mostrar apps del sistema", "Show system apps"), null, showSystem) { showSystem = it }
         }
         LazyColumn(Modifier.weight(1f).padding(top = 12.dp)) {
             items(shown, key = { it.pkg }) { app ->

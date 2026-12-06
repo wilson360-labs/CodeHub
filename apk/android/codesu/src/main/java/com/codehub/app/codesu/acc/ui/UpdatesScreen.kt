@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.codehub.app.codesu.acc.UiState
+import com.codehub.app.codesu.acc.tr
 
 @Composable
 fun UpdatesScreen(
@@ -27,14 +28,14 @@ fun UpdatesScreen(
 ) {
     val c = Acc.colors
     val ctx = LocalContext.current
-    SubScreen("Updates", onBack) {
+    SubScreen(tr("Actualizaciones", "Updates"), onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Panel {
-                ListRow("Version", ui.version)
+                ListRow(tr("Versión", "Version"), ui.version)
                 Hairline()
-                ListRow("Status", statusText(ctx, ui)) {
+                ListRow(tr("Estado", "Status"), statusText(ctx, ui)) {
                     SmallButton(
-                        if (ui.checkingUpdate) "Checking…" else "Check now",
+                        if (ui.checkingUpdate) tr("Revisando…", "Checking…") else tr("Revisar ahora", "Check now"),
                         { if (!ui.checkingUpdate) onCheck() },
                         ghost = true,
                     )
@@ -57,8 +58,12 @@ fun UpdatesScreen(
                             )
                         }
                         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (download != null) SmallButton("Download", { onOpen(download) })
-                            if (ui.updatePage != null) SmallButton("Release page", { onOpen(ui.updatePage) }, ghost = true)
+                            if (download != null) {
+                                SmallButton(tr("Descargar", "Download"), { onOpen(download) })
+                            }
+                            if (ui.updatePage != null) {
+                                SmallButton(tr("Página del release", "Release page"), { onOpen(ui.updatePage) }, ghost = true)
+                            }
                         }
                     }
                 }
@@ -66,15 +71,22 @@ fun UpdatesScreen(
 
             Panel(Modifier.padding(top = 12.dp)) {
                 SwitchRow(
-                    "Check automatically",
-                    "About once a day, when there is a network connection. You get a notification.",
+                    tr("Revisar automáticamente", "Check automatically"),
+                    tr(
+                        "Aproximadamente una vez al día, con conexión a internet. Recibes una notificación.",
+                        "About once a day, when there is a network connection. You get a notification.",
+                    ),
                     ui.updateCheck,
                     onToggle,
                 )
             }
             Text(
-                "Only api.github.com is contacted. It sees your IP address and the app version, nothing else. " +
-                    "Updates are never installed by themselves: Download opens the file in your browser.",
+                tr(
+                    "Solo se contacta a api.github.com. Ve tu dirección IP y la versión de la app, nada más. " +
+                        "Las actualizaciones nunca se instalan solas: Descargar abre el archivo en tu navegador.",
+                    "Only api.github.com is contacted. It sees your IP address and the app version, nothing else. " +
+                        "Updates are never installed by themselves: Download opens the file in your browser.",
+                ),
                 style = AccType.small,
                 color = c.mute,
                 modifier = Modifier.padding(top = 12.dp, start = 4.dp),
@@ -90,10 +102,10 @@ private fun statusText(ctx: Context, ui: UiState): String {
         ).toString().lowercase()
     } else null
     return when {
-        ui.checkingUpdate -> "Checking…"
-        ui.updateVersion != null -> "${ui.updateVersion} is available"
-        ui.updateError != null -> "Couldn't check: ${ui.updateError}"
-        ago == null -> "Not checked yet"
-        else -> "Up to date, checked $ago"
+        ui.checkingUpdate -> tr("Revisando…", "Checking…")
+        ui.updateVersion != null -> tr("${ui.updateVersion} disponible", "${ui.updateVersion} is available")
+        ui.updateError != null -> tr("No se pudo revisar: ${ui.updateError}", "Couldn't check: ${ui.updateError}")
+        ago == null -> tr("Aún no se ha revisado", "Not checked yet")
+        else -> tr("Al día, revisado $ago", "Up to date, checked $ago")
     }
 }

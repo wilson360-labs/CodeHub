@@ -22,17 +22,21 @@ class CleaningStopped(message: String) : Exception(message)
  */
 object AccessibilityCleaner {
     val progress = MutableStateFlow<String?>(null)
+    /** 0..100 while a run advances; stays at 100 after a complete run. */
+    val percent = MutableStateFlow<Int?>(null)
 
     private class Labels(val storage: List<String>, val clearCache: List<String>, val deny: List<String>)
     private enum class Hit { Clicked, Disabled }
 
     suspend fun run(ctx: Context, svc: AccessibilityService, packages: List<String>): Int =
         withContext(Dispatchers.Main) {
-            val settingsPkg = settingsPackage(ctx) ?: throw IllegalStateException("Couldn't find the Settings app")
+            val settingsPkg = settingsPackage(ctx)
+                ?: throw IllegalStateException(tr("No se encontró la app de Ajustes", "Couldn't find the Settings app"))
             val labels = loadLabels(ctx, settingsPkg)
             val pm = ctx.packageManager
             var cleaned = 0
             var stopped = false
+            percent.value = 0
             // A long run must not let the screen time out halfway.
             @Suppress("DEPRECATION")
             val screenLock = ctx.getSystemService(PowerManager::class.java)
@@ -41,12 +45,19 @@ object AccessibilityCleaner {
             try {
                 packages.forEachIndexed { i, pkg ->
                     val name = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
-                    progress.value = "Cleaning ${i + 1} of ${packages.size}: $name"
+                    progress.value = tr(
+                        "Limpiando ${i + 1} de ${packages.size}: $name",
+                        "Cleaning ${i + 1} of ${packages.size}: $name",
+                    )
                     if (i > 0 && !stillOnSettings(svc, settingsPkg, ctx.packageName)) {
                         stopped = true
-                        throw CleaningStopped("Stopped because you left the Settings screen")
+                        throw CleaningStopped(tr(
+                            "Se detuvo porque saliste de Ajustes",
+                            "Stopped because you left the Settings screen",
+                        ))
                     }
                     if (cleanOne(svc, settingsPkg, labels, pkg, name)) cleaned++
+                    percent.value = ((i + 1) * 100 / packages.size).coerceIn(0, 100)
                 }
             } finally {
                 if (screenLock.isHeld) screenLock.release()

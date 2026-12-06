@@ -32,6 +32,7 @@ data class UiState(
     val top: List<Slice> = emptyList(),
     val cleaning: Boolean = false,
     val progress: String? = null,
+    val progressPercent: Int? = null,
     val lastTime: Long = 0L,
     val lastFreed: Long = -1L,
     val lastError: String? = null,
@@ -92,6 +93,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AccessibilityCleaner.progress.collect { p -> _ui.update { it.copy(progress = p) } }
         }
         viewModelScope.launch {
+            AccessibilityCleaner.percent.collect { p -> _ui.update { it.copy(progressPercent = p) } }
+        }
+        viewModelScope.launch {
             RunState.running.collect { running ->
                 val was = _ui.value.cleaning
                 _ui.update { it.copy(cleaning = running) }
@@ -103,6 +107,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             lastError = prefs.lastError,
                             lastLog = prefs.lastLog,
                             lastRemaining = prefs.lastRemaining,
+                            progress = null,
+                            // A finished run reports 100% only when it actually succeeded.
+                            progressPercent = if (prefs.lastError == null) 100 else null,
                         )
                     }
                     scan()
@@ -132,6 +139,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastError = prefs.lastError,
         lastLog = prefs.lastLog,
         lastRemaining = prefs.lastRemaining,
+        progressPercent = if (prefs.lastTime > 0 && prefs.lastError == null) 100 else null,
         a11yAll = prefs.a11yAll,
         scheduleOn = prefs.scheduleOn,
         hour = prefs.hour,
@@ -234,12 +242,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (askShizuku) {
                     requestPermission()
                 } else {
-                    _ui.update { it.copy(message = "Nothing to clean with yet. See the status above.") }
+                    _ui.update {
+                        it.copy(message = tr(
+                            "Todavía no hay con qué limpiar. Revisa el estado de arriba.",
+                            "Nothing to clean with yet. See the status above.",
+                        ))
+                    }
                     refresh()
                 }
                 return@launch
             }
-            _ui.update { it.copy(message = null) }
+            _ui.update { it.copy(message = null, progressPercent = 0) }
             // CodeService and Root can also clean many apps; keep every ACC run in its
             // foreground service so leaving the CodeSu screen cannot cancel the operation.
             CleaningService.start(ctx)

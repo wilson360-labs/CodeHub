@@ -38,19 +38,24 @@ class AccCacheCleanerFragment : Fragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 AccTheme {
-                    App(vm, AppActions(
-                        statusAction = ::onStatusAction,
-                        requestNotifications = ::askNotifications,
-                        openAppInfo = {
-                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", requireContext().packageName, null)))
-                        },
-                        openUsageAccess = { openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-                        openAccessibility = { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                        openShizuku = ::openCodeService,
-                        getShizuku = ::openCodeService,
-                        openUrl = { url -> if (url.startsWith("https://")) openSettings(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
-                    ))
+                    App(
+                        vm = vm,
+                        actions = AppActions(
+                            statusAction = ::onStatusAction,
+                            requestNotifications = ::askNotifications,
+                            openAppInfo = {
+                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", requireContext().packageName, null)))
+                            },
+                            openUsageAccess = { openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+                            openAccessibility = { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                            openShizuku = ::openCodeService,
+                            getShizuku = ::openCodeService,
+                            openUrl = { url -> if (url.startsWith("https://")) openSettings(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+                        ),
+                        initialScreen = arguments?.getString("acc_screen") ?: "home",
+                        onExit = { runCatching { findNavController().navigateUp() } },
+                    )
                 }
             }
         }

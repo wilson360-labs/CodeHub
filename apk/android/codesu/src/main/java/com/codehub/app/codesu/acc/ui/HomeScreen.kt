@@ -46,10 +46,12 @@ import com.codehub.app.codesu.acc.Backend
 import com.codehub.app.codesu.acc.ShizukuState
 import com.codehub.app.codesu.acc.Slice
 import com.codehub.app.codesu.acc.UiState
+import com.codehub.app.codesu.acc.tr
 
 class HomeActions(
     val clean: () -> Unit,
     val stop: () -> Unit,
+    val refresh: () -> Unit,
     val statusAction: () -> Unit,
     val setSchedule: (Boolean) -> Unit,
     val open: (String) -> Unit,
@@ -61,6 +63,7 @@ private val barAlphas = listOf(1f, 0.72f, 0.48f, 0.26f)
 fun HomeScreen(ui: UiState, actions: HomeActions) {
     val ctx = LocalContext.current
     val c = Acc.colors
+    var showLive by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -80,25 +83,15 @@ fun HomeScreen(ui: UiState, actions: HomeActions) {
             StatusChip(ui.active?.label)
         }
 
-        if (ui.updateVersion != null) {
-            Panel(Modifier.padding(top = 12.dp)) {
-                ListRow(
-                    "Update available",
-                    "CodeHub ${ui.updateVersion} is ready to download",
-                    { actions.open("updates") },
-                ) { Chevron() }
-            }
-        }
-
-        CacheFigure(ctx, ui)
+        CacheFigure(ctx, ui, actions.refresh)
         UsageBar(ctx, ui)
 
         Spacer(Modifier.height(28.dp))
         if (ui.cleaning && ui.active == Backend.Accessibility) {
-            PrimaryButton("Stop", actions.stop, ghost = true)
+            PrimaryButton(tr("Detener", "Stop"), actions.stop, ghost = true)
         } else {
             PrimaryButton(
-                text = if (ui.cleaning) (ui.progress ?: "Cleaning…") else "Clean now",
+                text = if (ui.cleaning) (ui.progress ?: tr("Limpiando…", "Cleaning…")) else tr("Limpiar ahora", "Clean now"),
                 onClick = actions.clean,
                 enabled = !ui.cleaning,
             )
@@ -108,29 +101,40 @@ fun HomeScreen(ui: UiState, actions: HomeActions) {
         Spacer(Modifier.height(28.dp))
         Panel {
             ListRow(
-                title = "Scheduled cleaning",
-                sub = if (ui.scheduleOn) "${repeatText(ui)} at ${formatTime(ui.hour, ui.minute)}" else "Off",
+                title = tr("Limpieza programada", "Scheduled cleaning"),
+                sub = if (ui.scheduleOn) {
+                    tr(
+                        "${repeatText(ui)} a las ${formatTime(ui.hour, ui.minute)}",
+                        "${repeatText(ui)} at ${formatTime(ui.hour, ui.minute)}",
+                    )
+                } else tr("Apagada", "Off"),
                 onClick = { actions.open("schedule") },
             ) { AccSwitch(ui.scheduleOn, actions.setSchedule) }
             Hairline()
-            ListRow("What to clean", cleanSummary(ui), { actions.open("clean") }) { Chevron() }
+            ListRow(tr("Qué limpiar", "What to clean"), cleanSummary(ui), { actions.open("clean") }) { Chevron() }
             Hairline()
             ListRow(
-                "Excluded apps",
-                if (ui.excluded.isEmpty()) "None" else if (ui.excluded.size == 1) "1 app" else "${ui.excluded.size} apps",
+                tr("Apps excluidas", "Excluded apps"),
+                when {
+                    ui.excluded.isEmpty() -> tr("Ninguna", "None")
+                    ui.excluded.size == 1 -> tr("1 app", "1 app")
+                    else -> tr("${ui.excluded.size} apps", "${ui.excluded.size} apps")
+                },
                 { actions.open("exclusions") },
             ) { Chevron() }
             Hairline()
-            ListRow("Access method", accessSummary(ui), { actions.open("access") }) { Chevron() }
+            ListRow(tr("Método de acceso", "Access method"), accessSummary(ui), { actions.open("access") }) { Chevron() }
             Hairline()
             ListRow(
-                "Updates",
-                if (ui.updateVersion != null) "${ui.updateVersion} available" else "Version ${ui.version}",
-                { actions.open("updates") },
+                tr("Tarea ACC", "ACC task"),
+                liveSummary(ui),
+                { showLive = true },
             ) { Chevron() }
         }
         Spacer(Modifier.height(28.dp))
     }
+
+    if (showLive) LiveDialog(ui) { showLive = false }
 }
 
 @Composable
@@ -142,30 +146,44 @@ private fun StatusChip(label: String?) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (label != null) c.acc else c.mute))
-        Text(label ?: "Not connected", style = AccType.smallMedium, color = c.ink)
+        Text(label ?: tr("Sin conexión", "Not connected"), style = AccType.smallMedium, color = c.ink)
     }
 }
 
 @Composable
-private fun CacheFigure(ctx: Context, ui: UiState) {
+private fun CacheFigure(ctx: Context, ui: UiState, onRefresh: () -> Unit) {
     val c = Acc.colors
     val parts = ui.cacheBytes?.let { splitSize(Formatter.formatFileSize(ctx, it)) }
-    Row(Modifier.padding(top = 28.dp), verticalAlignment = Alignment.Bottom) {
-        Text(parts?.first ?: "–", style = AccType.big, color = c.ink)
-        if (parts != null && parts.second.isNotEmpty()) {
-            Text(parts.second, style = AccType.unit, color = c.mute, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(top = 28.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(parts?.first ?: "–", style = AccType.big, color = c.ink)
+                if (parts != null && parts.second.isNotEmpty()) {
+                    Text(
+                        parts.second,
+                        style = AccType.unit,
+                        color = c.mute,
+                        modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+                    )
+                }
+            }
+            Text(
+                text = when {
+                    ui.cacheBytes == null -> tr("Tamaño de caché no disponible", "Cache size unavailable")
+                    ui.cacheApps == 1 -> tr("de caché en 1 app", "of cache in 1 app")
+                    else -> tr("de caché en ${ui.cacheApps} apps", "of cache across ${ui.cacheApps} apps")
+                },
+                style = AccType.caption,
+                color = c.mute,
+                modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
+            )
         }
+        RefreshButton(ui.scanning, onRefresh)
     }
-    Text(
-        text = when {
-            ui.cacheBytes == null -> "Cache size unavailable"
-            ui.cacheApps == 1 -> "of cache in 1 app"
-            else -> "of cache across ${ui.cacheApps} apps"
-        },
-        style = AccType.caption,
-        color = c.mute,
-        modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
-    )
 }
 
 @Composable
@@ -177,7 +195,7 @@ private fun UsageBar(ctx: Context, ui: UiState) {
         return
     }
     val others = (total - ui.top.sumOf { it.bytes }).coerceAtLeast(0L)
-    val parts: List<Slice> = if (others > 0) ui.top + Slice("Others", others) else ui.top
+    val parts: List<Slice> = if (others > 0) ui.top + Slice(tr("Otras", "Others"), others) else ui.top
 
     Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         parts.forEachIndexed { i, s ->
@@ -237,21 +255,38 @@ private fun Notes(ctx: Context, ui: UiState, onAction: () -> Unit) {
 /** Text shown under the button when something needs attention, plus an optional action label. */
 private fun status(ui: UiState): Pair<String?, String?> {
     val neither = if (ui.backend == Backend.Auto) {
-        "No CodeService or root. Pick Accessibility under Access method to clean without them."
+        tr(
+            "No hay servicio ADB ni root. Elige Accesibilidad en Método de acceso para limpiar sin ellos.",
+            "No ADB service or root. Pick Accessibility under Access method to clean without them.",
+        )
     } else null
     return when {
         ui.active != null && !ui.usageAccess ->
-            "Usage access is off, so cache size can't be read." to "Open settings"
+            tr("El acceso de uso está apagado y no se puede leer el tamaño.", "Usage access is off, so cache size can't be read.") to
+                tr("Abrir ajustes", "Open settings")
         ui.active == Backend.Accessibility && !ui.cleaning ->
-            "Cleaning opens each app's storage page in Settings. Keep the phone unlocked." to null
+            tr(
+                "La limpieza abre la página de almacenamiento de cada app en Ajustes. Mantén el teléfono desbloqueado.",
+                "Cleaning opens each app's storage page in Settings. Keep the phone unlocked.",
+            ) to null
         ui.active != null -> null to null
         ui.backend == Backend.Accessibility ->
-            (if (ui.accessOffAfter) "Turn the accessibility service on to clean. ACC switches it off afterwards."
-            else "The accessibility service is off.") to "Open settings"
-        ui.backend == Backend.Root -> "Root access isn't available." to "Check again"
-        ui.shizuku == ShizukuState.NotInstalled -> (neither ?: "CodeService isn't running.") to "Open CodeSu"
-        ui.shizuku == ShizukuState.NotRunning -> (neither ?: "CodeService isn't running.") to "Open CodeSu"
-        else -> "CodeHub needs authorization from CodeService." to "Grant permission"
+            (if (ui.accessOffAfter) {
+                tr(
+                    "Activa el servicio de accesibilidad para limpiar. ACC lo apaga después.",
+                    "Turn the accessibility service on to clean. ACC switches it off afterwards.",
+                )
+            } else {
+                tr("El servicio de accesibilidad está apagado.", "The accessibility service is off.")
+            }) to tr("Abrir ajustes", "Open settings")
+        ui.backend == Backend.Root -> tr("El acceso root no está disponible.", "Root access isn't available.") to
+            tr("Revisar de nuevo", "Check again")
+        ui.shizuku == ShizukuState.NotInstalled ->
+            (neither ?: tr("El servicio ADB no está activo.", "The ADB service isn't running.")) to tr("Abrir CodeSu", "Open CodeSu")
+        ui.shizuku == ShizukuState.NotRunning ->
+            (neither ?: tr("El servicio ADB no está activo.", "The ADB service isn't running.")) to tr("Abrir CodeSu", "Open CodeSu")
+        else -> tr("CodeHub necesita autorización del servicio ADB.", "CodeHub needs authorization from the ADB service.") to
+            tr("Conceder permiso", "Grant permission")
     }
 }
 
@@ -261,31 +296,40 @@ private fun lastRunText(ctx: Context, ui: UiState): String? {
         ui.lastTime, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
     ).toString().lowercase()
     return when {
-        ui.lastError != null -> "Last run $ago failed: ${ui.lastError}."
+        ui.lastError != null -> tr(
+            "La última ejecución ($ago) falló: ${ui.lastError}.",
+            "Last run $ago failed: ${ui.lastError}.",
+        )
         ui.lastFreed >= 0 ->
-            "Last cleaned $ago, freed ${Formatter.formatFileSize(ctx, ui.lastFreed)}" +
-                (if (ui.lastRemaining >= 5L shl 20) ", ${Formatter.formatFileSize(ctx, ui.lastRemaining)} left" else "") + "."
-        else -> "Last cleaned $ago."
+            tr("Última limpieza $ago: liberados ", "Last cleaned $ago, freed ") +
+                Formatter.formatFileSize(ctx, ui.lastFreed) +
+                (if (ui.lastRemaining >= 5L shl 20) {
+                    tr(", quedan ${Formatter.formatFileSize(ctx, ui.lastRemaining)}", ", ${Formatter.formatFileSize(ctx, ui.lastRemaining)} left")
+                } else "") + "."
+        else -> tr("Última limpieza $ago.", "Last cleaned $ago.")
     }
 }
 
 private fun cleanSummary(ui: UiState): String {
     val items = listOfNotNull(
-        if (ui.cleanCache) "app cache" else null,
-        if (ui.cleanJunk) "thumbnails and logs" else null,
-        if (ui.cleanLeftover) "leftover folders" else null,
+        if (ui.cleanCache) tr("caché de apps", "app cache") else null,
+        if (ui.cleanJunk) tr("miniaturas y registros", "thumbnails and logs") else null,
+        if (ui.cleanLeftover) tr("carpetas sobrantes", "leftover folders") else null,
     )
-    return if (items.isEmpty()) "Nothing selected" else items.joinToString(", ").replaceFirstChar { it.uppercase() }
+    return if (items.isEmpty()) tr("Nada seleccionado", "Nothing selected")
+    else items.joinToString(", ").replaceFirstChar { it.uppercase() }
 }
 
 private fun accessSummary(ui: UiState): String =
-    if (ui.backend == Backend.Auto) "Auto" + (ui.active?.let { ", using ${it.label}" } ?: "") else ui.backend.label
+    if (ui.backend == Backend.Auto) {
+        tr("Auto", "Auto") + (ui.active?.let { tr(", usando ${it.label}", ", using ${it.label}") } ?: "")
+    } else ui.backend.label
 
 fun repeatText(ui: UiState): String = when (ui.intervalDays) {
-    1 -> "Every day"
-    7 -> "Every week"
-    30 -> "Every month"
-    else -> "Every ${ui.intervalDays} days"
+    1 -> tr("Todos los días", "Every day")
+    7 -> tr("Cada semana", "Every week")
+    30 -> tr("Cada mes", "Every month")
+    else -> tr("Cada ${ui.intervalDays} días", "Every ${ui.intervalDays} days")
 }
 
 fun formatTime(h: Int, m: Int) = "%02d:%02d".format(h, m)
@@ -295,6 +339,80 @@ private fun splitSize(s: String): Pair<String, String> {
     return if (i > 0) s.substring(0, i) to s.substring(i + 1) else s to ""
 }
 
+private fun liveSummary(ui: UiState): String = when {
+    ui.cleaning -> ui.progress ?: tr("Preparando…", "Getting ready…")
+    ui.progressPercent == 100 -> tr("Completada al 100%", "Completed at 100%")
+    ui.progressPercent != null -> "${ui.progressPercent}%"
+    ui.lastError != null -> tr("Falló", "Failed")
+    else -> tr("Aún sin ejecuciones", "No runs yet")
+}
+
+@Composable
+private fun LiveDialog(ui: UiState, onDismiss: () -> Unit) {
+    val c = Acc.colors
+    val ctx = LocalContext.current
+    // Shell backends do not expose per-app progress: show an indeterminate run until it ends.
+    val pct = ui.progressPercent
+        ?.coerceIn(0, 100)
+        ?.takeUnless { ui.cleaning && it == 0 && ui.active != Backend.Accessibility }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(tr("Cerrar", "Close")) } },
+        title = { Text(tr("Tarea ACC", "ACC task"), style = AccType.title, color = c.ink) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(liveSummary(ui), style = AccType.body, color = c.ink)
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(c.line)
+                ) {
+                    if (pct != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(pct / 100f)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(c.acc)
+                        )
+                    }
+                }
+                Text(
+                    text = when {
+                        pct != null -> "$pct%"
+                        ui.cleaning -> tr("En curso", "In progress")
+                        ui.lastError != null -> tr("La última ejecución falló", "Last run failed")
+                        else -> tr("Sin datos", "No data")
+                    },
+                    style = AccType.small,
+                    color = c.mute,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                if (ui.cleaning) {
+                    Text(
+                        tr(
+                            "Puedes cerrar esta ventana: la tarea sigue en la notificación.",
+                            "You can close this window: the task keeps running in the notification.",
+                        ),
+                        style = AccType.small,
+                        color = c.mute,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                } else if (ui.lastError != null) {
+                    Text(ui.lastError!!, style = AccType.small, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+                } else {
+                    lastRunText(ctx, ui)?.let {
+                        Text(it, style = AccType.small, color = c.mute, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
@@ -302,8 +420,8 @@ fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, I
     val state = rememberTimePickerState(hour, minute, DateFormat.is24HourFormat(ctx))
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton({ onConfirm(state.hour, state.minute) }) { Text("Set") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ onConfirm(state.hour, state.minute) }) { Text(tr("Listo", "Set")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancelar", "Cancel")) } },
         text = { TimePicker(state = state) },
     )
 }

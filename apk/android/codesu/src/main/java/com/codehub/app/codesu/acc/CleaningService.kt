@@ -44,7 +44,7 @@ class CleaningService : Service() {
         createChannel()
         acquireScreenWakeLock()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, build("Getting ready"), type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, build(tr("Preparando…", "Getting ready")), type)
 
         job = scope.launch {
             val progress = launch {
@@ -53,8 +53,16 @@ class CleaningService : Service() {
             try {
                 val ctx = applicationContext
                 Cleaner.runRecorded(ctx)
-                    .onSuccess { Notifier.post(ctx, "Cache cleaned", Notifier.summary(ctx, it)) }
-                    .onFailure { Notifier.post(ctx, "Cleaning stopped", it.message ?: "Unknown error") }
+                    .onSuccess {
+                        Notifier.post(ctx, tr("Caché limpiada", "Cache cleaned"), Notifier.summary(ctx, it))
+                    }
+                    .onFailure {
+                        Notifier.post(
+                            ctx,
+                            tr("Limpieza detenida", "Cleaning stopped"),
+                            it.message ?: tr("Error desconocido", "Unknown error"),
+                        )
+                    }
             } finally {
                 progress.cancel()
                 releaseScreenWakeLock()
@@ -89,7 +97,11 @@ class CleaningService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, "Cleaning in progress", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(
+                    CHANNEL,
+                    tr("Limpieza en curso", "Cleaning in progress"),
+                    NotificationManager.IMPORTANCE_LOW,
+                )
             )
         }
     }
@@ -108,12 +120,12 @@ class CleaningService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Cleaning cache")
+            .setContentTitle(tr("Limpiando caché", "Cleaning cache"))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(0, "Stop", stop)
+            .addAction(0, tr("Detener", "Stop"), stop)
             .build()
     }
 

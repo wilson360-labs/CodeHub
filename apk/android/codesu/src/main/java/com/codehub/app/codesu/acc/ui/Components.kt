@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,8 +36,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.codehub.app.codesu.R
+import com.codehub.app.codesu.acc.tr
 
 /** Rounded surface that groups rows. */
 @Composable
@@ -139,6 +143,27 @@ fun RadioDot(selected: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.acc))
+    }
+}
+
+/** Small circular refresh control; disabled while a cache scan is already running. */
+@Composable
+fun RefreshButton(scanning: Boolean, onClick: () -> Unit) {
+    val c = Acc.colors
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(c.surface)
+            .clickable(enabled = !scanning, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_acc_refresh),
+            contentDescription = tr("Actualizar tamaño de caché", "Refresh cache size"),
+            tint = if (scanning) c.mute else c.ink,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -268,7 +293,7 @@ fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScop
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)
     ) {
         Text(
-            "Back",
+            tr("Atrás", "Back"),
             style = AccType.bodyMedium,
             color = c.acc,
             modifier = Modifier.padding(top = 8.dp).clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),

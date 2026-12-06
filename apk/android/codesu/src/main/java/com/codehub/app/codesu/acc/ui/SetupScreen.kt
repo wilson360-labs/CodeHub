@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.codehub.app.codesu.acc.Backend
 import com.codehub.app.codesu.acc.ShizukuState
 import com.codehub.app.codesu.acc.UiState
+import com.codehub.app.codesu.acc.tr
 
 class SetupActions(
     val chooseBackend: (Backend) -> Unit,
@@ -71,37 +72,51 @@ fun SetupScreen(ui: UiState, act: SetupActions) {
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text("Set up ACC", style = AccType.h1, color = c.ink, modifier = Modifier.padding(top = 28.dp, bottom = 8.dp))
             Text(
-                "ACC clears other apps' cache, so it needs one way in. You can change this later.",
+                tr("Configurar ACC", "Set up ACC"),
+                style = AccType.h1,
+                color = c.ink,
+                modifier = Modifier.padding(top = 28.dp, bottom = 8.dp),
+            )
+            Text(
+                tr(
+                    "ACC limpia la caché de otras apps, así que necesita una vía de acceso. Puedes cambiarla después.",
+                    "ACC clears other apps' cache, so it needs one way in. You can change this later.",
+                ),
                 style = AccType.caption,
                 color = c.mute,
                 modifier = Modifier.padding(bottom = 24.dp),
             )
 
-            Step(if (accessOk) BadgeState.Done else BadgeState.Current, 1, "Access method") {
+            Step(if (accessOk) BadgeState.Done else BadgeState.Current, 1, tr("Método de acceso", "Access method")) {
                 AccessBlock(shown, accessOk, ui, act)
             }
-            Step(usageState, 2, "Usage access") {
+            Step(usageState, 2, tr("Acceso de uso", "Usage access")) {
                 if (ui.usageAccess) {
-                    Note("Granted.")
+                    Note(tr("Concedido.", "Granted."))
                 } else {
-                    Note("Lets ACC see which apps hold cache. With CodeService or root it's granted automatically.")
-                    Buttons { SmallButton("Allow", act.allowUsage, ghost = usageState != BadgeState.Current) }
+                    Note(tr(
+                        "Permite a ACC ver qué apps tienen caché. Con el servicio ADB o root se concede solo.",
+                        "Lets ACC see which apps hold cache. With the ADB service or root it's granted automatically.",
+                    ))
+                    Buttons { SmallButton(tr("Permitir", "Allow"), act.allowUsage, ghost = usageState != BadgeState.Current) }
                 }
             }
-            Step(notifState, 3, "Notifications", tag = "Optional") {
+            Step(notifState, 3, tr("Notificaciones", "Notifications"), tag = tr("Opcional", "Optional")) {
                 if (ui.notifications) {
-                    Note("Allowed.")
+                    Note(tr("Permitido.", "Allowed."))
                 } else {
-                    Note("A note after a scheduled clean, or when one is skipped.")
-                    Buttons { SmallButton("Allow", act.allowNotifications, ghost = true) }
+                    Note(tr(
+                        "Un aviso después de una limpieza programada o cuando se omite.",
+                        "A note after a scheduled clean, or when one is skipped.",
+                    ))
+                    Buttons { SmallButton(tr("Permitir", "Allow"), act.allowNotifications, ghost = true) }
                 }
             }
         }
 
         PrimaryButton(
-            text = "Continue",
+            text = tr("Continuar", "Continue"),
             onClick = act.finish,
             modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
             enabled = accessOk,
@@ -115,9 +130,9 @@ private fun AccessBlock(shown: Backend, accessOk: Boolean, ui: UiState, act: Set
         Box(Modifier.padding(top = 12.dp)) {
             Segmented(
                 options = listOf(
-                    Backend.Shizuku to "CodeService",
-                    Backend.Root to "Root",
-                    Backend.Accessibility to "Accessibility",
+                    Backend.Shizuku to Backend.Shizuku.label,
+                    Backend.Root to Backend.Root.label,
+                    Backend.Accessibility to Backend.Accessibility.label,
                 ),
                 selected = shown,
                 onSelect = act.chooseBackend,
@@ -125,38 +140,67 @@ private fun AccessBlock(shown: Backend, accessOk: Boolean, ui: UiState, act: Set
         }
         when (shown) {
             Backend.Shizuku -> when (ui.shizuku) {
-                ShizukuState.Ready -> Note("CodeService is running and CodeHub is authorized.", false)
+                ShizukuState.Ready -> Note(
+                    tr(
+                        "El servicio ADB está activo y CodeHub tiene autorización.",
+                        "The ADB service is running and CodeHub is authorized.",
+                    ),
+                    false,
+                )
                 ShizukuState.NotInstalled -> {
-                    Note("CodeService is part of CodeSu. Start it with Root or wireless ADB.", false)
-                    Buttons(false) { SmallButton("Open CodeSu", act.getShizuku) }
+                    Note(
+                        tr(
+                            "El servicio ADB forma parte de CodeSu. Inícialo con root o ADB inalámbrico.",
+                            "The ADB service is part of CodeSu. Start it with root or wireless ADB.",
+                        ),
+                        false,
+                    )
+                    Buttons(false) { SmallButton(tr("Abrir CodeSu", "Open CodeSu"), act.getShizuku) }
                 }
                 ShizukuState.NotRunning -> {
-                    Note("Start CodeService in CodeSu using Root or wireless ADB.", false)
-                    Buttons(false) { SmallButton("Open CodeService", act.openShizuku) }
+                    Note(
+                        tr(
+                            "Inicia el servicio ADB en CodeSu con root o ADB inalámbrico.",
+                            "Start the ADB service in CodeSu using root or wireless ADB.",
+                        ),
+                        false,
+                    )
+                    Buttons(false) { SmallButton(tr("Abrir servicio ADB", "Open ADB service"), act.openShizuku) }
                 }
                 ShizukuState.NeedsPermission -> {
-                    Note("Authorize CodeHub in the CodeService permission prompt.", false)
-                    Buttons(false) { SmallButton("Allow", act.allowShizuku) }
+                    Note(
+                        tr(
+                            "Autoriza CodeHub en el aviso de permiso del servicio ADB.",
+                            "Authorize CodeHub in the ADB service permission prompt.",
+                        ),
+                        false,
+                    )
+                    Buttons(false) { SmallButton(tr("Permitir", "Allow"), act.allowShizuku) }
                 }
             }
             Backend.Root -> if (accessOk) {
-                Note("Root access granted.", false)
+                Note(tr("Acceso root concedido.", "Root access granted."), false)
             } else {
-                Note("Allow root when your root manager asks.", false)
-                Buttons(false) { SmallButton("Check root", act.checkRoot) }
+                Note(tr("Permite root cuando tu gestor lo pida.", "Allow root when your root manager asks."), false)
+                Buttons(false) { SmallButton(tr("Revisar root", "Check root"), act.checkRoot) }
             }
             Backend.Accessibility -> if (accessOk) {
-                Note("Accessibility is on.", false)
+                Note(tr("La accesibilidad está activa.", "Accessibility is on."), false)
             } else {
                 Note(
-                    "Turn on ACC in Accessibility settings. On Android 13 and later, first allow restricted " +
-                        "settings in App info (three-dot menu). Banking apps such as bKash can refuse to run " +
-                        "while it is on, so ACC switches it off after each clean.",
+                    tr(
+                        "Activa ACC en Ajustes de accesibilidad. En Android 13 o superior, primero permite " +
+                            "ajustes restringidos en Información de la app (menú de tres puntos). Apps bancarias " +
+                            "como bKash pueden negarse a abrir mientras está activo, así que ACC lo apaga tras cada limpieza.",
+                        "Turn on ACC in Accessibility settings. On Android 13 and later, first allow restricted " +
+                            "settings in App info (three-dot menu). Banking apps such as bKash can refuse to run " +
+                            "while it is on, so ACC switches it off after each clean.",
+                    ),
                     false,
                 )
                 Buttons(false) {
-                    SmallButton("Open settings", act.openAccessibility)
-                    SmallButton("Open app info", act.openAppInfo, ghost = true)
+                    SmallButton(tr("Abrir ajustes", "Open settings"), act.openAccessibility)
+                    SmallButton(tr("Información de la app", "Open app info"), act.openAppInfo, ghost = true)
                 }
             }
             else -> Unit

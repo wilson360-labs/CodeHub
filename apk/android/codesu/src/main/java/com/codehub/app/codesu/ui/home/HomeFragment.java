@@ -17,6 +17,7 @@ import androidx.cardview.widget.CardView;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -24,6 +25,8 @@ import java.util.List;
 
 import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.MainActivity;
+import com.codehub.app.codesu.acc.Prefs;
+import com.codehub.app.codesu.acc.Versions;
 import com.codehub.app.codesu.databinding.CodesuFragmentHomeBinding;
 import com.codehub.app.codesu.model.AppInfo;
 import com.codehub.app.codesu.util.CapsuleToast;
@@ -68,6 +71,7 @@ public class HomeFragment extends Fragment {
         super.onResume();
         homeViewModel.refreshList();
         searchEditText.setText("");
+        refreshUpdateHint();
     }
 
     @Override
@@ -106,6 +110,14 @@ public class HomeFragment extends Fragment {
     }
 
     private void setListeners() {
+        binding.updatesRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Bundle args = new Bundle();
+                args.putString("acc_screen", "updates");
+                Navigation.findNavController(v).navigate(R.id.navigation_cache, args);
+            }
+        });
         binding.refreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
             @Override
             public void onRefresh() {
@@ -153,6 +165,22 @@ public class HomeFragment extends Fragment {
         });
     }
 
+
+    private void refreshUpdateHint() {
+        if (binding == null) return;
+        String hint = "Buscar una nueva versión de CodeHub";
+        try {
+            Prefs prefs = new Prefs(requireContext());
+            String remote = prefs.getUpdateVersion();
+            String installed = requireContext().getPackageManager()
+                    .getPackageInfo(requireContext().getPackageName(), 0).versionName;
+            if (remote != null && installed != null && Versions.INSTANCE.isNewer(remote, installed)) {
+                hint = "CodeHub " + remote + " disponible";
+            }
+        } catch (Exception ignored) {
+        }
+        binding.updatesSubtitle.setText(hint);
+    }
 
     private void setAdapter() {
         adapter = new HomeRecyclerViewAdapter(homeViewModel.getAppsList().getValue(), new HomeRecyclerViewAdapter.onItemClickListener() {

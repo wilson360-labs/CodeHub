@@ -50,16 +50,23 @@ object UpdateChecker {
             when (val code = conn.responseCode) {
                 200 -> parse(conn.inputStream.bufferedReader().use { it.readText() }, installedVersion)
                 404 -> UpdateResult.UpToDate // no release published yet
-                403, 429 -> UpdateResult.Failed("GitHub is limiting requests right now. Try again later.")
-                else -> UpdateResult.Failed("GitHub answered with error $code")
+                403, 429 -> UpdateResult.Failed(
+                    tr(
+                        "GitHub está limitando las solicitudes. Inténtalo más tarde.",
+                        "GitHub is limiting requests right now. Try again later.",
+                    )
+                )
+                else -> UpdateResult.Failed(
+                    tr("GitHub respondió con el error $code", "GitHub answered with error $code")
+                )
             }
         } finally {
             conn.disconnect()
         }
     } catch (e: IOException) {
-        UpdateResult.Failed("Couldn't reach GitHub")
+        UpdateResult.Failed(tr("No se pudo conectar con GitHub", "Couldn't reach GitHub"))
     } catch (e: JSONException) {
-        UpdateResult.Failed("Unexpected answer from GitHub")
+        UpdateResult.Failed(tr("Respuesta inesperada de GitHub", "Unexpected answer from GitHub"))
     }
 
     private fun parse(body: String, installedVersion: String): UpdateResult {
