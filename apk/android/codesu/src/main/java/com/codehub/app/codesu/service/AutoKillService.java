@@ -316,15 +316,8 @@ public class AutoKillService extends Service {
                 codeServiceBindInProgress = true;
                 updateKeepAliveStatus("CodeService reconectando…");
                 new Thread(() -> {
-                    boolean serverReady = CodeSuEmbeddedServer.isAuthorized();
-                    if (!serverReady && CodeSuWirelessAdb.isPaired(getApplicationContext())) {
-                        try {
-                            serverReady = CodeSuWirelessAdb.reconnectAndStartServer(
-                                    getApplicationContext(), ignored -> kotlin.Unit.INSTANCE);
-                        } catch (Exception ignored) {
-                            serverReady = false;
-                        }
-                    }
+                    boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
+                            || CodeSuEmbeddedServer.ensureStarted(getApplicationContext());
                     boolean connected = serverReady && ShizukuPlusUtils.startCodeSuService();
                     String error = ShizukuPlusUtils.getLastServiceError();
                     handler.post(() -> {
@@ -335,6 +328,8 @@ public class AutoKillService extends Service {
                                 : !error.isEmpty() ? "CodeService fuera de línea · " + error
                                 : CodeSuWirelessAdb.isPaired(getApplicationContext())
                                 ? "CodeService fuera de línea · ADB guardado no responde; revisa Depuración inalámbrica"
+                                : CodeSuEmbeddedServer.isRootAutostartEnabled(getApplicationContext())
+                                ? "CodeService fuera de línea · Root no respondió; revisa el permiso del gestor Root"
                                 : "CodeService fuera de línea · inicia Root o empareja ADB");
                         if (codeServiceMonitorRunnable != null) handler.postDelayed(this, connected ? 15_000L : 30_000L);
                     });

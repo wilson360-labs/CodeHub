@@ -269,6 +269,7 @@ public class CodeEngineFragment extends Fragment {
         taskRunning = true;
         binding.engineStopServer.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
+        android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
             String result = ShizukuPlusUtils.stopCodeSuServer();
             boolean disconnected = false;
@@ -280,6 +281,7 @@ public class CodeEngineFragment extends Fragment {
                 }
             }
             disconnected = !CodeSuEmbeddedServer.isConnected();
+            if (disconnected) CodeSuEmbeddedServer.setRootAutostartEnabled(appContext, false);
             String finalResult = disconnected ? "Servidor CodeSu detenido."
                     : "No se confirmó la parada. " + result;
             new Handler(Looper.getMainLooper()).post(() -> {
@@ -299,15 +301,8 @@ public class CodeEngineFragment extends Fragment {
         binding.engineProgress.setVisibility(View.VISIBLE);
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
-            boolean serverReady = CodeSuEmbeddedServer.isConnected();
-            if (!serverReady && CodeSuWirelessAdb.isPaired(appContext)) {
-                try {
-                    serverReady = CodeSuWirelessAdb.reconnectAndStartServer(
-                            appContext, ignored -> kotlin.Unit.INSTANCE);
-                } catch (Exception ignored) {
-                    serverReady = false;
-                }
-            }
+            boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
+                    || CodeSuEmbeddedServer.ensureStarted(appContext, true);
             boolean started = serverReady && ShizukuPlusUtils.startCodeSuService();
             String label = "Servicio de tareas CodeSu";
             boolean result = started;
@@ -367,10 +362,9 @@ public class CodeEngineFragment extends Fragment {
         if (!isAdded()) return;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == REQUEST_CODESERVICE_NOTIFICATIONS) {
-            if (granted) startPersistentCodeService();
-            else {
-                setKeepAliveToggle(false);
-                showResult("Mantener CodeService en línea requiere permiso de notificaciones para mostrar el estado del servicio.");
+            startPersistentCodeService();
+            if (!granted) {
+                showResult("CodeService seguirá en línea sin notificación visible; el enlace AIDL funciona igual.");
             }
             return;
         }
@@ -487,17 +481,14 @@ public class CodeEngineFragment extends Fragment {
 
     private void startPersistentCodeService() {
         if (binding == null || !isAdded()) return;
-        if (!CodeSuEmbeddedServer.isAuthorized()) {
-            setKeepAliveToggle(false);
-            showResult("Inicia y autoriza el servidor CodeSu con Root o ADB antes de mantener CodeService en línea.");
-            return;
-        }
+        android.content.Context appContext = requireContext().getApplicationContext();
         binding.engineCodeserviceKeepAlive.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
         binding.engineCodeserviceKeepAliveStatus.setText("Conectando CodeService AIDL…");
-        android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
-            boolean connected = ShizukuPlusUtils.startCodeSuService();
+            boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
+                    || CodeSuEmbeddedServer.ensureStarted(appContext, true);
+            boolean connected = serverReady && ShizukuPlusUtils.startCodeSuService();
             String error = ShizukuPlusUtils.getLastServiceError();
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (binding == null || !isAdded()) return;
@@ -509,7 +500,9 @@ public class CodeEngineFragment extends Fragment {
                     showResult("CodeService queda conectado. La notificación mostrará si el enlace AIDL pierde conexión.");
                 } else {
                     setKeepAliveToggle(false);
-                    showResult(error == null || error.trim().isEmpty()
+                    showResult(!serverReady
+                            ? "Inicia y autoriza el servidor CodeSu con Root o ADB antes de mantener CodeService en línea."
+                            : error == null || error.trim().isEmpty()
                             ? "CodeService no conectó; no se activó la conexión persistente."
                             : "CodeService no conectó: " + error);
                 }
@@ -535,7 +528,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineCodeserviceKeepAlive.setChecked(enabled);
         updatingKeepAliveToggle = false;
         binding.engineCodeserviceKeepAliveStatus.setText(!enabled
-                ? "Desactivado · requiere notificaciones y servidor CodeSu autorizado."
+                ? "Desactivado · requiere el servidor CodeSu autorizado."
                 : !authorized ? "Fuera de línea · inicia Root o ADB; la conexión ADB puede ser revocada por Android."
                 : connected ? "En línea · AIDL conectado; se reconecta si el enlace se pierde."
                 : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");

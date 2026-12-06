@@ -55,6 +55,12 @@ object CodeSuWirelessAdb {
     private const val SERVER_PROCESS_NAME = "codehub_codesu_server"
     private const val PREFS = "codesu_wireless_adb"
     private const val PREF_PAIRED = "paired"
+    private const val PREF_LAST_PORT = "last_port"
+    private const val PREF_LAST_PORT_AT = "last_port_at"
+    private const val LAST_PORT_TTL_MS = 15L * 60L * 1000L
+    private const val DISCOVERY_TIMEOUT_MS = 20_000L
+    private const val BINDER_TIMEOUT_MS = 30_000L
+    private const val CONNECT_ATTEMPTS = 2
 
     private data class AdbEndpoint(val port: Int)
 
@@ -68,7 +74,7 @@ object CodeSuWirelessAdb {
 
         init {
             setApi(Build.VERSION.SDK_INT)
-            setTimeout(12, TimeUnit.SECONDS)
+            setTimeout(20, TimeUnit.SECONDS)
             setThrowOnUnauthorised(true)
 
             val keyDir = File(context.noBackupFilesDir, "codesu/adb-identity").apply { mkdirs() }
@@ -265,10 +271,8 @@ object CodeSuWirelessAdb {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PAIRED, true).apply()
 
             progress("Conectando con el servicio ADB inalámbrico del teléfono…")
-            val connectEndpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 20_000)
+            val connectEndpoint = findConnectEndpoint(app, adb, DISCOVERY_TIMEOUT_MS)
                 ?: throw IllegalStateException("El emparejamiento se guardó, pero Android no publicó el puerto ADB. Mantén Depuración inalámbrica activa y reintenta.")
-            val connected = adb.connect(HOST, connectEndpoint.port)
-            if (!connected && !adb.isConnected) throw IllegalStateException("Android rechazó la conexión ADB. Repite el emparejamiento con un código nuevo.")
 
             progress("Iniciando el servidor Binder integrado y preparando los permisos…")
             val binderReady = Shizuku.pingBinder()
@@ -278,7 +282,7 @@ object CodeSuWirelessAdb {
             } else null
 
             progress("Esperando confirmación Binder y permisos de CodeSu…")
-            if (!awaitBinder(20_000L)) {
+            if (!awaitBinder(BINDER_TIMEOUT_MS)) {
                 val logMarker = "__CODESU_LOG_END__"
                 // El servidor escribe con android.util.Log (logcat), no en stdout; por eso
                 // el archivo suele estar vacío. Se consulta también si el proceso sigue
@@ -335,22 +339,89 @@ object CodeSuWirelessAdb {
 
     /** Reconnects using Android's saved ADB identity and current mDNS port. */
     @JvmStatic
-    fun reconnectAndStartServer(context: Context, progress: (String) -> Unit): Boolean {
-        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
+    fun reconnectAndStartServer(context: Context, progress: (String) -> Unit): Boolean =
+        reconnectAndStartServer(context, false, progress)
+
+    @JvmStatic
+    fun reconnectAndStartServer(context: Context): Boolean =
+        reconnectAndStartServer(context, false) { }
+
+    @JvmStatic
+    fun reconnectAndStartServer(context: Context, forceRestart: Boolean): Boolean =
+        reconnectAndStartServer(context, forceRestart) { }
+
+    @JvmStatic
+    fun reconnectAndStartServer(context: Context, forceRestart: Boolean, progress: (String) -> Unit): Boolean {
+        if (!forceRestart && Shizuku.pingBinder() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
         if (!isPaired(context)) return false
         val app = context.applicationContext
         val adb = manager(app)
         try {
-            progress("Restableciendo la conexión ADB emparejada…")
-            val endpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 12_000) ?: return false
-            if (!adb.connect(HOST, endpoint.port) && !adb.isConnected) return false
-            val staleBinder = Shizuku.pingBinder()
-            runCatching { startEmbeddedServer(app, adb, forceRestart = staleBinder) }
-                .onFailure { progress("No se pudo lanzar el servidor: ${it.message ?: it.javaClass.simpleName}") }
-            return awaitBinder(20_000L) && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            repeat(CONNECT_ATTEMPTS) { attempt ->
+                if (attempt > 0) Thread.sleep(700L)
+                progress(if (attempt == 0) "Restableciendo la conexión ADB emparejada…"
+                else "Reintentando la conexión ADB emparejada…")
+                val endpoint = findConnectEndpoint(app, adb,
+                    if (attempt == 0) 12_000L else DISCOVERY_TIMEOUT_MS)
+                if (endpoint == null) {
+                    progress("Android no publicó el puerto ADB; se reintentará.")
+                    return@repeat
+                }
+                val staleBinder = Shizuku.pingBinder()
+                val unauthorized = staleBinder &&
+                    Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+                try {
+                    startEmbeddedServer(app, adb, forceRestart = forceRestart || unauthorized || staleBinder)
+                } catch (error: Exception) {
+                    progress("No se pudo lanzar el servidor: ${error.message ?: error.javaClass.simpleName}")
+                    return@repeat
+                }
+                if (awaitBinder(BINDER_TIMEOUT_MS) &&
+                    Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
+                progress("El Binder no respondió; se reintentará la conexión ADB.")
+            }
+            return false
         } finally {
             runCatching { adb.disconnect() }
         }
+    }
+
+    /** Tries the last working port first, then mDNS. A stale port fails fast and falls back. */
+    private fun findConnectEndpoint(context: Context, adb: AdbManager, timeoutMs: Long): AdbEndpoint? {
+        val saved = lastPort(context)
+        if (saved != null && connect(adb, saved)) {
+            rememberPort(context, saved)
+            return AdbEndpoint(saved)
+        }
+        val discovered = discover(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, timeoutMs) ?: return null
+        if (!connect(adb, discovered.port)) return null
+        rememberPort(context, discovered.port)
+        return discovered
+    }
+
+    private fun connect(adb: AdbManager, port: Int): Boolean {
+        repeat(2) { attempt ->
+            if (runCatching { adb.connect(HOST, port) }.getOrDefault(false) || adb.isConnected) return true
+            if (attempt == 0) Thread.sleep(400L)
+        }
+        return false
+    }
+
+    private fun lastPort(context: Context): Int? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val port = prefs.getInt(PREF_LAST_PORT, 0)
+        val savedAt = prefs.getLong(PREF_LAST_PORT_AT, 0L)
+        if (port !in 1..65535) return null
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > LAST_PORT_TTL_MS) return null
+        return port
+    }
+
+    private fun rememberPort(context: Context, port: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(PREF_LAST_PORT, port)
+            .putLong(PREF_LAST_PORT_AT, System.currentTimeMillis())
+            .apply()
     }
 
     private fun discover(context: Context, type: String, timeoutMs: Long): AdbEndpoint? {
@@ -388,8 +459,11 @@ object CodeSuWirelessAdb {
             "$SERVER_MAIN >$SERVER_LOG 2>&1 </dev/null &); echo $marker"
         if (forceRestart) {
             executeShell(context, adb,
-                "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; echo $marker", marker)
-            val deadline = android.os.SystemClock.elapsedRealtime() + 5_000L
+                "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill \$p 2>/dev/null; done; " +
+                    "sleep 1; " +
+                    "for p in \$(pidof $SERVER_PROCESS_NAME 2>/dev/null); do kill -9 \$p 2>/dev/null; done; " +
+                    "echo $marker", marker)
+            val deadline = android.os.SystemClock.elapsedRealtime() + 8_000L
             while (Shizuku.pingBinder() && android.os.SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(100L)
             }
@@ -411,7 +485,7 @@ object CodeSuWirelessAdb {
         completionMarker: String? = null
     ): String {
         var lastError: IOException? = null
-        repeat(3) { attempt ->
+        repeat(4) { attempt ->
             try {
                 val stream = adb.openStream("shell:$command")
                 try {
@@ -442,16 +516,17 @@ object CodeSuWirelessAdb {
                     runCatching { stream.close() }
                 }
             } catch (error: IOException) {
-                if (!error.isPeerClosedStream() || attempt == 2) throw error
+                if (!error.isPeerClosedStream() || attempt == 3) throw error
                 if (Shizuku.pingBinder()) return ""
                 // app_process can outlive the ADB shell and close its stream
                 // before the server publishes the Binder. Give this single
                 // launch the full startup window; relaunching on each retry
                 // races multiple ShizukuService processes and loses the Binder.
                 if (completionMarker == SERVER_LAUNCH_MARKER) {
-                    if (awaitBinder(20_000L)) return ""
+                    if (awaitBinder(BINDER_TIMEOUT_MS)) return ""
                     throw IOException(
-                        "El canal de lanzamiento ADB se cerró y el Binder no apareció en 20 s.",
+                        "El canal de lanzamiento ADB se cerró y el Binder no apareció en "
+                            + (BINDER_TIMEOUT_MS / 1000L) + " s.",
                         error
                     )
                 }

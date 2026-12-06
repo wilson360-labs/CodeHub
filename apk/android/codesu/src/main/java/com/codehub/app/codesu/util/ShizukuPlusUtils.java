@@ -24,7 +24,9 @@ import rikka.shizuku.SystemServiceHelper;
 public class ShizukuPlusUtils {
 
     private static final String TAG = "CodeSuUserService";
-    private static final long SERVICE_BIND_TIMEOUT_SECONDS = 20L;
+    private static final long SERVICE_BIND_TIMEOUT_SECONDS = 15L;
+    private static final int SERVICE_BIND_ATTEMPTS = 2;
+    private static final long RECOVERY_COOLDOWN_MS = 60_000L;
     private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "codesu-cache-shizuku-request");
         thread.setDaemon(true);
@@ -32,12 +34,36 @@ public class ShizukuPlusUtils {
     });
 
     private static volatile IKillAppService killAppService = null;
-    private static volatile CountDownLatch bindLatch = null;
     private static volatile String lastBindError = "";
+    private static final java.util.concurrent.atomic.AtomicInteger BIND_GENERATION =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile long lastRecoveryAtMs = 0L;
 
-    private static final ServiceConnection userServiceConnection = new ServiceConnection() {
+    /**
+     * One connection object per attempt. A late callback from an older attempt
+     * is ignored, so it cannot satisfy or cancel a newer bind.
+     */
+    private static final class BindAttempt implements ServiceConnection {
+        private final int generation;
+        private final CountDownLatch latch = new CountDownLatch(1);
+        private volatile boolean callbackReceived;
+
+        private BindAttempt(int generation) {
+            this.generation = generation;
+        }
+
+        private boolean isCurrent() {
+            return generation == BIND_GENERATION.get();
+        }
+
+        private void finish() {
+            callbackReceived = true;
+            latch.countDown();
+        }
+
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
+            if (!isCurrent()) return;
             try {
                 if (service == null || !service.isBinderAlive()) {
                     killAppService = null;
@@ -59,35 +85,34 @@ public class ShizukuPlusUtils {
                 killAppService = null;
                 lastBindError = describe(error);
             } finally {
-                CountDownLatch latch = bindLatch;
-                if (latch != null) latch.countDown();
+                finish();
             }
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
+            if (!isCurrent()) return;
             killAppService = null;
             lastBindError = "Android desconectó el proceso AIDL de CodeService.";
-            CountDownLatch latch = bindLatch;
-            if (latch != null) latch.countDown();
+            finish();
         }
 
         @Override
         public void onBindingDied(ComponentName name) {
+            if (!isCurrent()) return;
             killAppService = null;
             lastBindError = "Android terminó el enlace AIDL de CodeService. Vuelve a conectar las tareas.";
-            CountDownLatch latch = bindLatch;
-            if (latch != null) latch.countDown();
+            finish();
         }
 
         @Override
         public void onNullBinding(ComponentName name) {
+            if (!isCurrent()) return;
             killAppService = null;
             lastBindError = "El motor de permisos completó el enlace sin entregar el servicio AIDL de CodeService.";
-            CountDownLatch latch = bindLatch;
-            if (latch != null) latch.countDown();
+            finish();
         }
-    };
+    }
 
     private static Shizuku.UserServiceArgs userServiceArgs() {
         // Lazy: App.context solo existe tras App.init() (CodeHubApp.onCreate).
@@ -126,7 +151,7 @@ public class ShizukuPlusUtils {
     }
 
     private static synchronized boolean ensureServiceBound() {
-        if (killAppService != null && killAppService.asBinder().isBinderAlive())
+        if (isCodeServiceConnected())
             return true;
         killAppService = null;
         if (!checkShizuku()) {
@@ -134,41 +159,66 @@ public class ShizukuPlusUtils {
             return false;
         }
 
-        CountDownLatch latch = new CountDownLatch(1);
-        bindLatch = latch;
-        lastBindError = "Solicitud aceptada; esperando el servicio AIDL de CodeService.";
-        try {
-            Shizuku.bindUserService(userServiceArgs(), userServiceConnection);
-            boolean callbackReceived = latch.await(SERVICE_BIND_TIMEOUT_SECONDS,
-                    java.util.concurrent.TimeUnit.SECONDS);
-            boolean connected = callbackReceived && killAppService != null
-                    && killAppService.asBinder().isBinderAlive();
-            if (!connected && callbackReceived && (lastBindError == null || lastBindError.isEmpty())) {
-                lastBindError = "Android notificó el enlace, pero el Binder AIDL de CodeService quedó inactivo.";
-            } else if (!connected && !callbackReceived) {
-                lastBindError = "Timeout de " + SERVICE_BIND_TIMEOUT_SECONDS
-                        + " s: Android no confirmó el enlace con CodeService. "
-                        + "Revisa el inicio del UserService en el servidor.";
+        if (bindAttempts(SERVICE_BIND_ATTEMPTS)) return true;
+
+        // The Binder is authorized but AIDL did not bind. Restart a stale
+        // server once per minute, then retry the bind.
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (App.context != null && now - lastRecoveryAtMs >= RECOVERY_COOLDOWN_MS) {
+            lastRecoveryAtMs = now;
+            if (CodeSuEmbeddedServer.restart(App.context) && bindAttempts(1)) return true;
+        }
+
+        Log.e(TAG, lastBindError);
+        try { com.codehub.app.codesu.engine.BotReporter.report(App.context, "CS-001",
+                "CodeService no enlazó", lastBindError); } catch (Throwable ignored) { }
+        return false;
+    }
+
+    private static boolean bindAttempts(int attempts) {
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            if (attempt > 0) {
+                try { Thread.sleep(350L); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
             }
-            if (!connected) {
-                Log.e(TAG, lastBindError);
-                try { com.codehub.app.codesu.engine.BotReporter.report(App.context, "CS-001",
-                        "CodeService no enlazó", lastBindError); } catch (Throwable ignored) { }
-                Shizuku.unbindUserService(userServiceArgs(), userServiceConnection, false);
-            }
-            return connected;
-        } catch (Exception e) {
-            lastBindError = describe(e);
-            Log.e(TAG, "No se pudo enlazar CodeService", e);
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            int generation = BIND_GENERATION.incrementAndGet();
+            BindAttempt connection = new BindAttempt(generation);
+            lastBindError = "Solicitud aceptada; esperando el servicio AIDL de CodeService.";
             try {
-                Shizuku.unbindUserService(userServiceArgs(), userServiceConnection, false);
-            } catch (Exception cleanupError) {
-                Log.w(TAG, "Falló la limpieza del enlace incompleto", cleanupError);
+                Shizuku.bindUserService(userServiceArgs(), connection);
+                boolean callbackReceived = connection.latch.await(SERVICE_BIND_TIMEOUT_SECONDS,
+                        java.util.concurrent.TimeUnit.SECONDS);
+                boolean connected = callbackReceived && killAppService != null
+                        && killAppService.asBinder().isBinderAlive();
+                if (connected) return true;
+                if (!callbackReceived) {
+                    lastBindError = "Timeout de " + SERVICE_BIND_TIMEOUT_SECONDS
+                            + " s: Android no confirmó el enlace con CodeService. "
+                            + "Revisa el inicio del UserService en el servidor.";
+                } else if (lastBindError == null || lastBindError.isEmpty()) {
+                    lastBindError = "Android notificó el enlace, pero el Binder AIDL de CodeService quedó inactivo.";
+                }
+                unbind(connection);
+            } catch (Exception error) {
+                lastBindError = describe(error);
+                unbind(connection);
+                if (error instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
             }
-            return false;
-        } finally {
-            bindLatch = null;
+        }
+        return false;
+    }
+
+    private static void unbind(ServiceConnection connection) {
+        try {
+            Shizuku.unbindUserService(userServiceArgs(), connection, false);
+        } catch (Exception cleanupError) {
+            Log.w(TAG, "Falló la limpieza del enlace incompleto", cleanupError);
         }
     }
 

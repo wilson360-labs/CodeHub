@@ -2,15 +2,13 @@ package com.codehub.app.codesu;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.core.content.ContextCompat;
 import androidx.room.Room;
 
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -26,6 +24,8 @@ import com.codehub.app.codesu.util.CodeEngine;
  * auto-kill de este módulo.
  */
 public class App {
+
+    private static final String DATABASE_NAME = "database";
 
     public static final String THEME_MODE = "themeMode";
     public static final String KILLER_MODE = "killerMode";
@@ -64,7 +64,7 @@ public class App {
             return;
         context = appContext.getApplicationContext();
         com.codehub.app.codesu.util.HiddenApiHelper.ensureExemptions();
-        database = Room.databaseBuilder(context, Database.class, "database").build();
+        database = buildDatabase(context);
         settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
         executorService = Executors.newSingleThreadExecutor();
         handler = new Handler(Looper.getMainLooper());
@@ -74,6 +74,72 @@ public class App {
         CodeEngine.disableLegacyGameAutomation(context);
         initAutoKillServices();
         PowerGuard.initialize(context);
+    }
+
+    private static Database buildDatabase(Context context) {
+        return Room.databaseBuilder(context, Database.class, DATABASE_NAME)
+                .fallbackToDestructiveMigration()
+                .build();
+    }
+
+    public static synchronized Database getDatabase() {
+        return database;
+    }
+
+    /**
+     * Recreates the Room file after corruption. The damaged files are renamed,
+     * never deleted, so the exclusion list can still be recovered manually.
+     * Transient I/O errors are not treated as corruption: they never wipe data.
+     */
+    public static synchronized boolean recoverDatabase(Throwable cause) {
+        if (context == null || !isDatabaseCorruption(cause)) return false;
+        try {
+            if (database != null) database.close();
+        } catch (RuntimeException ignored) {
+        }
+        database = null;
+        File db = context.getDatabasePath(DATABASE_NAME);
+        String suffix = ".corrupt-" + System.currentTimeMillis();
+        if (db.exists() && !db.renameTo(new File(db.getPath() + suffix))) {
+            // Could not preserve the file; do not destroy it.
+            database = buildDatabase(context);
+            return false;
+        }
+        moveOrDelete(new File(db.getPath() + "-wal"), suffix);
+        moveOrDelete(new File(db.getPath() + "-shm"), suffix);
+        moveOrDelete(new File(db.getPath() + "-journal"), suffix);
+        database = buildDatabase(context);
+        return true;
+    }
+
+    /** True only for errors that mean the database file itself is unusable. */
+    public static boolean isDatabaseCorruption(Throwable error) {
+        Throwable current = error;
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            String message = current.getMessage();
+            if (message != null) {
+                String lower = message.toLowerCase(java.util.Locale.US);
+                if (lower.contains("malformed")
+                        || lower.contains("not a database")
+                        || lower.contains("sqlite_corrupt")
+                        || lower.contains("database corrupt")
+                        || lower.contains("no such table")
+                        || lower.contains("cannot verify the data integrity")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private static void moveOrDelete(File file, String suffix) {
+        if (!file.exists()) return;
+        if (!file.renameTo(new File(file.getPath() + suffix))) {
+            // Sidecars cannot be reused with the fresh database.
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+        }
     }
 
     public static void setAppThemeMode() {
@@ -87,19 +153,11 @@ public class App {
     }
 
     public static void initAutoKillServices() {
-        if (settings.getBoolean(SCREEN_OFF_AUTO_KILL, false)) {
-            boolean hasNotificationPermission = true;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                hasNotificationPermission = ContextCompat.checkSelfPermission(
-                        context,
-                        android.Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED;
-            }
-            if (hasNotificationPermission)
-                AutoKillHelper.enableScreenOffKill();
-            else
-                AutoKillHelper.disableScreenOffKill();
-        } else
+        // Foreground services run even when POST_NOTIFICATIONS is denied;
+        // Android only hides their notification.
+        if (settings.getBoolean(SCREEN_OFF_AUTO_KILL, false))
+            AutoKillHelper.enableScreenOffKill();
+        else
             AutoKillHelper.disableScreenOffKill();
         if (settings.getBoolean(SCHEDULED_AUTO_KILL, false))
             AutoKillHelper.initializeScheduledKill();

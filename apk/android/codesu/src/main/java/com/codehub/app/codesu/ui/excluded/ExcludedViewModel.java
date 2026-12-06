@@ -40,7 +40,20 @@ public class ExcludedViewModel extends ViewModel {
                 apps.sort(AppInfo::compareTo);
 
                 List<AppInfo> exApps = new ArrayList<>();
-                List<PKGName> pkgs = App.database.excludedPkgDao().getAll();
+                List<PKGName> pkgs;
+                try {
+                    pkgs = App.getDatabase().excludedPkgDao().getAll();
+                } catch (RuntimeException firstError) {
+                    if (!App.recoverDatabase(firstError)) {
+                        pkgs = new ArrayList<>();
+                    } else {
+                        try {
+                            pkgs = App.getDatabase().excludedPkgDao().getAll();
+                        } catch (RuntimeException secondError) {
+                            pkgs = new ArrayList<>();
+                        }
+                    }
+                }
                 Map<String, AppInfo> appsListMap = new HashMap<>();
                 for (AppInfo app : apps)
                     appsListMap.put(app.getPkgName(), app);
@@ -74,7 +87,16 @@ public class ExcludedViewModel extends ViewModel {
             public void run() {
                 PKGName newExcludedItem = new PKGName();
                 newExcludedItem.name = appInfo.getPkgName();
-                App.database.excludedPkgDao().insert(newExcludedItem);
+                try {
+                    App.getDatabase().excludedPkgDao().insert(newExcludedItem);
+                } catch (RuntimeException firstError) {
+                    if (App.recoverDatabase(firstError)) {
+                        try {
+                            App.getDatabase().excludedPkgDao().insert(newExcludedItem);
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
+                }
             }
         });
     }
@@ -85,7 +107,16 @@ public class ExcludedViewModel extends ViewModel {
             public void run() {
                 PKGName newExcludedItem = new PKGName();
                 newExcludedItem.name = appInfo.getPkgName();
-                App.database.excludedPkgDao().delete(newExcludedItem);
+                try {
+                    App.getDatabase().excludedPkgDao().delete(newExcludedItem);
+                } catch (RuntimeException firstError) {
+                    if (App.recoverDatabase(firstError)) {
+                        try {
+                            App.getDatabase().excludedPkgDao().delete(newExcludedItem);
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
+                }
             }
         });
     }

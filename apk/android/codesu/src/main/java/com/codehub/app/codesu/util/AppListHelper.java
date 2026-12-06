@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.provider.Telephony;
 import android.telecom.TelecomManager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -72,7 +73,21 @@ public class AppListHelper {
     }
 
     public static List<AppInfo> getFilteredAppsList(Context context, boolean forceHideKillMyApps) {
-        List<PKGName> excludedList = App.database.excludedPkgDao().getAll();
+        List<PKGName> excludedList;
+        try {
+            excludedList = App.getDatabase().excludedPkgDao().getAll();
+        } catch (RuntimeException firstError) {
+            // Only a corrupted file is recreated (the damaged copy is kept as
+            // backup). Other failures fail closed below, without deleting data.
+            if (!App.recoverDatabase(firstError)) return new ArrayList<>();
+            try {
+                excludedList = App.getDatabase().excludedPkgDao().getAll();
+            } catch (RuntimeException secondError) {
+                // Fail closed: without the exclusion list, killing could hit
+                // protected apps. Return an empty eligible list instead.
+                return new ArrayList<>();
+            }
+        }
         Set<String> selectionListHash = new HashSet<>();
         for (PKGName pkgName : excludedList)
             selectionListHash.add(pkgName.name);

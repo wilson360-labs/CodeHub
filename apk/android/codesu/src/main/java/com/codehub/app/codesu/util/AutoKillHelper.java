@@ -1,8 +1,6 @@
 package com.codehub.app.codesu.util;
 
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 
@@ -29,19 +27,16 @@ public class AutoKillHelper {
     }
 
     private static void syncServiceState(String serviceAction) {
-        boolean hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || ContextCompat.checkSelfPermission(
-                App.context,
-                android.Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED;
-
         Intent intent = new Intent(App.context, AutoKillService.class);
         boolean shouldRunService = App.settings.getBoolean(App.SCREEN_OFF_AUTO_KILL, false)
                 || App.settings.getBoolean(App.SCHEDULED_AUTO_KILL, false)
                 || PowerGuard.isAnyModeEnabled()
                 || CodeEngine.isCodeServiceKeepAliveEnabled(App.context);
 
-        if (shouldRunService && hasNotificationPermission) {
+        if (shouldRunService) {
+            // POST_NOTIFICATIONS is not required to run a foreground service.
+            // Without it Android hides the notification, but the service and
+            // the CodeService keepalive keep working.
             if (serviceAction != null)
                 intent.setAction(serviceAction);
             ContextCompat.startForegroundService(App.context, intent);

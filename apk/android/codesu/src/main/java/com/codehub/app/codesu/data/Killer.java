@@ -28,6 +28,12 @@ public class Killer {
             killerMode = 3;
             return ShizukuPlusUtils.startCodeSuService();
         }
+        // Only the explicit CodeService mode recovers the embedded server here.
+        // Root/shell modes keep their existing direct paths.
+        if (killerMode == 3 && CodeSuEmbeddedServer.ensureStarted(App.context)) {
+            killerMode = 3;
+            return ShizukuPlusUtils.startCodeSuService();
+        }
         if (killerMode == 1)
             return SuUtils.checkSU();
         if (killerMode == 2)
