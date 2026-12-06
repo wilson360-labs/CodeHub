@@ -25,6 +25,7 @@ import java.util.List;
 
 import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.MainActivity;
+import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.acc.Prefs;
 import com.codehub.app.codesu.acc.Versions;
 import com.codehub.app.codesu.databinding.CodesuFragmentHomeBinding;
