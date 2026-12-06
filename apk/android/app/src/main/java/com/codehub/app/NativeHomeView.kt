@@ -43,6 +43,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         fun onOpenProfile()
         fun onOpenWeather()
         fun onOpenCodeSu()
+        fun onOpenUpdates()
         fun onEditShortcuts()
         fun onManagePrivacyVpn(start: Boolean)
         fun onForceStopApp()
@@ -75,6 +76,8 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
     private lateinit var weatherCard: View
     private lateinit var toolsCard: View
     private lateinit var optimizerCard: View
+    private lateinit var updatesCard: View
+    private lateinit var updatesSubtitle: TextView
     private lateinit var privacyCard: View
     private lateinit var privacyStatus: TextView
     private lateinit var forceStopCard: View
@@ -154,6 +157,9 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         }
         addEntranceTarget(content, optimizerCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
+        updatesCard = buildUpdatesCard()
+        addEntranceTarget(content, updatesCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
         privacyCard = buildPrivacyCard()
         addEntranceTarget(content, privacyCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
@@ -183,6 +189,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         if (entrancePlayed) return
         entrancePlayed = true
         refreshActivitySummary()
+        refreshUpdateHint()
         homeScroll.alpha = 0f
         homeScroll.translationY = dp(6).toFloat()
         homeScroll.animate()
@@ -544,6 +551,50 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
             .getBoolean(CodeHubDnsVpnService.KEY_ACTIVE, false)
         privacyStatus.text = if (active) "● VPN conectada · anuncios y rastreadores filtrados" else "○ VPN desconectada · protección DNS apagada"
         privacyStatus.setTextColor(if (active) accentSecondary else muted)
+    }
+
+    /** CodeHub updater entry: opens the Updates screen inside CodeSu's cache module. */
+    private fun buildUpdatesCard(): View = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+        background = glassSurface(dp(14))
+        isClickable = true
+        isFocusable = true
+        contentDescription = "Actualizaciones. Buscar una nueva versión de CodeHub."
+        setOnClickListener { listener.onOpenUpdates() }
+        addView(ImageView(context).apply {
+            setImageResource(com.codehub.app.codesu.R.drawable.ic_acc_refresh)
+            imageTintList = ColorStateList.valueOf(accent)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LayoutParams(dp(32), dp(32)))
+        val copy = LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(label("Actualizaciones", 14f, textPrimary, true))
+            updatesSubtitle = label("Buscar una nueva versión de CodeHub", 11f, muted, false).apply {
+                maxLines = 2
+            }
+            addView(updatesSubtitle, LayoutParams(0, -2, 1f).apply { topMargin = dp(4) })
+        }
+        addView(copy, LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+        addView(label("›", 24f, accent, true))
+    }
+
+    /** Shows the remote version when an update is published. */
+    fun refreshUpdateHint() {
+        if (!::updatesSubtitle.isInitialized) return
+        var hint = "Buscar una nueva versión de CodeHub"
+        runCatching {
+            val prefs = com.codehub.app.codesu.acc.Prefs(context)
+            val remote = prefs.updateVersion
+            val installed = context.packageManager
+                .getPackageInfo(context.packageName, 0).versionName
+            if (remote != null && installed != null &&
+                com.codehub.app.codesu.acc.Versions.isNewer(remote, installed)) {
+                hint = "CodeHub $remote disponible"
+            }
+        }
+        updatesSubtitle.text = hint
     }
 
     private fun buildPrivacyCard(): View = LinearLayout(context).apply {

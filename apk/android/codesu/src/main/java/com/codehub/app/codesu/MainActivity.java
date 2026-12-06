@@ -63,6 +63,15 @@ public class MainActivity extends AppCompatActivity {
             return windowInsets;
         });
 
+        // CodeHub Inicio abre "Actualizaciones" con este extra (acc_screen=updates).
+        String accScreen = getIntent() != null ? getIntent().getStringExtra("acc_screen") : null;
+        if ("updates".equals(accScreen) && navController.getCurrentDestination() != null
+                && navController.getCurrentDestination().getId() != R.id.navigation_cache) {
+            Bundle args = new Bundle();
+            args.putString("acc_screen", "updates");
+            navController.navigate(R.id.navigation_cache, args);
+        }
+
         binding.searchEditText.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
