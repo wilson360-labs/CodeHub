@@ -23,15 +23,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Envía al bot (POST /api/crash-report -> Telegram) cada error del Cache Engine con su
+ * Envía al bot (POST /api/crash-report -> Telegram) cada error del servicio CodeSu con su
  * código. Los reportes se guardan primero en disco (sobreviven a un reinicio del equipo)
  * y se reintentan al abrir la app. Nunca lanza excepciones hacia el llamador.
  *
- * Códigos: CE-1xx errores por app · CE-2xx motor · CE-9xx fatales · CW worker · CS servicio.
+ * Códigos: CE heredados · CS servicio CodeSu.
  */
 public final class BotReporter {
 
     private static final String ENDPOINT = "https://codehub-98s6.onrender.com/api/crash-report";
+    // Keep the on-disk filenames to deliver reports queued by previous CodeHub versions.
     private static final String PENDING_FILE = "cache_engine_pending_reports.jsonl";
     private static final String MARKER_FILE = "cache_engine_run.marker";
     private static final int MAX_PENDING = 60;
@@ -127,8 +128,8 @@ public final class BotReporter {
             boolean rebooted = started > 0L && bootTime > started;
             String code = rebooted ? "CE-901" : "CE-902";
             String msg = rebooted
-                    ? "EL EQUIPO SE REINICIÓ durante la tarea de Cache Engine"
-                    : "La app/proceso murió durante la tarea de Cache Engine (sin reinicio del equipo)";
+                    ? "EL EQUIPO SE REINICIÓ durante una tarea CodeSu"
+                    : "El proceso murió durante una tarea CodeSu (sin reinicio del equipo)";
             String detail = "inicio=" + started + " arranque_equipo=" + bootTime + "\n" + (info == null ? "" : info)
                     + "\n--- bitácora ---\n" + EngineLog.tail(context, 2200);
             report(context, code, msg, detail, true, true);
@@ -141,7 +142,7 @@ public final class BotReporter {
         JSONObject b = new JSONObject();
         b.put("fatal", fatal);
         b.put("tag", "cache-engine:" + code);
-        b.put("exceptionClass", "CacheEngine." + code);
+        b.put("exceptionClass", "CodeSu." + code);
         b.put("message", message == null ? "" : message);
         String d = detail == null ? "" : detail;
         if (d.length() > MAX_STACK_CHARS) d = d.substring(d.length() - MAX_STACK_CHARS);

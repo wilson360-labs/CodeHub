@@ -100,7 +100,7 @@ public class ShizukuPlusUtils {
                 // 10: enruta la limpieza por ShizukuBinderWrapper desde el manager.
                 // 11: AIDL clearAppCacheWithFallback (binder + pm clear --cache-only).
                 // 12: AIDL deepClearApp / scanJunk / cleanJunk (medición real en disco).
-                // 13: Cache Engine: engineProbe y trimCachesBy.
+                // 13: extensión de ACC para ejecutar su script incluido en CodeService.
                 // 14: disyuntor de `cmd package clear`, binder primero, sin trim global.
                 .version(14);
     }
@@ -394,27 +394,6 @@ public class ShizukuPlusUtils {
         }
     }
 
-    public static org.json.JSONObject engineProbe() {
-        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
-        try {
-            return parseJson(killAppService.engineProbe(), "CodeService no devolvió diagnóstico.");
-        } catch (Exception e) {
-            return errorJson("No se pudo diagnosticar: "
-                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-        }
-    }
-
-    /** Recorte global acotado: libera "extraBytes" por encima del espacio libre actual. "" = OK. */
-    public static String trimCachesBy(long extraBytes) {
-        if (!ensureServiceBound()) return "CodeService no está conectado.";
-        try {
-            String result = killAppService.trimCachesBy(extraBytes);
-            return result == null ? "" : result;
-        } catch (Exception e) {
-            return "trim-caches: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        }
-    }
-
     public static void cancelCurrentCacheClear() {
         if (!ensureServiceBound()) return;
         try { killAppService.cancelCurrentCacheClear(); }
@@ -461,6 +440,40 @@ public class ShizukuPlusUtils {
             return result == null ? "CodeService no devolvió resultado." : result;
         } catch (Exception e) {
             return "trim-caches: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    /** Puente interno para el motor ACC: CodeService valida el script embebido antes de ejecutarlo. */
+    public static String runAccCleanupScript(String script) {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        try {
+            String result = killAppService.runAccCleanupScript(script);
+            return result == null ? "CodeService no devolvió resultado." : result;
+        } catch (Exception e) {
+            return "CodeService no pudo ejecutar ACC: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    public static String grantAccUsageStatsAccess() {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        try {
+            String result = killAppService.grantAccUsageStatsAccess();
+            return result == null ? "CodeService no devolvió resultado." : result;
+        } catch (Exception e) {
+            return "CodeService no pudo conceder Acceso de uso: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    public static String grantAccSecureSettings() {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        try {
+            String result = killAppService.grantAccSecureSettings();
+            return result == null ? "CodeService no devolvió resultado." : result;
+        } catch (Exception e) {
+            return "CodeService no pudo conceder WRITE_SECURE_SETTINGS: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }

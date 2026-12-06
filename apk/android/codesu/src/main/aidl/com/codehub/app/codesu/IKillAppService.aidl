@@ -51,9 +51,18 @@ interface IKillAppService {
     /** Borra las categorías indicadas (ids separados por coma). Devuelve JSON con bytes liberados reales. */
     String cleanJunk(int userId, String idsCsv);
 
-    /** Diagnóstico real del dispositivo para Cache Engine (JSON). */
+    /** Legacy transaction slot retained for existing CodeService clients. */
     String engineProbe();
 
-    /** Pide al sistema liberar exactamente "extraBytes" más que el espacio libre actual (acotado). "" = OK. */
+    /** Legacy transaction slot retained for existing CodeService clients. */
     String trimCachesBy(long extraBytes);
+
+    /** Ejecuta exclusivamente el script de limpieza ACC incluido en el APK. */
+    String runAccCleanupScript(String script);
+
+    /** Grants Usage Stats only to the hosting CodeHub package for ACC's scanner. */
+    String grantAccUsageStatsAccess();
+
+    /** Grants ACC's own accessibility service the secure-settings permission. */
+    String grantAccSecureSettings();
 }

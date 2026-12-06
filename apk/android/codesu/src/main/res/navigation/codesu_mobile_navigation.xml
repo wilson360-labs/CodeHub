@@ -25,9 +25,8 @@
 
     <fragment
         android:id="@+id/navigation_cache"
-        android:name="com.codehub.app.codesu.ui.cache.CacheCleanerFragment"
-        android:label="Cache"
-        tools:layout="@layout/codesu_cache_cleaner" />
+        android:name="com.codehub.app.codesu.ui.cache.AccCacheCleanerFragment"
+        android:label="Cache" />
 
     <fragment
         android:id="@+id/navigation_settings"

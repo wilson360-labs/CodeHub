@@ -52,8 +52,7 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
         // Si quedó un crash.log de una sesión anterior que no pudo enviarse
         // (sin internet en el momento del crash), lo reintenta ahora.
         CrashReporter.flushPendingLog(this);
-        // Cache Engine: si la tarea anterior no terminó (crash o reinicio del equipo) se
-        // reporta al bot con la bitácora; también reintenta los reportes pendientes.
+        // Reintenta los reportes de errores CodeSu que quedaron pendientes.
         try { com.codehub.app.codesu.engine.BotReporter.checkPreviousRun(this); } catch (Throwable ignored) {}
         // Arranque del reproductor Echo Nightly (módulo :echo): enciende Koin y
         // el WorkManager factory. DEFENSIVO: si falla, CodeHub sigue igual y

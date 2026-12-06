@@ -4,6 +4,5 @@
     <string name="title_home">Apps en segundo plano</string>
     <string name="title_selection">Selección</string>
     <string name="title_settings">Ajustes</string>
-    <string name="codesu_cache_accessibility_label">CodeSu · Turbo de caché</string>
-    <string name="codesu_cache_accessibility_description">Automatiza, solo cuando el usuario inicia una limpieza, los botones de almacenamiento y borrar caché de las apps seleccionadas. Nunca toca borrar datos.</string>
+    <string name="a11y_description">Automatiza el borrado de caché de las apps seleccionadas para ACC.</string>
 </resources>

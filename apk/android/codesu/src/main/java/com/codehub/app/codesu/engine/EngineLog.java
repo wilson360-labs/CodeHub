@@ -10,10 +10,10 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Bitácora local del Cache Engine: cada estrategia deja su resultado real para diagnosticar. */
+/** Bitácora local de tareas CodeSu para informar fallos del servicio. */
 public final class EngineLog {
 
-    private static final String FILE = "cache_engine.log";
+    private static final String FILE = "codesu_task.log";
     private static final long MAX_BYTES = 160L * 1024L;
     private static final Object LOCK = new Object();
 

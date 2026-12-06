@@ -30,6 +30,9 @@ import com.codehub.app.codesu.util.HiddenApiHelper;
 @Keep
 public class ShizukuUserService extends IKillAppService.Stub {
 
+    private static final String ACC_CLEANER_SCRIPT_SHA256 =
+            "8c00affa2ef18e792d5c5c7d0367877d600e883a3a22e4c30a2c9b15a11cac20";
+
     /** La solicitud AIDL se reenvía fuera del hilo Binder del servicio. */
     private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "codesu-cache-package-manager");
@@ -537,58 +540,6 @@ public class ShizukuUserService extends IKillAppService.Stub {
     }
 
 
-    private long lastEngineTrimAt = 0L;
-
-    @Override
-    public String engineProbe() {
-        org.json.JSONObject o = new org.json.JSONObject();
-        try {
-            HiddenApiHelper.ensureExemptions();
-            o.put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
-            o.put("android", android.os.Build.VERSION.RELEASE + " (sdk " + android.os.Build.VERSION.SDK_INT + ")");
-            o.put("uid", android.os.Process.myUid());
-            o.put("cacheOnlyCommand", runCommand(new String[]{"/system/bin/cmd", "package", "clear",
-                    "--cache-only", "--user", "0", "com.invalid.cacheengine.probe"}, true, 8_000L));
-            String[] names = new File(extRoot(0) + "/Android/data").list();
-            o.put("androidDataVisible", names == null ? -1 : names.length);
-            o.put("cacheCmdTimeouts", cacheCmdTimeouts);
-            o.put("cacheCmdBreakerOpen", cacheCmdBreakerOpen());
-            boolean found = false;
-            String types = "";
-            try {
-                Class<?> sm = Class.forName("android.os.ServiceManager");
-                IBinder binder = (IBinder) sm.getMethod("getService", String.class).invoke(null, "package");
-                Object pm = Class.forName("android.content.pm.IPackageManager$Stub")
-                        .getMethod("asInterface", IBinder.class).invoke(null, binder);
-                for (Method m : HiddenApiHelper.findMethods(pm, "deleteApplicationCacheFilesAsUser")) {
-                    found = true;
-                    types = java.util.Arrays.toString(m.getParameterTypes());
-                }
-            } catch (Throwable t) { types = "error: " + t; }
-            o.put("binderMethod", found ? types : "no disponible " + types);
-            o.put("freeBytes", new android.os.StatFs("/data").getAvailableBytes());
-        } catch (Throwable e) {
-            try { o.put("error", e.toString()); } catch (Exception ignored) { }
-        }
-        return o.toString();
-    }
-
-    @Override
-    public String trimCachesBy(long extraBytes) {
-        long now = SystemClock.elapsedRealtime();
-        if (lastEngineTrimAt > 0L && now - lastEngineTrimAt < 60_000L)
-            return "Recorte en enfriamiento (60 s entre recortes).";
-        try {
-            long extra = CacheSafety.clampTrimBytes(extraBytes);
-            long desired = new android.os.StatFs("/data").getAvailableBytes() + extra;
-            lastEngineTrimAt = now;
-            return runCommand(new String[]{"/system/bin/cmd", "package", "trim-caches", String.valueOf(desired)},
-                    false, 90_000L);
-        } catch (Throwable e) {
-            return "trim-caches: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        }
-    }
-
     @Override
     public void cancelCurrentCacheClear() {
         Process process = activeCacheClearProcess;
@@ -719,6 +670,58 @@ public class ShizukuUserService extends IKillAppService.Stub {
             if (process != null) destroyProcessTree(process);
             if (activeCacheClearProcess == process) activeCacheClearProcess = null;
         }
+    }
+
+    /** Runs ACC's bundled script only after validating its fixed body and data-only header. */
+    @Override
+    public String runAccCleanupScript(String script) {
+        if (script == null || script.length() > 32_768)
+            return "ACC_SCRIPT_REJECTED: tamaño de script no válido.";
+        java.util.regex.Matcher header = java.util.regex.Pattern.compile(
+                "\\APKGS='([A-Za-z0-9_. ]*)'\\n"
+                        + "EXCL=' ([A-Za-z0-9_. ]*) '\\n"
+                        + "DO_CACHE=[01]\\nDO_JUNK=[01]\\nDO_LEFT=[01]\\n"
+                        + "ALLOW_TRIM=[01]\\nROOT=0\\nSELF=com\\.codehub\\.app\\n")
+                .matcher(script.replace("\r\n", "\n"));
+        String normalized = script.replace("\r\n", "\n");
+        if (!header.find())
+            return "ACC_SCRIPT_REJECTED: cabecera de ACC modificada o con parámetros inválidos.";
+        String body = normalized.substring(header.end());
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(64);
+            for (byte value : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+            if (!ACC_CLEANER_SCRIPT_SHA256.contentEquals(hex))
+                return "ACC_SCRIPT_REJECTED: el cuerpo no coincide con el script incluido.";
+        } catch (Exception e) {
+            return "ACC_SCRIPT_REJECTED: no se pudo validar el script.";
+        }
+        return runCommand(new String[]{"/system/bin/sh", "-c", normalized}, true, 300_000L);
+    }
+
+    /** Compatibility implementation; the removed probe operation no longer runs shell commands. */
+    @Override
+    public String engineProbe() {
+        return "{\"error\":\"La operación de diagnóstico anterior fue retirada.\"}";
+    }
+
+    /** Compatibility implementation; ACC runs its own bundled script instead. */
+    @Override
+    public String trimCachesBy(long extraBytes) {
+        return "La operación anterior ya no está disponible.";
+    }
+
+    @Override
+    public String grantAccUsageStatsAccess() {
+        return runShortCommand(new String[]{"/system/bin/appops", "set", HOST_PACKAGE,
+                "GET_USAGE_STATS", "allow"}, false);
+    }
+
+    @Override
+    public String grantAccSecureSettings() {
+        return runShortCommand(new String[]{"/system/bin/pm", "grant", HOST_PACKAGE,
+                "android.permission.WRITE_SECURE_SETTINGS"}, false);
     }
 
     @Override
