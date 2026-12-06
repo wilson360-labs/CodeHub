@@ -20,7 +20,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.codehub.app.codesu.acc.R
+import com.codehub.app.codesu.R
 
 /** The whole palette: neutrals only, matching the logo. Emphasis is ink on paper, never a hue. */
 class AccColors(
