@@ -13,21 +13,28 @@
  * SPDX-License-Identifier: GPL-2.0-only
  */
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
-#define COMMAND_PATH "/data/user_de/0/com.codehub.app/srvcmd"
+#define COMMAND_PATH "/data/user/0/com.codehub.app/srvcmd"
 #define MARKER_LAUNCH "/dev/dfm5"
 #define MARKER_OK "/dev/dfm6"
 #define MARKER_FAIL "/dev/dfme2"
 
-#define EXEC_CONTEXT "u:r:init:s0"
-#define EXEC_CONTEXT_LEN 11
+/* Clase y nombre de proceso del servidor Shizuku empaquetado por CodeSu. */
+#define SERVER_CLASS_MARK "rikka.shizuku.server.ShizukuService"
+#define SERVER_PROCESS_MARK "codehub_codesu_server"
+
+#define SERVER_WAIT_SECONDS 25
 
 static void touch(const char *path)
 {
@@ -52,6 +59,92 @@ static int read_command(char *buf, size_t cap)
     return n > 0 ? 0 : -1;
 }
 
+/* Busca el proceso del servidor. root_only exige que pertenezca a uid 0. */
+static int find_server_pid(int root_only)
+{
+    DIR *dir = opendir("/proc");
+    if (!dir)
+        return -1;
+    struct dirent *entry;
+    int found = -1;
+    while ((entry = readdir(dir)) != NULL) {
+        const char *name = entry->d_name;
+        if (name[0] < '0' || name[0] > '9')
+            continue;
+
+        char proc_path[64];
+        snprintf(proc_path, sizeof(proc_path), "/proc/%s", name);
+        struct stat process_stat;
+        if (stat(proc_path, &process_stat) != 0)
+            continue;
+        if (root_only && process_stat.st_uid != 0)
+            continue;
+
+        char path[96];
+        snprintf(path, sizeof(path), "/proc/%s/cmdline", name);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        char buf[1024];
+        size_t used = 0;
+        while (used < sizeof(buf) - 1) {
+            ssize_t n = read(fd, buf + used, sizeof(buf) - 1 - used);
+            if (n <= 0)
+                break;
+            used += (size_t)n;
+        }
+        close(fd);
+        if (used == 0)
+            continue;
+
+        /* cmdline separa cada argumento con NUL. El nombre de la clase suele
+         * ser el ultimo argumento, asi que todos los NUL deben convertirse
+         * en espacios antes de buscar el servidor. */
+        for (size_t i = 0; i < used; i++) {
+            if (buf[i] == '\0')
+                buf[i] = ' ';
+        }
+        buf[used] = '\0';
+        if (strstr(buf, SERVER_CLASS_MARK) || strstr(buf, SERVER_PROCESS_MARK)) {
+            found = atoi(name);
+            break;
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
+/* Cierra un servidor shell previo para que el Binder nuevo sea uid 0. */
+static void stop_previous_server(void)
+{
+    int pid = find_server_pid(0);
+    if (pid > 0) {
+        kill(pid, SIGTERM);
+        sleep(1);
+    }
+    pid = find_server_pid(0);
+    if (pid > 0)
+        kill(pid, SIGKILL);
+}
+
+/* True cuando el proceso del servidor CodeSu esta en pie y pertenece a uid 0. */
+static int server_running(void)
+{
+    return find_server_pid(1) > 0;
+}
+
+/* Espera a que el servidor aparezca; el modulo ya paro el payload cuando este
+ * binario termina, asi que el tiempo aqui es el presupuesto del arranque. */
+static int wait_for_server(void)
+{
+    for (int elapsed = 0; elapsed < SERVER_WAIT_SECONDS; elapsed++) {
+        if (server_running())
+            return 0;
+        sleep(1);
+    }
+    return server_running() ? 0 : -1;
+}
+
 int main(void)
 {
     char command[4096];
@@ -61,6 +154,7 @@ int main(void)
         return 1;
     }
 
+    stop_previous_server();
     touch(MARKER_LAUNCH);
 
     pid_t pid = fork();
@@ -70,10 +164,12 @@ int main(void)
     }
 
     if (pid == 0) {
-        /* El modulo ya nos ejecuta en init; se repite por si el contexto se perdio. */
+        /* El modulo ya nos ejecuta con el contexto de init; se repite por si el
+         * contexto se perdio al atravesar la shell. */
         int fd = open("/proc/self/attr/exec", O_WRONLY);
         if (fd >= 0) {
-            write(fd, EXEC_CONTEXT, EXEC_CONTEXT_LEN);
+            static const char init_ctx[] = "u:r:init:s0";
+            write(fd, init_ctx, sizeof(init_ctx) - 1);
             close(fd);
         }
         char *argv[] = { "/system/bin/sh", "-c", command, NULL };
@@ -81,9 +177,16 @@ int main(void)
         _exit(127);
     }
 
-    int status = 0;
-    waitpid(pid, &status, 0);
-    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+    while (waitpid(pid, NULL, 0) < 0) {
+        if (errno != EINTR) {
+            touch(MARKER_FAIL);
+            return 1;
+        }
+    }
+
+    /* La shell lanza el servidor en segundo plano y sale: el exito real es que
+     * el proceso del servidor aparezca, no el codigo de salida de la shell. */
+    if (server_running() || wait_for_server() == 0) {
         touch(MARKER_OK);
         return 0;
     }

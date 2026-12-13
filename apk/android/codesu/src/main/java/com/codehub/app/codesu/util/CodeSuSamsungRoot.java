@@ -1,24 +1,14 @@
 package com.codehub.app.codesu.util;
 
 import android.content.Context;
-import android.net.IpSecAlgorithm;
-import android.net.IpSecManager;
-import android.net.IpSecTransform;
 import android.os.Build;
-import android.util.Log;
+import android.system.Os;
 
-import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.io.OutputStream;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,12 +38,8 @@ public final class CodeSuSamsungRoot {
     private static final String HOOK_NODE = "/dev/df";
     private static final String NATIVE_EXPLOIT = "libcodesu_samsung.so";
     private static final String NATIVE_BOOTSTRAP = "libcodesu_bootstrap.so";
-    /** Carpeta de almacenamiento protegido por dispositivo (mismo prefijo que usa el modulo). */
-    private static final String DEVICE_DIR = "/data/user_de/0/com.codehub.app";
-    private static final String BOOTSTRAP_PATH = DEVICE_DIR + "/b";
-    private static final String COMMAND_PATH = DEVICE_DIR + "/srvcmd";
-    private static final String ACTIVE_MARKER = "samsung-root-active";
-
+    /** Ruta fija usada por bootstrap y por los modulos de kernel. */
+    private static final String PACKAGE_DIR = "/data/user/0/com.codehub.app";
     private static final long RUN_TIMEOUT_SECONDS = 120L;
     private static final int MIN_API = Build.VERSION_CODES.S;
 
@@ -73,7 +59,7 @@ public final class CodeSuSamsungRoot {
     }
 
     /** Linea de log del motor de inyeccion. */
-    public interface Log {
+    public interface LineLogger {
         void log(String line);
     }
 
@@ -81,7 +67,10 @@ public final class CodeSuSamsungRoot {
     public static final class Status {
         public final boolean supported;
         public final boolean eligible;
-        public final boolean injectedActive;
+        /** El payload del exploit ya se disparo en este arranque (no se puede repetir). */
+        public final boolean injectionUsed;
+        /** El servidor de CodeSu esta vivo y responde como uid 0. */
+        public final boolean rootServerActive;
         public final boolean suAvailable;
         public final String manufacturer;
         public final String model;
@@ -92,12 +81,14 @@ public final class CodeSuSamsungRoot {
         public final boolean exactMatch;
         public final String notes;
 
-        Status(boolean supported, boolean eligible, boolean injectedActive, boolean suAvailable,
+        Status(boolean supported, boolean eligible, boolean injectionUsed,
+               boolean rootServerActive, boolean suAvailable,
                String manufacturer, String model, String androidVersion, String kernel,
                int kmi, String moduleId, boolean exactMatch, String notes) {
             this.supported = supported;
             this.eligible = eligible;
-            this.injectedActive = injectedActive;
+            this.injectionUsed = injectionUsed;
+            this.rootServerActive = rootServerActive;
             this.suAvailable = suAvailable;
             this.manufacturer = manufacturer;
             this.model = model;
@@ -112,7 +103,8 @@ public final class CodeSuSamsungRoot {
         /** Resumen de una linea para la interfaz. */
         public String summary() {
             if (!supported) return "No compatible con este dispositivo";
-            if (injectedActive) return "Root temporal activo en este arranque";
+            if (rootServerActive) return "Root temporal activo en este arranque";
+            if (injectionUsed) return "La inyeccion ya se ejecuto: reinicia para repetirla";
             if (suAvailable) return "Hay un gestor root con su disponible";
             if (!eligible) return "Sin modulo compatible con este kernel";
             return "Disponible (" + moduleId + ")";
@@ -163,23 +155,25 @@ public final class CodeSuSamsungRoot {
         }
 
         boolean eligible = supported && !moduleId.isEmpty();
-        boolean injected = isInjectedRootActive(app);
+        boolean used = injectionUsedThisBoot();
+        boolean rootActive = rootServerActive();
         boolean su = hasSuBinary();
 
-        return new Status(supported, eligible, injected, su, manufacturer, model, androidVersion,
-                kernel, kmi, moduleId, exact, notes.toString().trim());
+        return new Status(supported, eligible, used, rootActive, su, manufacturer, model,
+                androidVersion, kernel, kmi, moduleId, exact, notes.toString().trim());
     }
 
-    /** True cuando el exploit de este arranque ya se disparo. */
-    public static boolean isInjectedRootActive(Context context) {
+    /**
+     * True cuando el payload del exploit ya corrio en este arranque.
+     *
+     * <p>El nodo /dev/df lo crea el propio shellcode como mutex de un solo uso
+     * y vive en devtmpfs: aparece con el arranque y desaparece al reiniciar.
+     * Por eso no hay estado guardado en disco que pueda mentir.
+     */
+    public static boolean injectionUsedThisBoot() {
         try {
-            if (new File(HOOK_NODE).exists()) return true;
+            return new File(HOOK_NODE).exists();
         } catch (SecurityException ignored) {
-        }
-        try {
-            File marker = new File(context.getApplicationContext().getFilesDir(), ACTIVE_MARKER);
-            return marker.exists();
-        } catch (Exception ignored) {
             return false;
         }
     }
@@ -202,7 +196,7 @@ public final class CodeSuSamsungRoot {
      *
      * @return mensaje final para la interfaz.
      */
-    public static String activate(Context context, Log logger) {
+    public static String activate(Context context, LineLogger logger) {
         Context app = context.getApplicationContext();
         Status status = inspect(app);
         if (!status.supported) {
@@ -213,7 +207,10 @@ public final class CodeSuSamsungRoot {
             return "Este kernel no tiene modulo compatible: " + status.kernel + ". "
                     + (status.notes.isEmpty() ? "" : status.notes);
         }
-        if (isInjectedRootActive(app)) {
+        if (status.rootServerActive) {
+            return "El servidor CodeSu ya corre como root. No hace falta inyectar de nuevo.";
+        }
+        if (status.injectionUsed) {
             return "La inyeccion ya se ejecuto en este arranque. Reinicia el telefono para repetirla.";
         }
 
@@ -231,7 +228,7 @@ public final class CodeSuSamsungRoot {
             stageBootstrap(app, bootstrap);
             writeServerCommand(app);
         } catch (Exception error) {
-            Log.e(TAG, "Could not stage the injection", error);
+            android.util.Log.e(TAG, "Could not stage the injection", error);
             return "No se pudo preparar la inyeccion: " + message(error);
         }
 
@@ -243,7 +240,7 @@ public final class CodeSuSamsungRoot {
         try {
             exitCode = runExploit(app, exploit, logger);
         } catch (Exception error) {
-            Log.e(TAG, "Injection failed", error);
+            android.util.Log.e(TAG, "Injection failed", error);
             return "La inyeccion fallo: " + message(error);
         }
 
@@ -259,7 +256,6 @@ public final class CodeSuSamsungRoot {
             return "El exploit termino, pero el servidor CodeSu no arranco como root. Revisa el log.";
         }
 
-        touchMarker(app);
         saveResult(app, "Root temporal activo.");
         return "Root temporal activo. El servidor CodeSu arranco como root (uid 0).";
     }
@@ -274,74 +270,15 @@ public final class CodeSuSamsungRoot {
         }
     }
 
-    private static int runExploit(Context app, File exploit, Log logger) throws Exception {
-        IpSecManager ipsec = (IpSecManager) app.getSystemService(Context.IPSEC_SERVICE);
-        if (ipsec == null) throw new IllegalStateException("IpSecManager no disponible");
-
-        IpSecManager.UdpEncapsulationSocket encapSock = ipsec.openUdpEncapsulationSocket();
-        try {
-            InetAddress loopback = InetAddress.getByName("127.0.0.1");
-            IpSecManager.SecurityParameterIndex spiObj = ipsec.allocateSecurityParameterIndex(loopback);
-            try {
-                byte[] aesKey = new byte[32];
-                new SecureRandom().nextBytes(aesKey);
-
-                DatagramSocket senderSock = new DatagramSocket();
-                int senderPort = senderSock.getLocalPort();
-                senderSock.close();
-
-                IpSecTransform transform = new IpSecTransform.Builder(app)
-                        .setEncryption(new IpSecAlgorithm(IpSecAlgorithm.CRYPT_AES_CBC, aesKey))
-                        .setIpv4Encapsulation(encapSock, senderPort)
-                        .buildTransportModeTransform(loopback, spiObj);
-                try {
-                    return runBinary(exploit, logger, encapSock.getPort(), spiObj.getSpi(),
-                            aesKey, senderPort);
-                } finally {
-                    transform.close();
-                }
-            } finally {
-                spiObj.close();
-            }
-        } finally {
-            encapSock.close();
-        }
+    private static int runExploit(Context app, File exploit, LineLogger logger) throws Exception {
+        return CodeSuSamsungIpsec.run(app, exploit, logger, RUN_TIMEOUT_SECONDS);
     }
 
-    private static int runBinary(File bin, Log logger, int encapPort, int spi, byte[] aesKey,
-                                 int senderPort) throws Exception {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(bin.getAbsolutePath());
-        cmd.add("--encap-port");
-        cmd.add(String.valueOf(encapPort));
-        cmd.add("--sender-port");
-        cmd.add(String.valueOf(senderPort));
-        cmd.add("--spi");
-        cmd.add(Integer.toUnsignedString(spi));
-        cmd.add("--aes-key");
-        cmd.add(hex(aesKey));
-
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.redirectErrorStream(true);
-        Process process = pb.start();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (logger != null) logger.log(line);
-            }
-        }
-        if (!process.waitFor(RUN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            throw new IOException("El exploit no termino en " + RUN_TIMEOUT_SECONDS + " segundos");
-        }
-        return process.exitValue();
-    }
-
-    /** Copia el bootstrap al directorio protegido por dispositivo y lo marca ejecutable. */
+    /** Copia el bootstrap a la carpeta del paquete y lo marca ejecutable. */
     private static void stageBootstrap(Context app, File bootstrap) throws IOException {
-        File dir = deviceDir(app);
+        File dir = packageDir(app);
         File target = new File(dir, "b");
-        Files.copy(bootstrap.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        copyFile(bootstrap, target);
         if (!target.setExecutable(true, false)) {
             throw new IOException("No se pudo marcar el bootstrap como ejecutable");
         }
@@ -349,27 +286,43 @@ public final class CodeSuSamsungRoot {
 
     /** Escribe el comando que el bootstrap ejecutara como root. */
     private static void writeServerCommand(Context app) throws IOException {
-        File dir = deviceDir(app);
+        File dir = packageDir(app);
         String command = CodeSuEmbeddedServer.serverLaunchCommand(app);
-        Files.write(new File(dir, "srvcmd").toPath(), command.getBytes("UTF-8"));
+        try (OutputStream output = new FileOutputStream(new File(dir, "srvcmd"), false)) {
+            output.write(command.getBytes("UTF-8"));
+        }
     }
 
-    private static File deviceDir(Context app) throws IOException {
-        Context protectedContext = app.createDeviceProtectedStorageContext();
-        File files = protectedContext.getFilesDir();
-        if (files == null) throw new IOException("Sin almacenamiento protegido por dispositivo");
+    /** Carpeta /data/user/0/com.codehub.app usada por los modulos de kernel. */
+    private static File packageDir(Context app) throws IOException {
+        File files = app.getFilesDir();
+        if (files == null) throw new IOException("Sin carpeta de archivos");
         File parent = files.getParentFile();
         if (parent == null) throw new IOException("Sin carpeta de paquete");
+        if (!PACKAGE_DIR.equals(parent.getAbsolutePath())) {
+            throw new IOException("El motor exige el usuario principal 0: " + parent.getAbsolutePath());
+        }
         if (!parent.exists() && !parent.mkdirs()) {
             throw new IOException("No se pudo crear " + parent.getAbsolutePath());
         }
         return parent;
     }
 
+    private static void copyFile(File source, File target) throws IOException {
+        try (FileInputStream input = new FileInputStream(source);
+             FileOutputStream output = new FileOutputStream(target, false)) {
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+        }
+    }
+
     private static boolean waitForServer() {
         long deadline = System.currentTimeMillis() + 30_000L;
         while (System.currentTimeMillis() < deadline) {
-            if (CodeSuEmbeddedServer.isConnected()) return true;
+            if (rootServerActive()) return true;
             try {
                 Thread.sleep(250L);
             } catch (InterruptedException interrupted) {
@@ -377,16 +330,12 @@ public final class CodeSuSamsungRoot {
                 return false;
             }
         }
-        return CodeSuEmbeddedServer.isConnected();
+        return rootServerActive();
     }
 
-    private static void touchMarker(Context app) {
-        try {
-            File marker = new File(app.getFilesDir(), ACTIVE_MARKER);
-            //noinspection ResultOfMethodCallIgnored
-            marker.createNewFile();
-        } catch (Exception ignored) {
-        }
+    /** True solo cuando el Binder responde y pertenece a uid 0. */
+    private static boolean rootServerActive() {
+        return CodeSuEmbeddedServer.isConnected() && "Root".equals(CodeSuEmbeddedServer.backend());
     }
 
     private static void saveResult(Context app, String result) {
@@ -400,7 +349,14 @@ public final class CodeSuSamsungRoot {
     }
 
     /** Version del kernel tal y como la ve uname. */
-    private static String kernelRelease() {
+    static String kernelRelease() {
+        try {
+            Os.Uname uname = Os.uname();
+            if (uname != null && uname.release != null && !uname.release.isEmpty()) {
+                return uname.release;
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             String release = System.getProperty("os.version");
             if (release != null && !release.isEmpty()) return release;
@@ -476,14 +432,6 @@ public final class CodeSuSamsungRoot {
         } catch (Exception error) {
             return fallback;
         }
-    }
-
-    private static String hex(byte[] bytes) {
-        StringBuilder builder = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) {
-            builder.append(String.format("%02x", value));
-        }
-        return builder.toString();
     }
 
     private static String message(Exception error) {

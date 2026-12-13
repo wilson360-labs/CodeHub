@@ -254,11 +254,16 @@ public class CodeEngineFragment extends Fragment {
         if (!status.notes.isEmpty()) detail.append('\n').append(status.notes);
         binding.engineSamsungDetail.setText(detail.toString());
 
-        binding.engineSamsungActivate.setEnabled(status.eligible && !status.injectedActive);
-        if (status.injectedActive) {
+        binding.engineSamsungActivate.setEnabled(status.eligible && !status.injectionUsed
+                && !status.rootServerActive);
+        if (status.rootServerActive) {
             binding.engineSamsungLog.setVisibility(View.VISIBLE);
             binding.engineSamsungLog.setText("Root temporal activo en este arranque. "
                     + "El servidor CodeSu corre como root hasta que reinicies.");
+        } else if (status.injectionUsed) {
+            binding.engineSamsungLog.setVisibility(View.VISIBLE);
+            binding.engineSamsungLog.setText("La inyeccion ya se ejecuto en este arranque. "
+                    + "El payload es de un solo uso: reinicia el telefono para repetirla.");
         }
     }
 
@@ -271,7 +276,7 @@ public class CodeEngineFragment extends Fragment {
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
             StringBuilder log = new StringBuilder();
-            CodeSuSamsungRoot.Log logger = line -> {
+            CodeSuSamsungRoot.LineLogger logger = line -> {
                 synchronized (log) {
                     log.append(line).append('\n');
                 }
