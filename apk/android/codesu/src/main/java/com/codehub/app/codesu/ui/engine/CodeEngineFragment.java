@@ -96,6 +96,8 @@ public class CodeEngineFragment extends Fragment {
         binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
         binding.engineSamsungActivate.setOnClickListener(v -> activateSamsungRoot());
         binding.engineSamsungRefresh.setOnClickListener(v -> refreshSamsungStatus());
+        binding.engineRootManagerCheck.setOnClickListener(v -> checkExistingRootAccess());
+        binding.engineRootManagerOpen.setOnClickListener(v -> openInstalledRootManager());
         updatingKeepAliveToggle = true;
         binding.engineCodeserviceKeepAlive.setChecked(
                 CodeEngine.isCodeServiceKeepAliveEnabled(requireContext()));
@@ -297,6 +299,59 @@ public class CodeEngineFragment extends Fragment {
                 showResult(serviceStarted ? result + " Servicio de tareas CodeSu iniciado." : result);
             });
         }, "codesu-samsung-root").start();
+    }
+
+    /** Checks only root already provided by an installed manager; no exploit or installation is run. */
+    private void checkExistingRootAccess() {
+        if (!isAdded() || binding == null) return;
+        binding.engineRootManagerCheck.setEnabled(false);
+        binding.engineRootManagerStatus.setText("Esperando respuesta del gestor root…");
+        new Thread(() -> {
+            boolean available = false;
+            Process process = null;
+            try {
+                process = new ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start();
+                if (process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    byte[] buffer = new byte[512];
+                    int count = process.getInputStream().read(buffer);
+                    String output = count <= 0 ? "" : new String(buffer, 0, count,
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    available = process.exitValue() == 0 && output.contains("uid=0");
+                } else {
+                    process.destroy();
+                }
+            } catch (Exception ignored) {
+                if (process != null) process.destroy();
+            }
+            final boolean rootAvailable = available;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                binding.engineRootManagerCheck.setEnabled(true);
+                binding.engineRootManagerStatus.setText(rootAvailable
+                        ? "Root existente autorizado para CodeHub."
+                        : "No hay root existente autorizado para CodeHub.");
+            });
+        }, "codesu-existing-root-check").start();
+    }
+
+    /** Opens an installed root manager so the user can review its own app authorizations. */
+    private void openInstalledRootManager() {
+        if (!isAdded()) return;
+        String[][] managers = {
+                {"me.weishu.kernelsu", "KernelSU"},
+                {"com.topjohnwu.magisk", "Magisk"},
+                {"me.bmax.apatch", "APatch"}
+        };
+        PackageManager pm = requireContext().getPackageManager();
+        for (String[] manager : managers) {
+            try {
+                Intent launch = pm.getLaunchIntentForPackage(manager[0]);
+                if (launch == null) continue;
+                startActivity(launch);
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        showResult("No se detectó KernelSU, Magisk ni APatch instalado. CodeHub no incluye un gestor que pueda conceder root a otras apps.");
     }
 
     private void showAdbStartCommand() {
