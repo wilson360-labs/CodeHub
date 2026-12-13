@@ -1887,7 +1887,7 @@ function toggleVerified(appId) {
 // getOptimizedImageUrl() (opensource.js) solo trata como ruta local
 // los valores que empiezan con "/" — cualquier otra cosa la manda
 // al proxy wsrv.nl como si fuera una URL externa, y una ruta local
-// sin "/" inicial (ej: "img/kernelsu.png") se rompe en el sitio.
+// sin "/" inicial para evitar rutas rotas en el sitio.
 // Esta función corrige eso automáticamente: si es local y no trae
 // "/" inicial, se la agrega. URLs http(s), data: y blob: no se tocan.
 function normalizeImagePath(val) {

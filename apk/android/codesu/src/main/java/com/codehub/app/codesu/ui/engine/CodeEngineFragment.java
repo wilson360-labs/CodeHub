@@ -22,6 +22,7 @@ import android.graphics.Typeface;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -32,7 +33,6 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
-import com.codehub.app.codesu.util.CodeSuSamsungRoot;
 import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.CacheCleaner;
 import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
@@ -91,15 +91,19 @@ public class CodeEngineFragment extends Fragment {
         binding.engineStopServer.setOnClickListener(v -> confirmStopEmbeddedServer());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
-        binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
+        binding.engineGamePrepareSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) { }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                boolean confirmed = seekBar.getProgress() >= 95;
+                seekBar.setProgress(0);
+                if (confirmed) confirmPrepareGame();
+            }
+        });
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
         binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
-        binding.engineManagerCache.setOnClickListener(v ->
+        binding.engineCacheOpen.setOnClickListener(v ->
                 androidx.navigation.Navigation.findNavController(v).navigate(R.id.navigation_cache));
-        binding.engineSamsungActivate.setOnClickListener(v -> activateSamsungRoot());
-        binding.engineSamsungRefresh.setOnClickListener(v -> refreshSamsungStatus());
-        binding.engineRootManagerCheck.setOnClickListener(v -> checkExistingRootAccess());
-        binding.engineRootManagerOpen.setOnClickListener(v -> openInstalledRootManager());
         updatingKeepAliveToggle = true;
         binding.engineCodeserviceKeepAlive.setChecked(
                 CodeEngine.isCodeServiceKeepAliveEnabled(requireContext()));
@@ -117,7 +121,6 @@ public class CodeEngineFragment extends Fragment {
         renderKeepAliveState();
         refreshConnection();
         refreshGames();
-        refreshSamsungStatus();
     }
 
     @Override
@@ -133,7 +136,6 @@ public class CodeEngineFragment extends Fragment {
         refreshGames();
         renderGameAutomationState();
         renderKeepAliveState();
-        refreshSamsungStatus();
         if (awaitingUsagePermission) {
             awaitingUsagePermission = false;
             if (CacheCleaner.hasUsageAccess(requireContext())) startGameAutomationAfterPermissions();
@@ -240,120 +242,6 @@ public class CodeEngineFragment extends Fragment {
                 showResult(result);
             });
         }, "codesu-embedded-server-root").start();
-    }
-
-    private void refreshSamsungStatus() {
-        if (binding == null || !isAdded()) return;
-        CodeSuSamsungRoot.Status status = CodeSuSamsungRoot.inspect(requireContext());
-        binding.engineSamsungStatus.setText(status.summary());
-
-        StringBuilder detail = new StringBuilder();
-        detail.append(status.manufacturer).append(' ').append(status.model);
-        if (!status.androidVersion.isEmpty()) detail.append(" · Android ").append(status.androidVersion);
-        if (!status.kernel.isEmpty()) detail.append(" · kernel ").append(status.kernel);
-        if (!status.moduleId.isEmpty()) {
-            detail.append(" · módulo ").append(status.moduleId);
-            if (!status.exactMatch) detail.append(" (KMI aproximado)");
-        }
-        if (!status.notes.isEmpty()) detail.append('\n').append(status.notes);
-        binding.engineSamsungDetail.setText(detail.toString());
-
-        binding.engineSamsungActivate.setEnabled(status.eligible && !status.injectionUsed
-                && !status.rootServerActive);
-        if (status.rootServerActive) {
-            binding.engineSamsungLog.setVisibility(View.VISIBLE);
-            binding.engineSamsungLog.setText("Root temporal activo en este arranque. "
-                    + "El servidor CodeSu corre como root hasta que reinicies.");
-        } else if (status.injectionUsed) {
-            binding.engineSamsungLog.setVisibility(View.VISIBLE);
-            binding.engineSamsungLog.setText("La inyeccion ya se ejecuto en este arranque. "
-                    + "El payload es de un solo uso: reinicia el telefono para repetirla.");
-        }
-    }
-
-    private void activateSamsungRoot() {
-        if (!isAdded() || binding == null) return;
-        binding.engineProgress.setVisibility(View.VISIBLE);
-        binding.engineSamsungActivate.setEnabled(false);
-        binding.engineSamsungLog.setVisibility(View.VISIBLE);
-        binding.engineSamsungLog.setText("Preparando la inyección…\n");
-        android.content.Context appContext = requireContext().getApplicationContext();
-        new Thread(() -> {
-            StringBuilder log = new StringBuilder();
-            CodeSuSamsungRoot.LineLogger logger = line -> {
-                synchronized (log) {
-                    log.append(line).append('\n');
-                }
-            };
-            String result = CodeSuSamsungRoot.activate(appContext, logger);
-            String logText;
-            synchronized (log) {
-                logText = log.toString();
-            }
-            final boolean serviceStarted = CodeSuEmbeddedServer.isAuthorized()
-                    && ShizukuPlusUtils.startCodeSuService();
-            new Handler(Looper.getMainLooper()).post(() -> {
-                if (!isAdded() || binding == null) return;
-                binding.engineProgress.setVisibility(View.GONE);
-                binding.engineSamsungLog.setText(logText.isEmpty() ? result : logText + "\n" + result);
-                refreshSamsungStatus();
-                refreshConnection();
-                showResult(serviceStarted ? result + " Servicio de tareas CodeSu iniciado." : result);
-            });
-        }, "codesu-samsung-root").start();
-    }
-
-    /** Checks only root already provided by an installed manager; no exploit or installation is run. */
-    private void checkExistingRootAccess() {
-        if (!isAdded() || binding == null) return;
-        binding.engineRootManagerCheck.setEnabled(false);
-        binding.engineRootManagerStatus.setText("Esperando respuesta del gestor root…");
-        new Thread(() -> {
-            boolean available = false;
-            Process process = null;
-            try {
-                process = new ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start();
-                if (process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                    byte[] buffer = new byte[512];
-                    int count = process.getInputStream().read(buffer);
-                    String output = count <= 0 ? "" : new String(buffer, 0, count,
-                            java.nio.charset.StandardCharsets.UTF_8);
-                    available = process.exitValue() == 0 && output.contains("uid=0");
-                } else {
-                    process.destroy();
-                }
-            } catch (Exception ignored) {
-                if (process != null) process.destroy();
-            }
-            final boolean rootAvailable = available;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                if (!isAdded() || binding == null) return;
-                binding.engineRootManagerCheck.setEnabled(true);
-                binding.engineRootManagerStatus.setText(rootAvailable
-                        ? "Root existente autorizado para CodeHub."
-                        : "No hay root existente autorizado para CodeHub.");
-            });
-        }, "codesu-existing-root-check").start();
-    }
-
-    /** Opens an installed root manager so the user can review its own app authorizations. */
-    private void openInstalledRootManager() {
-        if (!isAdded()) return;
-        String[][] managers = {
-                {"me.weishu.kernelsu", "KernelSU"},
-                {"com.topjohnwu.magisk", "Magisk"},
-                {"me.bmax.apatch", "APatch"}
-        };
-        PackageManager pm = requireContext().getPackageManager();
-        for (String[] manager : managers) {
-            try {
-                Intent launch = pm.getLaunchIntentForPackage(manager[0]);
-                if (launch == null) continue;
-                startActivity(launch);
-                return;
-            } catch (RuntimeException ignored) { }
-        }
-        showResult("No se detectó KernelSU, Magisk ni APatch instalado. CodeHub no incluye un gestor que pueda conceder root a otras apps.");
     }
 
     private void showAdbStartCommand() {
@@ -835,7 +723,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGameSpinner.setAdapter(adapter);
         boolean available = !gamePackages.isEmpty();
         binding.engineGameSpinner.setEnabled(available && !taskRunning);
-        binding.engineGamePrepare.setEnabled(available && !taskRunning);
+        binding.engineGamePrepareSlider.setEnabled(available && !taskRunning);
         binding.engineGameLaunch.setEnabled(available && !taskRunning);
         if (!available) showResult("Instala un juego reconocido o agrega su paquete a la lista de CodeSu.");
     }
@@ -867,18 +755,18 @@ public class CodeEngineFragment extends Fragment {
         if (binding == null || taskRunning) return;
         taskRunning = true;
         binding.engineProgress.setVisibility(View.VISIBLE);
-        binding.engineGamePrepare.setEnabled(false);
+        binding.engineGamePrepareSlider.setEnabled(false);
         binding.engineGameLaunch.setEnabled(false);
         binding.engineGameSpinner.setEnabled(false);
         showResult("Enviando tarea al motor configurado…");
-        PowerGuard.killBackgroundApps(requireContext().getApplicationContext(), gamePackage,
-                "preparación manual de juego", success -> {
+        PowerGuard.prepareGameSession(requireContext().getApplicationContext(), gamePackage,
+                success -> {
                     if (binding == null || !isAdded()) return;
                     taskRunning = false;
                     binding.engineProgress.setVisibility(View.GONE);
                     refreshGames();
                     showResult(success
-                            ? "Solicitud completada por el motor. Android decide qué procesos terminarán y si vuelven a iniciarse."
+                            ? "Preparación enviada al motor disponible. En equipos con menos de 4 GB se usa cierre suave; Android decide qué procesos terminan y si vuelven a iniciarse."
                 : "No se confirmó la operación. Comprueba el motor Root/CodeService y sus permisos en Ajustes.");
                 });
     }
@@ -903,6 +791,12 @@ public class CodeEngineFragment extends Fragment {
     }
 
     private void showResult(String message) {
-        if (binding != null) binding.engineResult.setText(message);
+        if (binding == null) return;
+        TextView result = binding.engineResult;
+        result.animate().cancel();
+        result.setText(message);
+        result.setAlpha(0.72f);
+        result.setTranslationY(4f * getResources().getDisplayMetrics().density);
+        result.animate().alpha(1f).translationY(0f).setDuration(180L).start();
     }
 }

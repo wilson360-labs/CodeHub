@@ -20,7 +20,7 @@
     <fragment
         android:id="@+id/navigation_code_engine"
         android:name="com.codehub.app.codesu.ui.engine.CodeEngineFragment"
-        android:label="ADB / juegos"
+        android:label="CodeService y juegos"
         tools:layout="@layout/fragment_code_engine" />
 
     <fragment

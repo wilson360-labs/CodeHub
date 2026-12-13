@@ -1,14 +1,6 @@
 {
   "apps": [
     {
-      "appId": "os-kernelsu",
-      "nombre": "KernelSU",
-      "descripcion": "Solución de root a nivel de kernel para Android, alternativa moderna a Magisk.",
-      "categoria": "Root y Sistema",
-      "source_repo": "tiann/KernelSU",
-      "imagen": "https://opengraph.githubassets.com/1/tiann/KernelSU"
-    },
-    {
       "appId": "os-app-manager",
       "nombre": "App Manager",
       "descripcion": "Gestor de paquetes open source con permisos, backups y logs avanzados.",

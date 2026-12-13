@@ -258,7 +258,7 @@ function buildOSCard(app, ratingInfo) {
       <button class="os-echo-copy-btn" data-haptic="tab" onclick="copyCodeHubCatalogUrl()">Copiar extension de pluhings</button>
     </div>` : '';
 
-  const advancedApps = ['os-magisk', 'os-kernelsu', 'os-lsposed', 'os-app-manager', 'os-echo-nightly', 'os-shizuku'];
+  const advancedApps = ['os-magisk', 'os-lsposed', 'os-app-manager', 'os-echo-nightly', 'os-shizuku'];
   const howToBtn = advancedApps.includes(app.appId) ? `
     <button class="how-to-btn" data-haptic="game" onclick="openHowToDialog('${esc(app.appId)}')">
       <i class="fas fa-book"></i> ¿Cómo usar?
@@ -574,7 +574,7 @@ async function loadOpenSourceCatalog() {
     // un array plano por compatibilidad.
     const apps = Array.isArray(data) ? data : (data.apps || []);
 
-    const osApps = apps.filter(a => !!a.source_repo);
+    const osApps = apps.filter(a => !!a.source_repo && a.appId !== 'os-kernelsu');
     window.__osCatalog = osApps; // usado por DeviceApps para el escaneo de instaladas
 
     if (heroCount) heroCount.textContent = `${osApps.length} apps`;
@@ -775,7 +775,7 @@ document.addEventListener('os:catalog-loaded', () => { osUpdateChips(); osApplyF
    Clic en una tarjeta abre el detalle; los elementos accionables
    (descargar, favorito, cómo usar, estrellas, copiar) no lo hacen.
    ═══════════════════════════════════════════════════════════════ */
-const OS_ADVANCED_APPS = ['os-magisk', 'os-kernelsu', 'os-lsposed', 'os-app-manager', 'os-echo-nightly', 'os-shizuku'];
+const OS_ADVANCED_APPS = ['os-magisk', 'os-lsposed', 'os-app-manager', 'os-echo-nightly', 'os-shizuku'];
 
 function renderAppChangelog(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);

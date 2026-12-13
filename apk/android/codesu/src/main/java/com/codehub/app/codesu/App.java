@@ -63,6 +63,7 @@ public class App {
         if (database != null)
             return;
         context = appContext.getApplicationContext();
+        cleanupLegacyArtifacts(context);
         com.codehub.app.codesu.util.HiddenApiHelper.ensureExemptions();
         database = buildDatabase(context);
         settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -74,6 +75,31 @@ public class App {
         CodeEngine.disableLegacyGameAutomation(context);
         initAutoKillServices();
         PowerGuard.initialize(context);
+    }
+
+    /** Removes private files left by the retired Samsung engine on app upgrade. */
+    private static void cleanupLegacyArtifacts(Context context) {
+        try {
+            context.getSharedPreferences("codesu_samsung_root", Context.MODE_PRIVATE)
+                    .edit().clear().apply();
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            File files = context.getFilesDir();
+            File packageRoot = files == null ? null : files.getParentFile();
+            if (packageRoot == null) return;
+            File canonicalRoot = packageRoot.getCanonicalFile();
+            for (String name : new String[]{"b", "srvcmd"}) {
+                File artifact = new File(packageRoot, name);
+                if (artifact.isFile()
+                        && canonicalRoot.equals(artifact.getCanonicalFile().getParentFile())) {
+                    // These names were private payload files and are no longer used by CodeSu.
+                    //noinspection ResultOfMethodCallIgnored
+                    artifact.delete();
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private static Database buildDatabase(Context context) {

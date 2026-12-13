@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
+import android.app.ActivityManager;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -163,5 +164,27 @@ public final class PowerGuard {
             App.executorService.execute(task);
         else
             new Thread(task, "codesu-power-kill").start();
+    }
+
+    /** Uses a gentle stop level on devices with under 4 GiB RAM during game prep. */
+    public static void prepareGameSession(Context context, String keepPackage,
+                                          java.util.function.Consumer<Boolean> done) {
+        if (context == null) {
+            if (done != null) HANDLER.post(() -> done.accept(false));
+            return;
+        }
+        Context app = context.getApplicationContext();
+        ActivityManager manager = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        if (manager != null) manager.getMemoryInfo(memory);
+        int level = manager != null && memory.totalMem < 4L * 1024L * 1024L * 1024L ? 0 : -1;
+        Runnable task = () -> {
+            boolean ok = CodeEngine.killBackgroundApps(app, keepPackage, level);
+            HANDLER.post(() -> {
+                if (done != null) done.accept(ok);
+            });
+        };
+        if (App.executorService != null) App.executorService.execute(task);
+        else new Thread(task, "codesu-game-prepare").start();
     }
 }

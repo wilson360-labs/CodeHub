@@ -5,7 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Direct root through the `su` binary (Magisk, KernelSU, APatch). */
+/** Direct root through an installed and user-authorized `su` provider. */
 object RootBridge {
     @Volatile
     private var cached: Boolean? = null

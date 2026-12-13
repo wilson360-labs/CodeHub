@@ -51,7 +51,6 @@ class NativeStoreActivity : Activity() {
             "https://raw.githack.com/RookieEnough/Orion-Data/main/apps.json",
         )
         private val OPEN_SOURCE_ICON_ASSETS = mapOf(
-            "os-kernelsu" to "kernelsu.png",
             "os-app-manager" to "app-manager.png",
             "os-key-mapper" to "key-mapper.png",
             "os-simpmusic" to "simpmusic.png",
@@ -576,7 +575,7 @@ class NativeStoreActivity : Activity() {
         appList.removeAllViews()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
         val matches = apps.filter { app ->
-            app.platform == selectedPlatform && (category == "Todas" || app.category == category) &&
+            app.id != "os-kernelsu" && app.platform == selectedPlatform && (category == "Todas" || app.category == category) &&
                 (!favoritesOnly || app.id in favoriteIds) &&
                 ("${app.name} ${app.description} ${app.category} ${app.repo}".lowercase(Locale.ROOT).contains(query))
         }
@@ -933,7 +932,7 @@ class NativeStoreActivity : Activity() {
             addView(label(app.category.uppercase(Locale.ROOT), 11f, 0xFF69D9C8.toInt(), true))
             addView(label(app.name, 21f, 0xFFF2F5F1.toInt(), true).apply { setPadding(0, dp(4), 0, dp(3)) })
             addView(label(if (app.ratingCount > 0) "★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones" else "Aún sin valoraciones", 13f, 0xFFF4C783.toInt(), true))
-            addView(label(if (app.verified) "Verificado por CodeHub" else "Open Source", 11f, 0xFF80DBCB.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+            addView(label(if (app.verified) "Ficha revisada por CodeHub" else "Open Source", 11f, 0xFF80DBCB.toInt()).apply { setPadding(0, dp(3), 0, 0) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
         sheetContent.addView(hero, LinearLayout.LayoutParams(-1, -2))
 
@@ -987,6 +986,14 @@ class NativeStoreActivity : Activity() {
             setOnClickListener { proceedInstall(app, null) }
         }
         sheetContent.addView(directBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        sheetContent.addView(label(
+            "Antes de instalar, CodeHub valida el paquete, la firma y el SHA-256 publicado. Google Play Protect permanece activo y Android puede analizar la app.",
+            12f, 0xFFD6DEDA.toInt(),
+        ).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = roundRect(0xFF121A20.toInt(), 0xFF2A3C42.toInt(), dp(14))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         // Tab strip.
         val panels = LinkedHashMap<String, LinearLayout>()
@@ -1117,6 +1124,7 @@ class NativeStoreActivity : Activity() {
             }
         if (insight != null) {
             status.text = "Seguridad · análisis local (sin claves externas)"
+            body.addView(label("Google Play Protect sigue activo y puede revisar la app durante la instalación.", 12f, 0xFF80DBCB.toInt()).apply { setPadding(0, 0, 0, dp(8)) })
             body.addView(label("Paquete: ${insight.packageName}", 13f, 0xFFF2F5F1.toInt()))
             body.addView(label("Versión: ${insight.versionName} (${insight.versionCode})", 13f, 0xFFD6DEDA.toInt()).apply { setPadding(0, dp(3), 0, 0) })
             body.addView(label("minSdk ${insight.minSdk} · targetSdk ${insight.targetSdk}", 12f, 0xFFAAB8B8.toInt()).apply { setPadding(0, dp(3), 0, 0) })
@@ -1132,6 +1140,7 @@ class NativeStoreActivity : Activity() {
         } else {
             status.text = "Seguridad · descarga primero la app"
             body.addView(label("Descarga la app para analizar su firma, permisos y hash SHA-256 aquí.", 13f, 0xFFD6DEDA.toInt()))
+            body.addView(label("CodeHub no desactiva ni sustituye Google Play Protect.", 12f, 0xFF80DBCB.toInt()).apply { setPadding(0, dp(8), 0, 0) })
         }
         // Download history.
         val history = NativeApkInsights.downloads(this, app.id)

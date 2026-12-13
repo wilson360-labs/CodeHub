@@ -44,7 +44,7 @@ CI: `.github/workflows/build-pairip-module.yml` → release `pairip-module`
 
 ## Instalar
 
-1. LSPosed instalado (root: Magisk / KernelSU).
+1. LSPosed instalado y un proveedor root compatible.
 2. Instalar el APK del módulo y reiniciar el dispositivo.
 3. LSPosed → PairIP Fix → activar el módulo → **marcar la app protegida** en el
    scope.
