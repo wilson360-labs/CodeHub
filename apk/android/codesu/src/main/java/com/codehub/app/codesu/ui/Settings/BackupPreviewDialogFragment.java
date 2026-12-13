@@ -1,4 +1,3 @@
-
 package com.codehub.app.codesu.ui.Settings;
 
 import android.app.Dialog;
@@ -6,16 +5,15 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 
 import com.codehub.app.codesu.App;
 import com.codehub.app.codesu.databinding.DialogBackupPreviewBinding;
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 import com.codehub.app.codesu.util.BackupManager;
 
 public class BackupPreviewDialogFragment extends DialogFragment {
@@ -41,22 +39,24 @@ public class BackupPreviewDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogBackupPreviewBinding.inflate(getLayoutInflater());
-        return new AlertDialog.Builder(requireContext())
-                .setTitle("Restaurar copia")
-                .setView(binding.getRoot())
-                .setNegativeButton("Cancelar", (dialog, which) -> dismiss())
-                .setPositiveButton("Restaurar", null)
-                .create();
+        return new CodeSuDialog(requireContext())
+                .title("Restaurar copia")
+                .content(binding.getRoot())
+                .primaryPersistent("Restaurar", this::restoreSelectedBackup)
+                .secondary("Cancelar", this::dismiss);
+    }
+
+    private CodeSuDialog codeSuDialog() {
+        Dialog dialog = getDialog();
+        return dialog instanceof CodeSuDialog ? (CodeSuDialog) dialog : null;
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        AlertDialog dialog = (AlertDialog) getDialog();
+        CodeSuDialog dialog = codeSuDialog();
         if (dialog != null) {
-            Button restoreButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            restoreButton.setEnabled(backupData != null && !restoring);
-            restoreButton.setOnClickListener(v -> restoreSelectedBackup());
+            dialog.setPrimaryEnabled(backupData != null && !restoring);
         }
         if (!loadingStarted)
             loadSelectedBackup();
@@ -110,9 +110,9 @@ public class BackupPreviewDialogFragment extends DialogFragment {
                 }
                 backupData = finalBackup;
                 showBackupDetails(finalBackup);
-                AlertDialog dialog = (AlertDialog) getDialog();
+                CodeSuDialog dialog = codeSuDialog();
                 if (dialog != null)
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                    dialog.setPrimaryEnabled(true);
             });
         });
     }
@@ -154,9 +154,9 @@ public class BackupPreviewDialogFragment extends DialogFragment {
         binding.backupPreviewDetails.setVisibility(View.GONE);
         binding.backupPreviewError.setVisibility(View.VISIBLE);
         binding.backupPreviewError.setText(message);
-        AlertDialog dialog = (AlertDialog) getDialog();
+        CodeSuDialog dialog = codeSuDialog();
         if (dialog != null)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            dialog.setPrimaryEnabled(false);
     }
 
     private void restoreSelectedBackup() {
@@ -165,10 +165,10 @@ public class BackupPreviewDialogFragment extends DialogFragment {
 
         restoring = true;
         setCancelable(false);
-        AlertDialog dialog = (AlertDialog) getDialog();
+        CodeSuDialog dialog = codeSuDialog();
         if (dialog != null) {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            dialog.setPrimaryEnabled(false);
+            dialog.setSecondaryEnabled(false);
         }
 
         showLoading("Restoring Selection and Settings...");
@@ -192,12 +192,10 @@ public class BackupPreviewDialogFragment extends DialogFragment {
                     restoring = false;
                     setCancelable(true);
                     showError(finalError);
-                    AlertDialog currentDialog = (AlertDialog) getDialog();
+                    CodeSuDialog currentDialog = codeSuDialog();
                     if (currentDialog != null) {
-                        currentDialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                                .setEnabled(backupData != null);
-                        currentDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                                .setEnabled(true);
+                        currentDialog.setPrimaryEnabled(backupData != null);
+                        currentDialog.setSecondaryEnabled(true);
                     }
                     return;
                 }

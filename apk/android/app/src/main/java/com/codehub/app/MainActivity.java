@@ -27,6 +27,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.content.res.ColorStateList;
@@ -46,6 +47,8 @@ import android.widget.ImageView;
 import android.widget.ScrollView;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 
 import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.FusedLocationProviderClient;
@@ -263,19 +266,20 @@ public class MainActivity extends Activity {
             nativeHome.setVisibility(View.VISIBLE);
             if (swipeRefreshLayout != null) swipeRefreshLayout.setVisibility(View.GONE);
             if (progressBar != null) progressBar.setVisibility(View.GONE);
-            new AlertDialog.Builder(this)
-                .setTitle("El visor web no está disponible")
-                .setMessage("Actualiza Android System WebView y Chrome. El inicio nativo y la tienda siguen disponibles.")
-                .setPositiveButton("Reintentar", (dialog, which) -> {
-                    if (retryUrl != null) {
-                        pendingWebUrl = retryUrl;
-                        nativeHome.setVisibility(View.GONE);
-                        if (swipeRefreshLayout != null) swipeRefreshLayout.setVisibility(View.VISIBLE);
-                        initializeWebViewOnDemand();
-                    }
-                })
-                .setNegativeButton("Seguir en inicio", null)
-                .show();
+            new CodeSuDialog(this)
+                    .icon(com.codehub.app.codesu.R.drawable.codesu_ic_info)
+                    .title("El visor web no está disponible")
+                    .message("Actualiza Android System WebView y Chrome. El inicio nativo y la tienda siguen disponibles.")
+                    .primary("Reintentar", () -> {
+                        if (retryUrl != null) {
+                            pendingWebUrl = retryUrl;
+                            nativeHome.setVisibility(View.GONE);
+                            if (swipeRefreshLayout != null) swipeRefreshLayout.setVisibility(View.VISIBLE);
+                            initializeWebViewOnDemand();
+                        }
+                    })
+                    .secondary("Seguir en inicio", null)
+                    .show();
             return;
         }
         float density = getResources().getDisplayMetrics().density;
@@ -1425,11 +1429,11 @@ public class MainActivity extends Activity {
             return;
         }
 
-        new AlertDialog.Builder(this)
-            .setTitle("¿Salir de CodeHub?")
-            .setMessage("Puedes seguir explorando la tienda, tus apps y el resto de CodeHub.")
-            .setNegativeButton("Seguir aquí", null)
-            .setPositiveButton("Salir", (dialog, which) -> finish())
+        new CodeSuDialog(this)
+            .title("¿Salir de CodeHub?")
+            .message("Puedes seguir explorando la tienda, tus apps y el resto de CodeHub.")
+            .primary("Salir", this::finish)
+            .secondary("Seguir aquí", null)
             .show();
     }
     // ── LIFECYCLE ───────────────────────────────────────────────
@@ -1571,28 +1575,39 @@ public class MainActivity extends Activity {
         final Set<String> currentIds = new HashSet<>();
         for (HomeShortcuts.Option option : HomeShortcuts.selected(this)) currentIds.add(option.id);
 
-        CharSequence[] labels = new CharSequence[options.size()];
         final boolean[] checked = new boolean[options.size()];
         for (int i = 0; i < options.size(); i++) {
-            labels[i] = options.get(i).shortLabel;
             checked[i] = currentIds.contains(options.get(i).id);
         }
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("Atajos del icono")
-            .setMessage("Elige hasta 4 destinos. Se aplican al mantener presionado el icono de CodeHub.")
-            .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> {
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < options.size(); i++) {
+            final int index = i;
+            CheckBox row = new CheckBox(this);
+            row.setText(options.get(i).shortLabel);
+            row.setChecked(checked[i]);
+            row.setOnCheckedChangeListener((button, isChecked) -> {
+                checked[index] = isChecked;
                 if (!isChecked) return;
                 int count = 0;
                 for (boolean value : checked) if (value) count++;
                 if (count > HomeShortcuts.MAX) {
-                    checked[which] = false;
-                    ((AlertDialog) d).getListView().setItemChecked(which, false);
+                    checked[index] = false;
+                    row.setChecked(false);
                     Toast.makeText(this, "Máximo 4 atajos.", Toast.LENGTH_SHORT).show();
                 }
-            })
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Guardar", (d, which) -> {
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            list.addView(row, params);
+        }
+
+        new CodeSuDialog(this)
+            .title("Atajos del icono")
+            .message("Elige hasta 4 destinos. Se aplican al mantener presionado el icono de CodeHub.")
+            .content(list)
+            .primary("Guardar", () -> {
                 List<HomeShortcuts.Option> chosen = new ArrayList<>();
                 for (int i = 0; i < options.size(); i++) {
                     if (checked[i]) chosen.add(options.get(i));
@@ -1605,27 +1620,28 @@ public class MainActivity extends Activity {
                 HomeShortcuts.apply(this);
                 Toast.makeText(this, "Atajos actualizados.", Toast.LENGTH_SHORT).show();
             })
-            .create();
-        dialog.show();
+            .secondary("Cancelar", null)
+            .show();
     }
 
     private void confirmForceStopApp() {
         boolean shizukuReady = false;
         try { shizukuReady = ShizukuInstaller.isReady(); } catch (Throwable ignored) {}
         if (shizukuReady) {
-            new AlertDialog.Builder(this)
-                .setTitle("Forzar cierre de CodeHub")
-                .setMessage("El motor de permisos está activo. CodeHub se cerrará directamente y se detendrán sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Cerrar ahora", (dialog, which) -> forceStopSelfWithShizuku())
+            new CodeSuDialog(this)
+                .title("Forzar cierre de CodeHub")
+                .message("El motor de permisos está activo. CodeHub se cerrará directamente y se detendrán sus servicios en segundo plano. Volverán a activarse cuando abras CodeHub de nuevo.")
+                .danger("Cerrar ahora", this::forceStopSelfWithShizuku)
+                .secondary("Cancelar", null)
                 .show();
             return;
         }
-        new AlertDialog.Builder(this)
-            .setTitle("Forzar cierre de CodeHub")
-            .setMessage("Android no permite que una app se fuerce a sí misma sin privilegios. Se abrirá Información de la app; toca «Forzar detención» allí. Si activas CodeService, CodeHub podrá cerrarse directamente.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Abrir ajustes", (dialog, which) -> openAppDetailsForForceStop())
+        new CodeSuDialog(this)
+            .icon(com.codehub.app.codesu.R.drawable.codesu_ic_info)
+            .title("Forzar cierre de CodeHub")
+            .message("Android no permite que una app se fuerce a sí misma sin privilegios. Se abrirá Información de la app; toca “Forzar detención” allí. Si activas CodeService, CodeHub podrá cerrarse directamente.")
+            .primary("Abrir ajustes", this::openAppDetailsForForceStop)
+            .secondary("Cancelar", null)
             .show();
     }
 

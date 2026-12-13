@@ -1,7 +1,6 @@
 package com.codehub.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
@@ -25,6 +24,8 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -367,19 +368,20 @@ public class DownloadsActivity extends Activity {
     }
 
     private void confirmUninstall(String packageName, String label) {
-        new AlertDialog.Builder(this)
-                .setTitle("Desinstalar aplicación")
-                .setMessage("Se abrirá el instalador de Android para desinstalar "
+        new CodeSuDialog(this)
+                .title("Desinstalar aplicación")
+                .message("Se abrirá el instalador de Android para desinstalar "
                         + (label == null || label.trim().isEmpty() ? packageName : label)
                         + ". Android solicitará confirmación; CodeHub no puede desinstalarla en silencio.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Continuar", (dialog, which) -> {
+                .primary("Continuar", () -> {
                     try {
                         startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName)));
                     } catch (Exception error) {
                         toast("Android no pudo abrir la desinstalación de esta app.");
                     }
-                }).show();
+                })
+                .secondary("Cancelar", null)
+                .show();
     }
 
     private void openFile(DownloadEntry e, Uri u) {
@@ -450,30 +452,30 @@ public class DownloadsActivity extends Activity {
     }
 
     private void confirmDelete(DownloadEntry e) {
-        new AlertDialog.Builder(this)
-            .setTitle("Eliminar descarga")
-            .setMessage("¿Borrar \"" + e.title + "\"? (también quita el archivo del sistema)")
-            .setPositiveButton("Borrar", (d, w) -> {
+        new CodeSuDialog(this)
+            .title("Eliminar descarga")
+            .message("¿Borrar \"" + e.title + "\"? (también quita el archivo del sistema)")
+            .danger("Borrar", () -> {
                 if (dm != null) dm.remove(e.id);
                 loadDownloads();
             })
-            .setNegativeButton("Cancelar", null)
+            .secondary("Cancelar", null)
             .show();
     }
 
     private void confirmClearAll() {
         if (entries.isEmpty()) { toast("No hay descargas para limpiar"); return; }
-        new AlertDialog.Builder(this)
-            .setTitle("Vaciar historial")
-            .setMessage("Se eliminarán del sistema todas las descargas listadas.")
-            .setPositiveButton("Vaciar", (d, w) -> {
+        new CodeSuDialog(this)
+            .title("Vaciar historial")
+            .message("Se eliminarán del sistema todas las descargas listadas.")
+            .danger("Vaciar", () -> {
                 if (dm == null) return;
-                for (DownloadEntry e : entries) {
-                    try { dm.remove(e.id); } catch (Exception ignored) {}
+                for (DownloadEntry entry : entries) {
+                    try { dm.remove(entry.id); } catch (Exception ignored) {}
                 }
                 loadDownloads();
             })
-            .setNegativeButton("Cancelar", null)
+            .secondary("Cancelar", null)
             .show();
     }
 

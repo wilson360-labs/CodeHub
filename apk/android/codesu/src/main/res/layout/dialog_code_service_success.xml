@@ -8,8 +8,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="20dp"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="4dp"
+        app:cardBackgroundColor="@color/codesu_surface"
+        app:cardCornerRadius="18dp"
+        app:cardElevation="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -44,6 +45,7 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:text="El servidor está en línea y CodeHub quedó autorizado."
+                android:textColor="@color/codesu_text_secondary"
                 android:textSize="14sp" />
 
             <TextView
@@ -60,8 +62,14 @@
                 android:id="@+id/success_action"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:text="Continuar en CodeSu" />
+                android:layout_marginTop="16dp"
+                android:background="@drawable/codesu_dialog_button_primary"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:minHeight="48dp"
+                android:text="Continuar en CodeSu"
+                android:textAllCaps="false"
+                android:textColor="@color/codesu_dialog_primary_text"
+                android:textSize="15sp" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 </androidx.constraintlayout.widget.ConstraintLayout>

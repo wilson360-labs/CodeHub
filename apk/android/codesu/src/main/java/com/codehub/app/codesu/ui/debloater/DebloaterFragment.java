@@ -15,13 +15,13 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.CodesuFragmentDebloaterBinding;
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 
@@ -373,11 +373,11 @@ public final class DebloaterFragment extends Fragment {
             message = "Se reinstalarán para este usuario desde el paquete del sistema.";
             positive = "Restaurar";
         }
-        new AlertDialog.Builder(requireContext())
-                .setTitle(title)
-                .setMessage(message + "\n\n" + formatNames(targets))
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton(positive, (dialog, which) -> applyBatch(action, targets))
+        new CodeSuDialog(requireContext())
+                .title(title)
+                .message(message + "\n\n" + formatNames(targets))
+                .primary(positive, () -> applyBatch(action, targets))
+                .secondary("Cancelar", null)
                 .show();
     }
 
@@ -452,30 +452,31 @@ public final class DebloaterFragment extends Fragment {
                 + "\nEstado: " + state
                 + "\nNivel: " + DebloaterCatalog.label(app.category)
                 + "\n\n" + app.description;
-        new AlertDialog.Builder(requireContext())
-                .setTitle(app.label)
-                .setMessage(message)
-                .setNegativeButton(app.removed ? "Restaurar"
-                        : app.isEnabledApp() ? "Deshabilitar" : "Reactivar",
-                        (dialog, which) -> confirmAction(app.removed ? 3
+        new CodeSuDialog(requireContext())
+                .title(app.label)
+                .message(message)
+                .primary("Cerrar", null)
+                .secondary(app.removed ? "Restaurar"
+                                : app.isEnabledApp() ? "Deshabilitar" : "Reactivar",
+                        () -> confirmAction(app.removed ? 3
                                 : app.isEnabledApp() ? 0 : 1, Collections.singletonList(app)))
-                .setNeutralButton(app.removed ? "Reinstalar" : "Retirar",
-                        (dialog, which) -> confirmAction(app.removed ? 3 : 2, Collections.singletonList(app)))
-                .setPositiveButton("Cerrar", null)
+                .danger(app.removed ? "Reinstalar" : "Retirar",
+                        () -> confirmAction(app.removed ? 3 : 2, Collections.singletonList(app)))
                 .show();
     }
 
     private void showBadgesInfo() {
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Niveles y seguridad")
-                .setMessage("SISTEMA: app preinstalada.\n\n"
+        new CodeSuDialog(requireContext())
+                .icon(R.drawable.codesu_ic_info)
+                .title("Niveles y seguridad")
+                .message("SISTEMA: app preinstalada.\n\n"
                         + "RECOMENDADA: pago o reemplazable por una alternativa.\n\n"
                         + "AVANZADA: puede quitar funciones secundarias del fabricante.\n\n"
                         + "EXPERTA: puede afectar funciones importantes. Revisa antes de aplicar.\n\n"
                         + "RETIRADA: desinstalada solo para este usuario; se puede restaurar.\n\n"
                         + "Las sugerencias son locales y orientativas. CodeHub no deshabilita nada automáticamente: "
                         + "cada acción se confirma y pasa por las protecciones de CodeService.")
-                .setPositiveButton("Entendido", null)
+                .primary("Entendido", null)
                 .show();
     }
 

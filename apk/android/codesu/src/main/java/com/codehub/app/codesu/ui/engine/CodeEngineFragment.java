@@ -20,12 +20,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.Typeface;
 import android.widget.ArrayAdapter;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import com.codehub.app.codesu.R;
@@ -34,6 +34,7 @@ import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
 import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.CacheCleaner;
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 import com.codehub.app.codesu.util.CodeEngine;
 import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
@@ -243,28 +244,28 @@ public class CodeEngineFragment extends Fragment {
         commandText.setText(command);
         ScrollView scroll = new ScrollView(requireContext());
         scroll.addView(commandText);
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Iniciar CodeSu desde terminal")
-                .setMessage("Conecta el teléfono por ADB y pega este comando en PowerShell:")
-                .setView(scroll)
-                .setPositiveButton("Copiar comando", (dialog, which) -> {
+        new CodeSuDialog(requireContext())
+                .title("Iniciar CodeSu desde terminal")
+                .message("Conecta el teléfono por ADB y pega este comando en PowerShell:")
+                .content(scroll)
+                .primary("Copiar comando", () -> {
                     ClipboardManager clipboard = (ClipboardManager) requireContext()
                             .getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                     if (clipboard != null) clipboard.setPrimaryClip(
                             ClipData.newPlainText("Comando de inicio CodeSu", command));
                     showResult("Comando ADB copiado. Pégalo en PowerShell con el teléfono conectado.");
                 })
-                .setNegativeButton("Cerrar", null)
+                .secondary("Cerrar", null)
                 .show();
     }
 
     private void confirmStopEmbeddedServer() {
         if (!isAdded() || binding == null || taskRunning) return;
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Detener CodeSu")
-                .setMessage("Se desconectarán los motores y se interrumpirán las tareas privilegiadas que estén en curso.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Detener servidor", (dialog, which) -> stopEmbeddedServer())
+        new CodeSuDialog(requireContext())
+                .title("Detener CodeSu")
+                .message("Se desconectarán los motores y se interrumpirán las tareas privilegiadas que estén en curso.")
+                .danger("Detener servidor", this::stopEmbeddedServer)
+                .secondary("Cancelar", null)
                 .show();
     }
 
@@ -624,26 +625,47 @@ public class CodeEngineFragment extends Fragment {
     private void showPrivilegedAppsDialog(List<PrivilegedClient> clients) {
         if (binding == null || !isAdded()) return;
         if (clients.isEmpty()) {
-            new AlertDialog.Builder(requireContext()).setTitle("Apps con acceso privilegiado")
-                    .setMessage("No hay apps con permiso persistente. Las solicitudes nuevas se muestran para aprobación antes de conceder acceso.")
-                    .setPositiveButton("Cerrar", null).show();
+            new CodeSuDialog(requireContext())
+                    .icon(R.drawable.codesu_ic_info)
+                    .title("Apps con acceso privilegiado")
+                    .message("No hay apps con permiso persistente. Las solicitudes nuevas se muestran "
+                            + "para aprobación antes de conceder acceso.")
+                    .primary("Cerrar", null)
+                    .show();
             return;
         }
         PackageManager pm = requireContext().getPackageManager();
-        String[] labels = new String[clients.size()];
-        for (int i = 0; i < clients.size(); i++) labels[i] = clients.get(i).displayName(pm);
-        new AlertDialog.Builder(requireContext()).setTitle("Apps con acceso privilegiado")
-                .setItems(labels, (dialog, which) -> confirmRevokePrivilegedClient(clients.get(which)))
-                .setNegativeButton("Cerrar", null).show();
+        LinearLayout list = new LinearLayout(requireContext());
+        list.setOrientation(LinearLayout.VERTICAL);
+        int gap = Math.round(8 * getResources().getDisplayMetrics().density);
+        for (PrivilegedClient client : clients) {
+            TextView row = new TextView(requireContext());
+            row.setText(client.displayName(pm));
+            row.setTextSize(14f);
+            row.setPadding(gap, gap, gap, gap);
+            row.setBackgroundResource(R.drawable.codesu_dialog_row);
+            row.setOnClickListener(v -> confirmRevokePrivilegedClient(client));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = gap;
+            list.addView(row, params);
+        }
+        new CodeSuDialog(requireContext())
+                .icon(R.drawable.codesu_ic_info)
+                .title("Apps con acceso privilegiado")
+                .message("Toca una app para revocar su acceso persistente.")
+                .content(list)
+                .secondary("Cerrar", null)
+                .show();
     }
 
     private void confirmRevokePrivilegedClient(PrivilegedClient client) {
         if (binding == null || !isAdded()) return;
-        new AlertDialog.Builder(requireContext()).setTitle("Revocar acceso")
-                .setMessage("¿Revocar el permiso persistente de " + client.label + "? Los paquetes que comparten el UID "
-                        + client.uid + " también perderán el acceso.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Revocar", (dialog, which) -> new Thread(() -> {
+        new CodeSuDialog(requireContext())
+                .title("Revocar acceso")
+                .message("¿Revocar el permiso persistente de " + client.label + "? "
+                        + "Los paquetes que comparten el UID " + client.uid + " también perderán el acceso.")
+                .danger("Revocar", () -> new Thread(() -> {
                     String failure = "";
                     try {
                         Shizuku.updateFlagsForUid(client.uid, SHIZUKU_PERMISSION_FLAGS_MASK,
@@ -662,7 +684,9 @@ public class CodeEngineFragment extends Fragment {
                             binding.enginePrivilegedAppsStatus.setText("No se pudo revocar el acceso: " + errorText);
                         }
                     });
-                }, "codesu-revoke-client").start()).show();
+                }, "codesu-revoke-client").start())
+                .secondary("Cancelar", null)
+                .show();
     }
 
     private void refreshGames() {
@@ -705,11 +729,14 @@ public class CodeEngineFragment extends Fragment {
             showResult("No hay un juego compatible seleccionado.");
             return;
         }
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Preparar sesión")
-                .setMessage("CodeSu intentará cerrar las apps elegibles según tu selección y nivel de cierre. Mantendrá el juego elegido, otros juegos reconocidos, CodeHub y paquetes críticos. Android puede volver a iniciar procesos y no se garantiza liberar una cantidad concreta de RAM.\n\n¿Ejecutar una vez ahora?")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Preparar", (dialog, which) -> runPreparation(game))
+        new CodeSuDialog(requireContext())
+                .title("Preparar sesión")
+                .message("CodeSu intentará cerrar las apps elegibles según tu selección y nivel de cierre. "
+                        + "Mantendrá el juego elegido, otros juegos reconocidos, CodeHub y paquetes críticos. "
+                        + "Android puede volver a iniciar procesos y no se garantiza liberar una cantidad concreta de RAM.\n\n"
+                        + "¿Ejecutar una vez ahora?")
+                .primary("Preparar", () -> runPreparation(game))
+                .secondary("Cancelar", null)
                 .show();
     }
 

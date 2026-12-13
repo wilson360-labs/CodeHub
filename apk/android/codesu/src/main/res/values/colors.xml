@@ -5,6 +5,7 @@
     <color name="codesu_accent">#FFB85C3C</color>
     <color name="codesu_accent_dark">#FF8F452B</color>
     <color name="codesu_accent_text">#FF8F452B</color>
+    <color name="codesu_on_accent">#FFFFFFFF</color>
     <color name="codesu_sage">#FF6F8F72</color>
     <color name="codesu_background">#FFF3EADD</color>
     <color name="codesu_surface">#FFFBF6ED</color>

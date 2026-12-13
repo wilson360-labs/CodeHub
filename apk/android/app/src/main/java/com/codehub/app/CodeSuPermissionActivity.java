@@ -1,7 +1,6 @@
 package com.codehub.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Bundle;
@@ -9,6 +8,8 @@ import android.util.Log;
 import android.widget.Toast;
 
 import java.util.Arrays;
+
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 
 import rikka.shizuku.Shizuku;
 import rikka.shizuku.ShizukuApiConstants;
@@ -43,19 +44,24 @@ public final class CodeSuPermissionActivity extends Activity {
         String label;
         try { label = String.valueOf(requestedApp.loadLabel(getPackageManager())); }
         catch (RuntimeException ignored) { label = requestedApp.packageName; }
-        String message = label + " (" + requestedApp.packageName + ") solicita acceso ADB de CodeService.\n\n"
-                + "Este acceso permite ejecutar comandos del sistema con los privilegios del servidor. "
-                + "Concédelo solo si confías en esta aplicación.";
+        String message = label + " (" + requestedApp.packageName + ") pide acceso privilegiado a CodeService.\n\n"
+                + "Con este permiso la app puede ejecutar comandos del sistema con los privilegios del "
+                + "servidor CodeService. Concédelo solo si confías en ella.";
 
-        new AlertDialog.Builder(this)
-                .setTitle("Solicitud de acceso de CodeService")
-                .setMessage(message)
-                .setCancelable(false)
-                .setNegativeButton("Denegar", (dialog, which) -> resolve(uid, pid, requestCode, false, false))
-                .setNeutralButton("Solo esta vez", (dialog, which) -> resolve(uid, pid, requestCode, true, true))
-                .setPositiveButton("Permitir siempre", (dialog, which) -> resolve(uid, pid, requestCode, true, false))
-                .setOnCancelListener(dialog -> resolve(uid, pid, requestCode, false, true))
-                .show();
+        android.graphics.drawable.Drawable appIcon = null;
+        try { appIcon = requestedApp.loadIcon(getPackageManager()); }
+        catch (RuntimeException ignored) { appIcon = null; }
+
+        CodeSuDialog dialog =
+                new CodeSuDialog(this)
+                        .title("Solicitud de acceso de CodeService")
+                        .message(message)
+                        .primary("Permitir siempre", () -> resolve(uid, pid, requestCode, true, false))
+                        .secondary("Solo esta vez", () -> resolve(uid, pid, requestCode, true, true))
+                        .danger("Denegar", () -> resolve(uid, pid, requestCode, false, false));
+        if (appIcon != null) dialog.iconDrawable(appIcon);
+        dialog.setCancelable(false);
+        dialog.show();
     }
 
     private ApplicationInfo getRequestedApplicationInfo() {
