@@ -7,11 +7,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.asState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.composed
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
@@ -27,7 +29,7 @@ fun animateFloatFixed(
 ): State<Float> {
     val anim = remember { Animatable(target) }
     LaunchedEffect(target) { withContext(FixedMotionScale) { anim.animateTo(target, spec) } }
-    return anim.asState()
+    return remember { derivedStateOf { anim.value } }
 }
 
 @Composable
@@ -40,16 +42,13 @@ fun animateColorFixed(target: Color, spec: AnimationSpec<Float> = tween(200)): S
         to[0] = target
         withContext(FixedMotionScale) { frac.snapTo(0f); frac.animateTo(1f, spec) }
     }
-    val out = remember { androidx.compose.runtime.mutableStateOf(target) }
-    // el estado derivado se recalcula en cada frame de la animación
-    out.value = lerp(from[0], to[0], frac.value)
-    return out
+    return remember { derivedStateOf { lerp(from[0], to[0], frac.value) } }
 }
 
 val SpringSnappy: AnimationSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 520f)
 
 /** animateContentSize que no depende de la escala de animación del sistema. */
-fun androidx.compose.ui.Modifier.fixedContentSize(): androidx.compose.ui.Modifier = androidx.compose.ui.composed {
+fun androidx.compose.ui.Modifier.fixedContentSize(): androidx.compose.ui.Modifier = composed {
     val anim = remember { Animatable(-1f) }
     val target = remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
     LaunchedEffect(Unit) {
@@ -59,7 +58,7 @@ fun androidx.compose.ui.Modifier.fixedContentSize(): androidx.compose.ui.Modifie
             else withContext(FixedMotionScale) { anim.animateTo(t, spring(dampingRatio = .85f, stiffness = 700f)) }
         }
     }
-    androidx.compose.ui.layout.layout { m, c ->
+    layout { m, c ->
         val p = m.measure(c)
         target.floatValue = p.height.toFloat()
         val h = if (anim.value < 0f) p.height else anim.value.toInt()
