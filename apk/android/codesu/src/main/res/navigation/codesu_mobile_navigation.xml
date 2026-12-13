@@ -24,6 +24,12 @@
         tools:layout="@layout/fragment_code_engine" />
 
     <fragment
+        android:id="@+id/navigation_code_service_guide"
+        android:name="com.codehub.app.codesu.ui.guide.CodeServiceGuideFragment"
+        android:label="Guía CodeService"
+        tools:layout="@layout/fragment_code_service_guide" />
+
+    <fragment
         android:id="@+id/navigation_cache"
         android:name="com.codehub.app.codesu.ui.cache.AccCacheCleanerFragment"
         android:label="Cache">

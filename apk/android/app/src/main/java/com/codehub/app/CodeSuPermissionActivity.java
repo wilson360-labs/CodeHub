@@ -3,7 +3,6 @@ package com.codehub.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -84,7 +83,10 @@ public final class CodeSuPermissionActivity extends Activity {
         if (resolved) return;
         resolved = true;
         try {
-            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            // Solo hace falta que el servidor siga vivo. La decisión pertenece al
+            // usuario: exigir el permiso de CodeHub descartaba aprobaciones
+            // válidas y la app solicitante nunca quedaba con acceso privilegiado.
+            if (!Shizuku.pingBinder()) {
                 Toast.makeText(this, "CodeService ya no está activo; no se concedió el acceso.", Toast.LENGTH_LONG).show();
                 return;
             }
@@ -92,6 +94,9 @@ public final class CodeSuPermissionActivity extends Activity {
             result.putBoolean(ShizukuApiConstants.REQUEST_PERMISSION_REPLY_ALLOWED, allowed);
             result.putBoolean(ShizukuApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME, oneTime);
             Shizuku.dispatchPermissionConfirmationResult(uid, pid, requestCode, result);
+            Toast.makeText(this, allowed
+                    ? (oneTime ? "Acceso concedido por una vez." : "Acceso concedido a la app.")
+                    : "Acceso denegado.", Toast.LENGTH_SHORT).show();
         } catch (RuntimeException error) {
             Log.e(TAG, "Could not return the permission decision to CodeService", error);
             Toast.makeText(this, "No se pudo aplicar la decisión: "

@@ -78,6 +78,10 @@ public class CodeEngineFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         binding.engineWirelessPair.setOnClickListener(v -> startWirelessPairing());
+        binding.engineGuide.setOnClickListener(v -> {
+            androidx.navigation.Navigation.findNavController(v)
+                    .navigate(R.id.navigation_code_service_guide);
+        });
         binding.engineShizukuOpen.setOnClickListener(v -> startEmbeddedRootServer());
         binding.engineShizukuPermission.setOnClickListener(v -> showPairingCodeEntry());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());

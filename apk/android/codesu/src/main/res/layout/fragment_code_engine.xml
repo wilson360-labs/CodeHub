@@ -81,10 +81,17 @@
                     android:textSize="14sp" />
 
                 <Button
-                    android:id="@+id/engine_wireless_pair"
+                    android:id="@+id/engine_guide"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
+                    android:text="Guía de conexión paso a paso" />
+
+                <Button
+                    android:id="@+id/engine_wireless_pair"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:text="Emparejar ADB inalámbrico" />
 
                 <LinearLayout
