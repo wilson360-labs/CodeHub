@@ -286,17 +286,15 @@ public class CodeEngineFragment extends Fragment {
             synchronized (log) {
                 logText = log.toString();
             }
-            boolean tasks = false;
-            if (CodeSuEmbeddedServer.isAuthorized()) {
-                tasks = ShizukuPlusUtils.startCodeSuService();
-            }
+            final boolean serviceStarted = CodeSuEmbeddedServer.isAuthorized()
+                    && ShizukuPlusUtils.startCodeSuService();
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!isAdded() || binding == null) return;
                 binding.engineProgress.setVisibility(View.GONE);
                 binding.engineSamsungLog.setText(logText.isEmpty() ? result : logText + "\n" + result);
                 refreshSamsungStatus();
                 refreshConnection();
-                showResult(tasks ? result + " Servicio de tareas CodeSu iniciado." : result);
+                showResult(serviceStarted ? result + " Servicio de tareas CodeSu iniciado." : result);
             });
         }, "codesu-samsung-root").start();
     }
