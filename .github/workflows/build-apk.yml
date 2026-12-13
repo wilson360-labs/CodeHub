@@ -50,7 +50,7 @@ jobs:
           # builds fallidos no avanzan el contador.
           SW_VERSION=$(grep "const VERSION" sw.js | sed -E "s/.*codehub-v([0-9]+\.[0-9]+).*/\1/")
           RELEASE=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '[.[] | select(.draft == false and (.tag_name | startswith("apk-codehub-v")))][0] // {}')
+            --jq '[.[] | select(.draft == false and (.tag_name | startswith("apk-codehub-v")))] | sort_by(.published_at) | last // {}')
           PREV_TAG=$(printf '%s' "$RELEASE" | jq -r '.tag_name // empty')
           PREV_VERSION=$(printf '%s' "$PREV_TAG" | sed -nE 's/^apk-codehub-v([0-9]+\.[0-9]+).*/\1/p')
           PREV_BUILD=$(printf '%s' "$PREV_TAG" | sed -nE 's/^apk-codehub-v[0-9]+\.[0-9]+-build([0-9]+)-.*/\1/p')
@@ -85,8 +85,18 @@ jobs:
           VERSION="$APPVER"
           SHORT_SHA="${GITHUB_SHA:0:7}"
           VERSION_PARTS=(${APPVER//./ })
-          # Version code monotónico entre versiones y builds: 7.59/1 => 700591.
+          # Version code derivado de version/build: 7.59/1 => 700591.
           APPCODE=$((10#${VERSION_PARTS[0]} * 100000 + 10#${VERSION_PARTS[1]} * 10 + BUILD_SEQ))
+          # La versión del APK debe superar cualquier release publicada. Esto
+          # protege al updater y a Android cuando hay releases repetidas o tags
+          # creados fuera de secuencia.
+          MAX_RELEASE_CODE=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate \
+            --jq '.[].body // ""' \
+            | sed -nE 's/.*CodeHub-Version-Code:[[:space:]]*([0-9]+).*/\1/p' \
+            | sort -nr | head -n 1)
+          if [[ "$MAX_RELEASE_CODE" =~ ^[0-9]+$ ]] && (( APPCODE <= MAX_RELEASE_CODE )); then
+            APPCODE=$((MAX_RELEASE_CODE + 1))
+          fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APPVER=$APPVER"   >> "$GITHUB_ENV"
           echo "APPCODE=$APPCODE" >> "$GITHUB_ENV"
