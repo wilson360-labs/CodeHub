@@ -357,49 +357,49 @@
                     android:textColor="@color/codesu_accent_text"
                     android:textSize="20sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_kill_my_apps"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar CodeSu"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_default_launcher"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar lanzador"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_default_alarm"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar alarma"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_default_keyboard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar teclado"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_default_dialer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar teléfono"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_default_sms"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ocultar SMS"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/hide_critical_system_apps"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -431,28 +431,28 @@
                     android:textColor="@color/codesu_accent_text"
                     android:textSize="20sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/show_pkgname"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Mostrar paquete"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/show_scroll_animation"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Animar la lista"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/click_to_app_info"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Tocar una app abre su info"
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/long_click_to_menu"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -485,7 +485,7 @@
                     android:textColor="@color/codesu_accent_text"
                     android:textSize="20sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/screen_off_auto_kill"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -519,7 +519,7 @@
                         android:progress="0" />
                 </LinearLayout>
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/scheduled_auto_kill"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -595,7 +595,7 @@
                     android:text="La detección de batería puede restaurar tu perfil de ahorro. Las sesiones de juego ahora se preparan manualmente en CodeSu, sin perfiles ni cierres automáticos."
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/power_battery_saver"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

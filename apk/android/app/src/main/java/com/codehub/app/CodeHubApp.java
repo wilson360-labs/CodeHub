@@ -35,6 +35,8 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
             Log.i("CodeHub", "Privileged CodeSu UserService process: skipping host app startup");
             return;
         }
+        // Animaciones de CodeHub a 1x, sin depender de la escala del dispositivo.
+        try { MotionFix.INSTANCE.install(this); } catch (Throwable ignored) {}
         // Se instala antes de que CodeHub use Firebase o consulte la política
         // de versión. La distribución es por APK externo, por lo que Firebase
         // debe estar configurado sin exigir PLAY_RECOGNIZED/LICENSED.

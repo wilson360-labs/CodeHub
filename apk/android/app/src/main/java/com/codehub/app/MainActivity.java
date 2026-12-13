@@ -104,9 +104,16 @@ public class MainActivity extends Activity {
     private Runnable appUpdateSlowInstallRunnable;
     private AlertDialog updateDialog;
     private TextView updateDialogNotes;
+    private TextView updateDialogTitle;
     private TextView updateDialogStatus;
     private TextView updateDialogPercent;
-    private ProgressBar updateDialogProgress;
+    private NativeProgressRail updateDialogProgress;
+    private ImageView updateDialogMark;
+    private View updateDialogVersion;
+    private View updateDialogChangelogHeading;
+    private View updateDialogChangelogScroll;
+    private View updateDialogActions;
+    private LinearLayout updateDialogPanel;
     private Button updateDialogAction;
     private String updateDialogShownFor = "";
     private String changelogLoadedFor = "";
@@ -407,9 +414,16 @@ public class MainActivity extends Activity {
         }
 
         updateDialogNotes = null;
+        updateDialogTitle = null;
         updateDialogStatus = null;
         updateDialogPercent = null;
         updateDialogProgress = null;
+        updateDialogMark = null;
+        updateDialogVersion = null;
+        updateDialogChangelogHeading = null;
+        updateDialogChangelogScroll = null;
+        updateDialogActions = null;
+        updateDialogPanel = null;
         updateDialogAction = null;
         updateDialog = new AlertDialog.Builder(this).setView(buildUpdateDialogView(info, changelog, required)).create();
         updateDialog.setCancelable(!required);
@@ -440,22 +454,26 @@ public class MainActivity extends Activity {
     private View buildUpdateDialogView(AppUpdateChecker.UpdateInfo info, String changelog, boolean required) {
         final boolean en = isEnglishDevice();
         LinearLayout panel = new LinearLayout(this);
+        updateDialogPanel = panel;
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(updateDp(24), updateDp(22), updateDp(24), updateDp(20));
         panel.setBackground(updateShape(0xFF111512, 0xFF29372F));
 
         ImageView mark = new ImageView(this);
+        updateDialogMark = mark;
         mark.setImageResource(android.R.drawable.stat_sys_download_done);
         mark.setImageTintList(ColorStateList.valueOf(0xFF8FCDB5));
         panel.addView(mark, new LinearLayout.LayoutParams(updateDp(32), updateDp(32)));
 
         TextView title = new TextView(this);
+        updateDialogTitle = title;
         title.setText(required ? (en ? "Update required" : "Actualización necesaria")
                 : (en ? "A new update is ready" : "Hay una actualización disponible"));
         title.setTextColor(0xFFF1F4EE); title.setTextSize(22); title.setTypeface(null, android.graphics.Typeface.BOLD);
         panel.addView(title, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(14); }});
 
         TextView version = new TextView(this);
+        updateDialogVersion = version;
         String versionLabel = "CodeHub  ·  v" + info.version
                 + (info.buildLabel == null || info.buildLabel.trim().isEmpty() ? "" : "  ·  " + info.buildLabel)
                 + (info.publishedDate == null || info.publishedDate.trim().isEmpty() ? "" : "\n" + info.publishedDate);
@@ -463,11 +481,13 @@ public class MainActivity extends Activity {
         panel.addView(version, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(5); }});
 
         TextView what = new TextView(this);
+        updateDialogChangelogHeading = what;
         what.setText(en ? "What's new:" : "Qué hay de nuevo:");
         what.setTextColor(0xFF8FCDB5); what.setTextSize(14); what.setTypeface(null, android.graphics.Typeface.BOLD);
         panel.addView(what, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(18); }});
 
         ScrollView scroll = new ScrollView(this);
+        updateDialogChangelogScroll = scroll;
         scroll.setFillViewport(false); scroll.setVerticalScrollBarEnabled(false);
         updateDialogNotes = new TextView(this);
         updateDialogNotes.setTextColor(0xFFD9E1DA); updateDialogNotes.setTextSize(14);
@@ -481,9 +501,9 @@ public class MainActivity extends Activity {
         updateDialogStatus.setText(en ? "Ready to download" : "Lista para descargar");
         updateDialogStatus.setTextColor(0xFFA9B8AD); updateDialogStatus.setTextSize(12);
         panel.addView(updateDialogStatus, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(5); }});
-        updateDialogProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        updateDialogProgress.setMax(100); updateDialogProgress.setProgressTintList(ColorStateList.valueOf(0xFF8FCDB5));
-        updateDialogProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF29372F));
+        updateDialogProgress = new NativeProgressRail(this);
+        updateDialogProgress.setIndicatorColor(0xFFEF4444);
+        updateDialogProgress.setTrackColor(0xFF442326);
         updateDialogProgress.setVisibility(View.GONE);
         panel.addView(updateDialogProgress, new LinearLayout.LayoutParams(-1, updateDp(5)) {{ topMargin = updateDp(8); }});
         updateDialogPercent = new TextView(this);
@@ -492,6 +512,7 @@ public class MainActivity extends Activity {
         panel.addView(updateDialogPercent, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(4); }});
 
         LinearLayout actions = new LinearLayout(this);
+        updateDialogActions = actions;
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         Button later = new Button(this);
         later.setText(required ? (en ? "Close CodeHub" : "Cerrar CodeHub") : (en ? "Later" : "Ahora no"));
@@ -632,19 +653,11 @@ public class MainActivity extends Activity {
 
                     @Override public void onInstalling(String detail) {
                         runOnUiThread(() -> {
-                            if (updateDialogProgress != null) {
-                                updateDialogProgress.setIndeterminate(true);
-                                updateDialogProgress.setVisibility(View.VISIBLE);
-                            }
-                            if (updateDialogPercent != null) updateDialogPercent.setVisibility(View.GONE);
+                            showUpdateInstallingSplash();
                             String msg = (detail == null || detail.isEmpty())
                                     ? (isEnglishDevice() ? "Installing with the permission engine…" : "Instalando con el motor de permisos…")
                                     : detail;
                             setUpdateDialogStatus(msg);
-                            if (updateDialogAction != null) {
-                                updateDialogAction.setEnabled(false);
-                                updateDialogAction.setText(isEnglishDevice() ? "Installing…" : "Instalando…");
-                            }
                             scheduleAppUpdateSlowInstallHint();
                         });
                     }
@@ -653,6 +666,7 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> {
                             cancelAppUpdateSlowInstallHint();
                             appUpdateRunning = false;
+                            if (status != NativeStoreApkInstaller.Status.INSTALLED) restoreUpdateDialogDetails();
                             if (status == NativeStoreApkInstaller.Status.INSTALLED) {
                                 setUpdateDialogProgress(100, isEnglishDevice() ? "Update installed. CodeHub is restarting." : "Actualización instalada. CodeHub se está iniciando de nuevo.");
                                 if (updateDialogAction != null) { updateDialogAction.setText(isEnglishDevice() ? "Installed" : "Instalada"); updateDialogAction.setEnabled(false); }
@@ -757,8 +771,7 @@ public class MainActivity extends Activity {
     private void setUpdateDialogProgress(Integer percent, String status) {
         if (updateDialogProgress == null) return;
         updateDialogProgress.setVisibility(View.VISIBLE);
-        updateDialogProgress.setIndeterminate(percent == null);
-        if (percent != null) updateDialogProgress.setProgress(Math.max(0, Math.min(100, percent)));
+        updateDialogProgress.setProgress(percent == null ? -1 : Math.max(0, Math.min(100, percent)));
         if (status != null) setUpdateDialogStatus(status);
         if (updateDialogPercent != null) {
             updateDialogPercent.setVisibility(percent == null ? View.GONE : View.VISIBLE);
@@ -774,6 +787,63 @@ public class MainActivity extends Activity {
 
     private void setUpdateDialogStatus(String status) {
         if (updateDialogStatus != null && status != null) updateDialogStatus.setText(status);
+    }
+
+    private void showUpdateInstallingSplash() {
+        if (updateDialog == null || updateDialogPanel == null) return;
+        boolean en = isEnglishDevice();
+        updateDialogTitle.setText(en ? "Updating CodeHub" : "Actualizando CodeHub");
+        updateDialogTitle.setGravity(Gravity.CENTER);
+        updateDialogMark.setImageResource(R.drawable.codehub_splash);
+        updateDialogMark.setImageTintList(null);
+        LinearLayout.LayoutParams markParams = (LinearLayout.LayoutParams) updateDialogMark.getLayoutParams();
+        markParams.width = updateDp(76);
+        markParams.height = updateDp(76);
+        markParams.gravity = Gravity.CENTER_HORIZONTAL;
+        updateDialogMark.setLayoutParams(markParams);
+        updateDialogPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        updateDialogPanel.setPadding(updateDp(28), updateDp(32), updateDp(28), updateDp(30));
+        updateDialogPanel.setBackground(updateShape(0xFF111112, 0xFFEF4444));
+        updateDialogVersion.setVisibility(View.GONE);
+        updateDialogChangelogHeading.setVisibility(View.GONE);
+        updateDialogChangelogScroll.setVisibility(View.GONE);
+        updateDialogActions.setVisibility(View.GONE);
+        updateDialogStatus.setGravity(Gravity.CENTER);
+        updateDialogStatus.setText(en ? "Installing the new version…" : "Instalando la nueva versión…");
+        updateDialogPercent.setVisibility(View.GONE);
+        updateDialogProgress.setVisibility(View.VISIBLE);
+        updateDialogProgress.setProgress(-1);
+        updateDialog.setCancelable(false);
+        updateDialog.setCanceledOnTouchOutside(false);
+    }
+
+    private void restoreUpdateDialogDetails() {
+        if (updateDialog == null || updateDialogPanel == null) return;
+        boolean en = isEnglishDevice();
+        boolean required = pendingAppUpdate != null && pendingAppUpdate.required;
+        updateDialogTitle.setText(required ? (en ? "Update required" : "Actualización necesaria")
+                : (en ? "A new update is ready" : "Hay una actualización disponible"));
+        updateDialogTitle.setGravity(Gravity.START);
+        updateDialogMark.setImageResource(android.R.drawable.stat_sys_download_done);
+        updateDialogMark.setImageTintList(ColorStateList.valueOf(0xFF8FCDB5));
+        LinearLayout.LayoutParams markParams = (LinearLayout.LayoutParams) updateDialogMark.getLayoutParams();
+        markParams.width = updateDp(32);
+        markParams.height = updateDp(32);
+        markParams.gravity = Gravity.NO_GRAVITY;
+        updateDialogMark.setLayoutParams(markParams);
+        updateDialogPanel.setGravity(Gravity.START);
+        updateDialogPanel.setPadding(updateDp(24), updateDp(22), updateDp(24), updateDp(20));
+        updateDialogPanel.setBackground(updateShape(0xFF111512, 0xFF29372F));
+        updateDialogVersion.setVisibility(View.VISIBLE);
+        updateDialogChangelogHeading.setVisibility(View.VISIBLE);
+        updateDialogChangelogScroll.setVisibility(View.VISIBLE);
+        updateDialogActions.setVisibility(View.VISIBLE);
+        updateDialogStatus.setGravity(Gravity.START);
+        updateDialogProgress.setVisibility(View.GONE);
+        updateDialogProgress.setProgress(0);
+        updateDialogPercent.setVisibility(View.GONE);
+        updateDialog.setCancelable(!required);
+        updateDialog.setCanceledOnTouchOutside(!required);
     }
 
     // ── PERMISSIONS ─────────────────────────────────────────────

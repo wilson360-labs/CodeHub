@@ -8,6 +8,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -70,7 +79,7 @@ import com.codehub.app.codesu.acc.tr
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(20.dp)).background(Acc.colors.surface),
+        modifier.fillMaxWidth().fixedContentSize().clip(RoundedCornerShape(20.dp)).background(Acc.colors.surface),
         content = content,
     )
 }
@@ -125,23 +134,63 @@ fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
     }
 }
 
-/** Pass [onChange] for a switch that handles its own taps, null when the row does. */
+/** Pass [onChange] for a switch that handles its own taps, null when the row does. Estilo iOS/MIUI. */
 @Composable
 fun AccSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?) {
     val c = Acc.colors
-    val thumbX by animateDpAsState(if (checked) 21.dp else 3.dp, label = "thumb")
-    val trackColor by animateColorAsState(if (checked) c.acc else c.line, animationSpec = tween(180), label = "switchTrack")
-    val thumbColor by animateColorAsState(if (checked) c.onAcc else Color.White, animationSpec = spring(stiffness = 700f), label = "switchThumb")
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val t by animateFloatFixed(if (checked) 1f else 0f, SpringSnappy)
+    val stretch by animateFloatFixed(if (pressed) 1f else 0f, spring(dampingRatio = .6f, stiffness = 700f))
+    val trackColor by animateColorFixed(if (checked) c.acc else c.line, tween(220))
+    var wave by remember { mutableFloatStateOf(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(checked) {
+        if (first) { first = false; return@LaunchedEffect }
+        wave = 0f
+        var start = 0L
+        while (wave < 1f) {
+            withFrameNanos { n ->
+                if (start == 0L) start = n
+                wave = ((n - start) / 450_000_000f).coerceAtMost(1f)
+            }
+        }
+    }
     val tap = if (onChange != null) {
-        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 11.dp, horizontal = 4.dp)
+        Modifier
+            .toggleable(
+                value = checked, role = Role.Switch, interactionSource = src, indication = null,
+                onValueChange = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(it) },
+            )
+            .pointerInput(checked) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = {
+                        if (total > 8f && !checked) onChange(true)
+                        else if (total < -8f && checked) onChange(false)
+                    },
+                ) { change, amount -> change.consume(); total += amount }
+            }
+            .padding(vertical = 11.dp, horizontal = 4.dp)
     } else Modifier
     Box(tap) {
-        Box(
-            Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(trackColor)
-        ) {
+        val w = 46.dp; val h = 28.dp; val pad = 2.dp
+        val thumbH = h - pad * 2
+        val thumbW = thumbH + thumbH * .24f * stretch
+        val x = pad + (w - pad * 2 - thumbW) * t
+        Box(Modifier.size(w, h).clip(RoundedCornerShape(h / 2)).background(trackColor)) {
+            if (wave < 1f) {
+                Canvas(Modifier.size(w, h)) {
+                    val cx = (pad + thumbH / 2 + (w - pad * 2 - thumbH) * t).toPx()
+                    drawCircle(Color.White.copy(alpha = .35f * (1f - wave)), (size.width + size.height) * wave, androidx.compose.ui.geometry.Offset(cx, size.height / 2))
+                }
+            }
             Box(
-                Modifier.offset(x = thumbX, y = 3.dp).size(20.dp).clip(CircleShape)
-                    .background(thumbColor)
+                Modifier.offset(x = x, y = pad).size(thumbW, thumbH)
+                    .shadow(3.dp, CircleShape).clip(CircleShape)
+                    .background(Color.White)
             )
         }
     }
@@ -159,8 +208,8 @@ fun SlideToAction(
     val density = LocalDensity.current
     var dragged by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
-    val smoothOffset by animateFloatAsState(dragged, animationSpec = spring(stiffness = 700f), label = "slideThumb")
-    val smoothColor by animateColorAsState(if (enabled) c.acc else c.line, animationSpec = tween(180), label = "slideTrack")
+    val smoothOffset by animateFloatFixed(dragged, spring(dampingRatio = .72f, stiffness = 700f))
+    val smoothColor by animateColorFixed(if (enabled) c.acc else c.line, tween(180))
     val height = 58.dp
 
     BoxWithConstraints(
@@ -196,10 +245,13 @@ fun SlideToAction(
         val maxOffset = with(density) { (maxWidth - 62.dp).toPx().coerceAtLeast(1f) }
         val offsetDp = with(density) { smoothOffset.toDp() }
         val fillWidth = with(density) { (smoothOffset + 58.dp.toPx()).toDp().coerceAtMost(maxWidth) }
-        val labelColor by animateColorAsState(
-            if (smoothOffset / maxOffset >= .24f) c.onAcc else c.ink,
-            animationSpec = tween(120), label = "slideLabel",
+        val labelColor by animateColorFixed(
+            if (smoothOffset / maxOffset >= .24f) c.onAcc else c.ink, tween(120),
         )
+        var shine by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(Unit) {
+            while (true) withFrameNanos { shine = (it % 1_800_000_000L) / 1_800_000_000f }
+        }
         Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(smoothColor))
         LaunchedEffect(armed) {
             if (armed) {
@@ -215,7 +267,22 @@ fun SlideToAction(
             style = AccType.button,
             color = if (enabled) labelColor else c.mute,
             maxLines = 1,
-            modifier = Modifier.alpha((1f - (smoothOffset / maxOffset).coerceIn(0f, .38f)).coerceAtLeast(.55f)),
+            modifier = Modifier
+                .alpha((1f - (smoothOffset / maxOffset).coerceIn(0f, .38f)).coerceAtLeast(.55f))
+                .graphicsLayer(alpha = .99f)
+                .drawWithContent {
+                    drawContent()
+                    if (enabled && !armed && smoothOffset < 4f) {
+                        val x = size.width * (shine * 2.2f - .6f)
+                        drawRect(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, Color.White.copy(alpha = .75f), Color.Transparent),
+                                startX = x - size.width * .25f, endX = x + size.width * .25f,
+                            ),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
+                        )
+                    }
+                },
         )
         Box(
             Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }

@@ -26,7 +26,7 @@
             android:layout_height="40dp"
             android:contentDescription="Icono de app" />
 
-        <CheckBox
+        <com.codehub.app.codesu.ui.widget.IosSwitchView
             android:id="@+id/codesu_debloater_item_check"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -144,7 +144,7 @@
                     android:text="Detener servidor CodeSu"
                     android:visibility="gone" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/engine_codeservice_keep_alive"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -217,7 +217,7 @@
                     android:text="Prepara una sesión usando las apps permitidas en Selección. CodeHub, servicios críticos y juegos quedan protegidos. CodeService usa AIDL cuando está autorizado; los equipos con menos de 4 GB usan cierre suave."
                     android:textSize="14sp" />
 
-                <CheckBox
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
                     android:id="@+id/engine_game_auto"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
