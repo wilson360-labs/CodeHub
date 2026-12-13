@@ -1,17 +1,25 @@
 package com.codehub.app.codesu.acc.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -27,9 +36,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -38,7 +54,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.codehub.app.codesu.R
 import com.codehub.app.codesu.acc.tr
 
@@ -46,7 +69,7 @@ import com.codehub.app.codesu.acc.tr
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Acc.colors.surface),
+        modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(20.dp)).background(Acc.colors.surface),
         content = content,
     )
 }
@@ -106,17 +129,112 @@ fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean)
 fun AccSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?) {
     val c = Acc.colors
     val thumbX by animateDpAsState(if (checked) 21.dp else 3.dp, label = "thumb")
+    val trackColor by animateColorAsState(if (checked) c.acc else c.line, animationSpec = tween(180), label = "switchTrack")
+    val thumbColor by animateColorAsState(if (checked) c.onAcc else Color.White, animationSpec = spring(stiffness = 700f), label = "switchThumb")
     val tap = if (onChange != null) {
         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 11.dp, horizontal = 4.dp)
     } else Modifier
     Box(tap) {
         Box(
-            Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (checked) c.acc else c.line)
+            Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(trackColor)
         ) {
             Box(
                 Modifier.offset(x = thumbX, y = 3.dp).size(20.dp).clip(CircleShape)
-                    .background(if (checked) c.onAcc else Color.White)
+                    .background(thumbColor)
             )
+        }
+    }
+}
+
+/** One-shot slider confirmation, with a traveling thumb and arrow-to-check morph. */
+@Composable
+fun SlideToAction(
+    text: String,
+    onComplete: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val c = Acc.colors
+    val density = LocalDensity.current
+    var dragged by remember { mutableFloatStateOf(0f) }
+    var armed by remember { mutableStateOf(false) }
+    val smoothOffset by animateFloatAsState(dragged, animationSpec = spring(stiffness = 700f), label = "slideThumb")
+    val smoothColor by animateColorAsState(if (enabled) c.acc else c.line, animationSpec = tween(180), label = "slideTrack")
+    val height = 58.dp
+
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.line)
+            .semantics {
+                role = Role.Button
+                contentDescription = text
+                onClick {
+                    if (enabled && !armed) { onComplete(); true } else false
+                }
+            }
+            .pointerInput(enabled) {
+                val thumb = with(density) { 52.dp.toPx() }
+                val edge = with(density) { 5.dp.toPx() }
+                val maxOffset = (size.width - thumb - edge * 2f).coerceAtLeast(1f)
+                detectDragGestures(
+                    onDragEnd = {
+                        if (enabled && dragged >= maxOffset * .82f && !armed) {
+                            dragged = maxOffset
+                            armed = true
+                        } else dragged = 0f
+                    },
+                    onDragCancel = { dragged = 0f },
+                ) { change, amount ->
+                    change.consume()
+                    if (enabled && !armed) dragged = (dragged + amount.x).coerceIn(0f, maxOffset)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val maxOffset = with(density) { (maxWidth - 62.dp).toPx().coerceAtLeast(1f) }
+        val offsetDp = with(density) { smoothOffset.toDp() }
+        val fillWidth = with(density) { (smoothOffset + 58.dp.toPx()).toDp().coerceAtMost(maxWidth) }
+        val labelColor by animateColorAsState(
+            if (smoothOffset / maxOffset >= .24f) c.onAcc else c.ink,
+            animationSpec = tween(120), label = "slideLabel",
+        )
+        Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(smoothColor))
+        LaunchedEffect(armed) {
+            if (armed) {
+                delay(170)
+                onComplete()
+                delay(110)
+                dragged = 0f
+                armed = false
+            }
+        }
+        Text(
+            if (armed) tr("Ejecutando…", "Running…") else text,
+            style = AccType.button,
+            color = if (enabled) labelColor else c.mute,
+            maxLines = 1,
+            modifier = Modifier.alpha((1f - (smoothOffset / maxOffset).coerceIn(0f, .38f)).coerceAtLeast(.55f)),
+        )
+        Box(
+            Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }
+                .padding(start = 5.dp).size(48.dp).clip(CircleShape)
+                .background(if (enabled) c.surface else c.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(19.dp)) {
+                val strokeWidth = 2.2.dp.toPx()
+                val path = Path()
+                val morph = (smoothOffset / maxOffset).coerceIn(0f, 1f)
+                val x1 = size.width * (.18f)
+                val y1 = size.height * (.25f + .28f * morph)
+                val x2 = size.width * (.78f - .36f * morph)
+                val y2 = size.height * (.50f + .25f * morph)
+                val x3 = size.width * (.18f + .65f * morph)
+                val y3 = size.height * (.75f - .50f * morph)
+                path.moveTo(x1, y1)
+                path.lineTo(x2, y2)
+                path.lineTo(x3, y3)
+                drawPath(path, c.ink, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
         }
     }
 }

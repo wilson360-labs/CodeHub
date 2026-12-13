@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.SweepGradient
+import android.os.SystemClock
 import android.view.View
 import kotlin.math.min
 
@@ -63,20 +64,10 @@ class NativeRingButton(context: Context) : View(context) {
     }
 
     private var flowAngle = 0f
-    private val flowRunnable = object : Runnable {
-        override fun run() {
-            if (state == State.PROGRESS) {
-                flowAngle = (flowAngle + 5f) % 360f
-                invalidate()
-                postDelayed(this, 16)
-            }
-        }
-    }
 
     fun setIdle() {
         state = State.IDLE
         progress = 0f
-        removeCallbacks(flowRunnable)
         contentDescription = "Instalar"
         invalidate()
     }
@@ -85,8 +76,6 @@ class NativeRingButton(context: Context) : View(context) {
     fun setProgress(value: Float) {
         state = State.PROGRESS
         progress = if (value in 0f..1f) value else -1f
-        removeCallbacks(flowRunnable)
-        postDelayed(flowRunnable, 16)
         contentDescription = if (value < 0) "Descargando" else "Descargando " + (progress * 100).toInt() + "%"
         invalidate()
     }
@@ -94,10 +83,13 @@ class NativeRingButton(context: Context) : View(context) {
     fun setDone() {
         state = State.DONE
         progress = 1f
-        removeCallbacks(flowRunnable)
         flowAngle = 0f
         contentDescription = "Instalación lista"
         invalidate()
+    }
+
+    fun setPhaseLabel(label: String) {
+        contentDescription = label
     }
 
     override fun setEnabled(enabled: Boolean) {
@@ -142,6 +134,9 @@ class NativeRingButton(context: Context) : View(context) {
                 canvas.drawPath(path, iconPaint)
             }
             State.PROGRESS -> {
+                // Use elapsed time rather than a queued timer, so the motion
+                // stays smooth when download callbacks or the device are busy.
+                flowAngle = (SystemClock.uptimeMillis() % 1_200L) * .3f
                 progressPaint.shader = sweep
                 canvas.save()
                 canvas.rotate(flowAngle, cx, cy)
@@ -156,6 +151,7 @@ class NativeRingButton(context: Context) : View(context) {
                     if (progress < 0) "·" else "${(progress * 100).toInt()}" + "%",
                     cx, cy + textSizePx * 0.36f, iconPaint,
                 )
+                if (isAttachedToWindow) postInvalidateOnAnimation()
             }
             State.DONE -> {
                 progressPaint.color = doneColor

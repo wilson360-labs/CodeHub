@@ -18,7 +18,6 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -49,7 +48,7 @@ class NativeMyAppsActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val installed = mutableListOf<AppEntry>()
     private val activeTransfers = mutableMapOf<String, TransferProgress>()
-    private val transferViews = mutableMapOf<String, Pair<ProgressBar, TextView>>()
+    private val transferViews = mutableMapOf<String, Pair<NativeProgressRail, TextView>>()
     private val downloads = mutableListOf<DownloadEntry>()
     private val ignoredUpdateIds = mutableSetOf<String>()
     private lateinit var list: LinearLayout
@@ -570,12 +569,10 @@ class NativeMyAppsActivity : Activity() {
                 if (transfer.total > 0) "Actualizando · $percent%" else "Descargando actualización · ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
                 10f, 0xFF5BD6C1.toInt(), true,
             )
-            val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                isIndeterminate = transfer.total <= 0
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF5BD6C1.toInt())
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF223A37.toInt())
-                if (transfer.total > 0) setProgress(percent, false)
+            val progress = NativeProgressRail(this).apply {
+                trackColor = 0xFF223A37.toInt()
+                indicatorColor = 0xFF5BD6C1.toInt()
+                setProgress(if (transfer.total > 0) percent else -1)
             }
             container.addView(progressText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             container.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(5) })
@@ -610,9 +607,9 @@ class NativeMyAppsActivity : Activity() {
                                 activeTransfers[app.id] = TransferProgress(downloadedBytes, totalBytes)
                                 transferViews[app.id]?.let { (bar, text) ->
                                     val percent = if (totalBytes > 0) (downloadedBytes * 100 / totalBytes).toInt().coerceIn(0, 100) else 0
-                                    bar.isIndeterminate = totalBytes <= 0
-                                    if (totalBytes > 0) bar.setProgress(percent, true)
-                                    text.text = if (totalBytes > 0) "ACTUALIZANDO  ·  $percent%" else "DESCARGANDO ACTUALIZACIÓN  ·  ${android.text.format.Formatter.formatShortFileSize(this@NativeMyAppsActivity, downloadedBytes)}"
+                                    bar.setProgress(if (totalBytes > 0) percent else -1)
+                                    val status = if (totalBytes > 0) "ACTUALIZANDO  ·  $percent%" else "DESCARGANDO ACTUALIZACIÓN  ·  ${android.text.format.Formatter.formatShortFileSize(this@NativeMyAppsActivity, downloadedBytes)}"
+                                    if (totalBytes <= 0 || percent == 100 || percent % 5 == 0) text.text = status
                                 }
                             }
 
@@ -620,8 +617,8 @@ class NativeMyAppsActivity : Activity() {
                                 if (isFinishing || isDestroyed) return
                                 val msg = detail.ifBlank { "Instalando con el motor autorizado…" }
                                 transferViews[app.id]?.let { (bar, text) ->
-                                    bar.isIndeterminate = true
-                                    text.text = msg.uppercase(Locale.getDefault())
+                                    bar.setProgress(-1)
+                                    NativeMotion.morphText(text, msg.uppercase(Locale.getDefault()))
                                 }
                             }
 

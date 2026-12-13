@@ -20,7 +20,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -104,7 +103,7 @@ class NativeStoreActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val apps = mutableListOf<AppEntry>()
     private val activeTransfers = mutableMapOf<String, TransferProgress>()
-    private val transferViews = mutableMapOf<String, Pair<ProgressBar, TextView>>()
+    private val transferViews = mutableMapOf<String, Pair<NativeProgressRail, TextView>>()
     private val heroHandler = Handler(Looper.getMainLooper())
     private lateinit var appList: LinearLayout
     private lateinit var chips: LinearLayout
@@ -125,6 +124,7 @@ class NativeStoreActivity : Activity() {
     private var catalogFailed = false
     private var detailDialog: android.app.Dialog? = null
     private var detailRing: NativeRingButton? = null
+    private var detailActionIcon: ImageView? = null
     private var detailAppId: String? = null
     private var detailCta: TextView? = null
     private var heroFrame: FrameLayout? = null
@@ -878,12 +878,10 @@ class NativeStoreActivity : Activity() {
                 if (transfer.total > 0) "Descargando · $percent%" else "Descargando · ${android.text.format.Formatter.formatShortFileSize(this, transfer.downloaded)}",
                 10f, 0xFF80DBCB.toInt(), true,
             )
-            val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                isIndeterminate = transfer.total <= 0
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF80DBCB.toInt())
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF223A37.toInt())
-                if (transfer.total > 0) setProgress(percent, false)
+            val progress = NativeProgressRail(this).apply {
+                trackColor = 0xFF223A37.toInt()
+                indicatorColor = 0xFF80DBCB.toInt()
+                setProgress(if (transfer.total > 0) percent else -1)
             }
             container.addView(progressText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             container.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(5) })
@@ -909,6 +907,7 @@ class NativeStoreActivity : Activity() {
         }
         detailAppId = app.id
         detailRing = null
+        detailActionIcon = null
         detailCta = null
 
         val sheetContent = LinearLayout(this).apply {
@@ -952,22 +951,25 @@ class NativeStoreActivity : Activity() {
             ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF8AE4D5.toInt()) }
             elevation = dp(3).toFloat()
         }
+        val transferActive = app.id in activeTransfers
         val ring = NativeRingButton(this).apply {
             ringColor = 0xFFF2F5F1.toInt()
             doneColor = 0xFFF2F5F1.toInt()
             idleColor = 0xFFF2F5F1.toInt()
             sizeDp { value -> dp(value) }
             clickAction = { startInstall(app) }
-            if (app.id in activeTransfers) setProgress(-1f) else setIdle()
+            if (transferActive) setProgress(-1f) else setIdle()
         }
         detailRing = ring
-        ctaButton.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_store_download)
+        val actionIcon = ImageView(this).apply {
+            setImageResource(if (transferActive) R.drawable.ic_store_refresh else R.drawable.ic_store_download)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setColorFilter(0xFFF2F5F1.toInt())
-            contentDescription = "Descargar"
-        }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(11) })
-        val title = label("Descargar", 19f, 0xFFF2F5F1.toInt(), true)
+            contentDescription = if (transferActive) "Descargando" else "Descargar"
+        }
+        detailActionIcon = actionIcon
+        ctaButton.addView(actionIcon, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(11) })
+        val title = label(if (transferActive) "Descargando…" else "Descargar", 19f, 0xFFF2F5F1.toInt(), true)
         detailCta = title
         ctaButton.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         ctaButton.addView(ring, LinearLayout.LayoutParams(dp(52), dp(52)))
@@ -1101,7 +1103,7 @@ class NativeStoreActivity : Activity() {
         dialog.setContentView(scroll)
         dialog.setCanceledOnTouchOutside(true)
         dialog.setOnCancelListener { detailDialog = null }
-        dialog.setOnDismissListener { detailDialog = null; detailRing = null; detailCta = null }
+        dialog.setOnDismissListener { detailDialog = null; detailRing = null; detailActionIcon = null; detailCta = null }
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
@@ -1378,7 +1380,8 @@ class NativeStoreActivity : Activity() {
                 }
                 activeTransfers[app.id] = TransferProgress(0, -1)
                 detailRing?.setProgress(-1f)
-                detailCta?.text = "Descargando… puedes cerrar la app, sigue en segundo plano."
+                NativeMotion.morphText(detailCta, "Descargando… puedes cerrar la app, sigue en segundo plano.")
+                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_refresh)
                 render()
                 val listener = object : NativeStoreApkInstaller.Listener {
                     override fun onProgress(downloadedBytes: Long, totalBytes: Long) {
@@ -1386,8 +1389,7 @@ class NativeStoreActivity : Activity() {
                         activeTransfers[app.id] = TransferProgress(downloadedBytes, totalBytes)
                         transferViews[app.id]?.let { (bar, text) ->
                             val percent = if (totalBytes > 0) (downloadedBytes * 100 / totalBytes).toInt().coerceIn(0, 100) else 0
-                            bar.isIndeterminate = totalBytes <= 0
-                            if (totalBytes > 0) bar.setProgress(percent, true)
+                            bar.setProgress(if (totalBytes > 0) percent else -1)
                             text.text = if (totalBytes > 0) "DESCARGANDO  ·  $percent%" else "DESCARGANDO  ·  ${android.text.format.Formatter.formatShortFileSize(this@NativeStoreActivity, downloadedBytes)}"
                         }
                         if (detailAppId == app.id) {
@@ -1400,12 +1402,13 @@ class NativeStoreActivity : Activity() {
                         if (isFinishing || isDestroyed) return
                         val msg = detail.ifBlank { "Instalando con el motor autorizado…" }
                         transferViews[app.id]?.let { (bar, text) ->
-                            bar.isIndeterminate = true
-                            text.text = msg.uppercase(Locale.getDefault())
+                            bar.setProgress(-1)
+                            NativeMotion.morphText(text, msg.uppercase(Locale.getDefault()))
                         }
                         if (detailAppId == app.id) {
                             detailRing?.setProgress(-1f)
-                            detailCta?.text = msg
+                            detailRing?.setPhaseLabel("Instalando aplicación")
+                            NativeMotion.morphText(detailCta, msg)
                         }
                     }
 
@@ -1416,7 +1419,8 @@ class NativeStoreActivity : Activity() {
                         when (status) {
                             NativeStoreApkInstaller.Status.INSTALLED -> {
                                 detailRing?.setDone()
-                                detailCta?.text = "${app.name} instalada."
+                                NativeMotion.morphText(detailCta, "${app.name} instalada.")
+                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
                                 // ADS-COMPLIANCE: interstitial solo en pausa natural con
                                 // el usuario dentro de la app (no tras salir de ella).
                                 if (NativeStorePresence.visible) {
@@ -1426,8 +1430,10 @@ class NativeStoreActivity : Activity() {
                             }
                             NativeStoreApkInstaller.Status.INSTALLER_OPENED -> {
                                 detailRing?.setDone()
-                                detailCta?.text = if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
+                                NativeMotion.morphText(detailCta, if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
                                     else "Instalador Android abierto · revisa el motivo de fallback."
+                                )
+                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
                                 val text = if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
                                     else "$message. Confirma la instalación de ${app.name} en Android."
                                 Toast.makeText(this@NativeStoreActivity, text, Toast.LENGTH_LONG).show()
@@ -1454,15 +1460,18 @@ class NativeStoreActivity : Activity() {
                             }
                             NativeStoreApkInstaller.Status.READY_BACKGROUND -> {
                                 detailRing?.setDone()
-                                detailCta?.text = "Descarga lista en segundo plano · toca la notificación para instalar."
+                                NativeMotion.morphText(detailCta, "Descarga lista en segundo plano · toca la notificación para instalar.")
+                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
                             }
                             NativeStoreApkInstaller.Status.CANCELLED -> {
                                 detailRing?.setIdle()
-                                detailCta?.text = "Descarga cancelada · toca para reintentar."
+                                NativeMotion.morphText(detailCta, "Descarga cancelada · toca para reintentar.")
+                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_download)
                             }
                             NativeStoreApkInstaller.Status.FAILED -> {
                                 detailRing?.setIdle()
-                                detailCta?.text = "No se pudo completar · cierra este aviso y reintentar."
+                                NativeMotion.morphText(detailCta, "No se pudo completar · cierra este aviso y reintentar.")
+                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_download)
                                 AlertDialog.Builder(this@NativeStoreActivity)
                                     .setTitle("No se pudo instalar ${app.name}")
                                     .setMessage(message)

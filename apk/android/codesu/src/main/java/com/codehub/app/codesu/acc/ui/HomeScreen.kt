@@ -88,11 +88,11 @@ fun HomeScreen(ui: UiState, actions: HomeActions) {
 
         Spacer(Modifier.height(28.dp))
         if (ui.cleaning && ui.active == Backend.Accessibility) {
-            PrimaryButton(tr("Detener", "Stop"), actions.stop, ghost = true)
+            SlideToAction(tr("Desliza para detener", "Slide to stop"), actions.stop)
         } else {
-            PrimaryButton(
-                text = if (ui.cleaning) (ui.progress ?: tr("Limpiando…", "Cleaning…")) else tr("Limpiar ahora", "Clean now"),
-                onClick = actions.clean,
+            SlideToAction(
+                text = if (ui.cleaning) (ui.progress ?: tr("Limpiando…", "Cleaning…")) else tr("Desliza para limpiar caché", "Slide to clean cache"),
+                onComplete = actions.clean,
                 enabled = !ui.cleaning,
             )
         }

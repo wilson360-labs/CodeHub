@@ -22,7 +22,6 @@ import android.graphics.Typeface;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -91,14 +90,11 @@ public class CodeEngineFragment extends Fragment {
         binding.engineStopServer.setOnClickListener(v -> confirmStopEmbeddedServer());
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
-        binding.engineGamePrepareSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) { }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {
-                boolean confirmed = seekBar.getProgress() >= 95;
-                seekBar.setProgress(0);
-                if (confirmed) confirmPrepareGame();
-            }
+        binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
+        binding.engineGamePrepareSlider.setOnSlideCompleteListener(() -> {
+            String game = selectedGamePackage();
+            if (game == null) showResult("No hay un juego compatible seleccionado.");
+            else runPreparation(game);
         });
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
         binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
@@ -734,26 +730,10 @@ public class CodeEngineFragment extends Fragment {
         return position >= 0 && position < gamePackages.size() ? gamePackages.get(position) : null;
     }
 
-    private void confirmPrepareGame() {
-        String game = selectedGamePackage();
-        if (game == null) {
-            showResult("No hay un juego compatible seleccionado.");
-            return;
-        }
-        new CodeSuDialog(requireContext())
-                .title("Preparar sesión")
-                .message("CodeSu intentará cerrar las apps elegibles según tu selección y nivel de cierre. "
-                        + "Mantendrá el juego elegido, otros juegos reconocidos, CodeHub y paquetes críticos. "
-                        + "Android puede volver a iniciar procesos y no se garantiza liberar una cantidad concreta de RAM.\n\n"
-                        + "¿Ejecutar una vez ahora?")
-                .primary("Preparar", () -> runPreparation(game))
-                .secondary("Cancelar", null)
-                .show();
-    }
-
     private void runPreparation(String gamePackage) {
         if (binding == null || taskRunning) return;
         taskRunning = true;
+        binding.engineGamePrepareSlider.setLabel("Preparando sesión…");
         binding.engineProgress.setVisibility(View.VISIBLE);
         binding.engineGamePrepareSlider.setEnabled(false);
         binding.engineGameLaunch.setEnabled(false);
@@ -763,6 +743,7 @@ public class CodeEngineFragment extends Fragment {
                 success -> {
                     if (binding == null || !isAdded()) return;
                     taskRunning = false;
+                    binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
                     binding.engineProgress.setVisibility(View.GONE);
                     refreshGames();
                     showResult(success

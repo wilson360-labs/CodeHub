@@ -254,16 +254,11 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <SeekBar
+                <com.codehub.app.codesu.ui.engine.CodeSuSlideActionView
                     android:id="@+id/engine_game_prepare_slider"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:contentDescription="Deslizar hasta el final para preparar la sesión de juego"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressTint="@color/codesu_accent"
-                    android:progressBackgroundTint="@color/codesu_border"
-                    android:thumbTint="@color/codesu_accent" />
+                    android:layout_height="58dp"
+                    android:contentDescription="Desliza hasta el final para preparar la sesión de juego" />
 
                 <Button
                     android:id="@+id/engine_game_launch"
