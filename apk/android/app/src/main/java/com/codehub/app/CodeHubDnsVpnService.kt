@@ -36,10 +36,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** DNS-only local VPN. General app traffic is never routed through CodeHub. */
 class CodeHubDnsVpnService : VpnService() {
-    companion object {
-        private const val NOTIFICATION_CHANNEL_ID = "codehub_dns_vpn_v2"
-    }
-
     private var tunnel: ParcelFileDescriptor? = null
     private var worker: Thread? = null
     private val running = AtomicBoolean(false)
@@ -411,6 +407,7 @@ class CodeHubDnsVpnService : VpnService() {
     }
 
     companion object {
+        private const val NOTIFICATION_CHANNEL_ID = "codehub_dns_vpn_v2"
         const val ACTION_START = "com.codehub.app.action.DNS_VPN_START"
         const val ACTION_STOP = "com.codehub.app.action.DNS_VPN_STOP"
         const val PREFS = "codehub_privacy_vpn"
