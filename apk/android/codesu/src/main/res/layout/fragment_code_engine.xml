@@ -34,10 +34,17 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Motor de permisos CodeSu"
+                    android:text="CodeHub Manager"
                     android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="CodeService, root ya autorizado y tareas CodeSu en un solo panel."
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/engine_mode_status"
@@ -70,6 +77,43 @@
                         android:accessibilityLiveRegion="polite"
                         android:text="Comprobando CodeService…"
                         android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/engine_root_manager_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="Root existente: toca comprobar para consultar al gestor instalado."
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="CodeHub no cambia las autorizaciones del proveedor root. Ábrelas desde el gestor instalado."
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/engine_root_manager_check"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Comprobar root" />
+
+                    <Button
+                        android:id="@+id/engine_root_manager_open"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Abrir gestor root" />
                 </LinearLayout>
 
                 <TextView
@@ -172,58 +216,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Actualizar estado" />
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
 
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="18dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="CodeHub Manager · root existente"
-                    android:textColor="@color/codesu_text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/engine_root_manager_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Comprueba el acceso root cuando quieras."
-                    android:textSize="14sp" />
-
-                <TextView
+                <Button
+                    android:id="@+id/engine_manager_cache"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="CodeHub solo consulta un su ya instalado y autorizado. Las solicitudes para otras apps se administran en el gestor root del dispositivo."
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/engine_root_manager_check"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Comprobar acceso existente" />
-
-                <Button
-                    android:id="@+id/engine_root_manager_open"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Abrir gestor root instalado" />
+                    android:text="Abrir limpieza y apps" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 

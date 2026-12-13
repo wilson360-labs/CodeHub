@@ -94,6 +94,8 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
         binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
+        binding.engineManagerCache.setOnClickListener(v ->
+                androidx.navigation.Navigation.findNavController(v).navigate(R.id.navigation_cache));
         binding.engineSamsungActivate.setOnClickListener(v -> activateSamsungRoot());
         binding.engineSamsungRefresh.setOnClickListener(v -> refreshSamsungStatus());
         binding.engineRootManagerCheck.setOnClickListener(v -> checkExistingRootAccess());
