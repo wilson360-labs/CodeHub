@@ -13,10 +13,28 @@ kotlin {
 android {
     namespace = "com.codehub.app.codesu"
     compileSdk = 37
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+        // Motor de root temporal para Samsung (exploit nativo + modulo de kernel).
+        // Solo arm64: el exploit es especifico de arm64 y no tiene equivalent x86.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_static"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.0"
+        }
     }
 
     buildTypes {

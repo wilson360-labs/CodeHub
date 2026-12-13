@@ -32,6 +32,7 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
+import com.codehub.app.codesu.util.CodeSuSamsungRoot;
 import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.CacheCleaner;
 import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
@@ -93,6 +94,8 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGamePrepare.setOnClickListener(v -> confirmPrepareGame());
         binding.engineGameLaunch.setOnClickListener(v -> launchSelectedGame());
         binding.enginePrivilegedApps.setOnClickListener(v -> showPrivilegedApps());
+        binding.engineSamsungActivate.setOnClickListener(v -> activateSamsungRoot());
+        binding.engineSamsungRefresh.setOnClickListener(v -> refreshSamsungStatus());
         updatingKeepAliveToggle = true;
         binding.engineCodeserviceKeepAlive.setChecked(
                 CodeEngine.isCodeServiceKeepAliveEnabled(requireContext()));
@@ -110,6 +113,7 @@ public class CodeEngineFragment extends Fragment {
         renderKeepAliveState();
         refreshConnection();
         refreshGames();
+        refreshSamsungStatus();
     }
 
     @Override
@@ -125,6 +129,7 @@ public class CodeEngineFragment extends Fragment {
         refreshGames();
         renderGameAutomationState();
         renderKeepAliveState();
+        refreshSamsungStatus();
         if (awaitingUsagePermission) {
             awaitingUsagePermission = false;
             if (CacheCleaner.hasUsageAccess(requireContext())) startGameAutomationAfterPermissions();
@@ -231,6 +236,64 @@ public class CodeEngineFragment extends Fragment {
                 showResult(result);
             });
         }, "codesu-embedded-server-root").start();
+    }
+
+    private void refreshSamsungStatus() {
+        if (binding == null || !isAdded()) return;
+        CodeSuSamsungRoot.Status status = CodeSuSamsungRoot.inspect(requireContext());
+        binding.engineSamsungStatus.setText(status.summary());
+
+        StringBuilder detail = new StringBuilder();
+        detail.append(status.manufacturer).append(' ').append(status.model);
+        if (!status.androidVersion.isEmpty()) detail.append(" · Android ").append(status.androidVersion);
+        if (!status.kernel.isEmpty()) detail.append(" · kernel ").append(status.kernel);
+        if (!status.moduleId.isEmpty()) {
+            detail.append(" · módulo ").append(status.moduleId);
+            if (!status.exactMatch) detail.append(" (KMI aproximado)");
+        }
+        if (!status.notes.isEmpty()) detail.append('\n').append(status.notes);
+        binding.engineSamsungDetail.setText(detail.toString());
+
+        binding.engineSamsungActivate.setEnabled(status.eligible && !status.injectedActive);
+        if (status.injectedActive) {
+            binding.engineSamsungLog.setVisibility(View.VISIBLE);
+            binding.engineSamsungLog.setText("Root temporal activo en este arranque. "
+                    + "El servidor CodeSu corre como root hasta que reinicies.");
+        }
+    }
+
+    private void activateSamsungRoot() {
+        if (!isAdded() || binding == null) return;
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineSamsungActivate.setEnabled(false);
+        binding.engineSamsungLog.setVisibility(View.VISIBLE);
+        binding.engineSamsungLog.setText("Preparando la inyección…\n");
+        android.content.Context appContext = requireContext().getApplicationContext();
+        new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            CodeSuSamsungRoot.Log logger = line -> {
+                synchronized (log) {
+                    log.append(line).append('\n');
+                }
+            };
+            String result = CodeSuSamsungRoot.activate(appContext, logger);
+            String logText;
+            synchronized (log) {
+                logText = log.toString();
+            }
+            boolean tasks = false;
+            if (CodeSuEmbeddedServer.isAuthorized()) {
+                tasks = ShizukuPlusUtils.startCodeSuService();
+            }
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineSamsungLog.setText(logText.isEmpty() ? result : logText + "\n" + result);
+                refreshSamsungStatus();
+                refreshConnection();
+                showResult(tasks ? result + " Servicio de tareas CodeSu iniciado." : result);
+            });
+        }, "codesu-samsung-root").start();
     }
 
     private void showAdbStartCommand() {

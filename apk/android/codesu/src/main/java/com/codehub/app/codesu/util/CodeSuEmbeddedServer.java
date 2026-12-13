@@ -192,6 +192,15 @@ public final class CodeSuEmbeddedServer {
                 : launch;
     }
 
+    /**
+     * Comando de arranque en segundo plano. El motor de root temporal lo escribe
+     * en disco y el bootstrap lo ejecuta con uid 0, sin pasar por un gestor su.
+     */
+    public static String serverLaunchCommand(Context context) {
+        if (context == null) return "";
+        return serverCommand(context.getApplicationContext(), true);
+    }
+
     private static String stopCommand() {
         return "for p in $(pidof " + SERVER_PROCESS_NAME + " 2>/dev/null); do kill $p 2>/dev/null; done; "
                 + "sleep 1; "
