@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -163,7 +164,9 @@ fun SlideToAction(
     val height = 58.dp
 
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.line)
+        modifier.fillMaxWidth().height(height).clip(CircleShape)
+            .background(c.line)
+            .border(1.dp, c.mute.copy(alpha = .18f), CircleShape)
             .semantics {
                 role = Role.Button
                 contentDescription = text
@@ -216,24 +219,23 @@ fun SlideToAction(
         )
         Box(
             Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }
-                .padding(start = 5.dp).size(48.dp).clip(CircleShape)
+                .padding(start = 5.dp).size(48.dp).shadow(4.dp, CircleShape)
+                .clip(CircleShape)
                 .background(if (enabled) c.surface else c.bg),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(19.dp)) {
                 val strokeWidth = 2.2.dp.toPx()
-                val path = Path()
-                val morph = (smoothOffset / maxOffset).coerceIn(0f, 1f)
-                val x1 = size.width * (.18f)
-                val y1 = size.height * (.25f + .28f * morph)
-                val x2 = size.width * (.78f - .36f * morph)
-                val y2 = size.height * (.50f + .25f * morph)
-                val x3 = size.width * (.18f + .65f * morph)
-                val y3 = size.height * (.75f - .50f * morph)
-                path.moveTo(x1, y1)
-                path.lineTo(x2, y2)
-                path.lineTo(x3, y3)
-                drawPath(path, c.ink, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                val iconColor = if (enabled) c.acc else c.mute
+                for (index in 0..1) {
+                    val x = size.width * (.12f + index * .38f)
+                    val path = Path().apply {
+                        moveTo(x, size.height * .22f)
+                        lineTo(x + size.width * .26f, size.height * .5f)
+                        lineTo(x, size.height * .78f)
+                    }
+                    drawPath(path, iconColor, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
             }
         }
     }

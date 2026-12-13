@@ -9,6 +9,7 @@ import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import com.codehub.app.codesu.R;
 
 /** MIUI/iOS-inspired, accessible slide-to-run control for one-shot CodeSu tasks. */
 public final class CodeSuSlideActionView extends View {
@@ -58,40 +59,45 @@ public final class CodeSuSlideActionView extends View {
         float side = 5f * density;
         float travel = Math.max(0f, getWidth() - 2f * side - thumbRadius * 2f);
         float cx = side + thumbRadius + travel * fraction;
+        int trackColor = getResources().getColor(isEnabled() ? R.color.codesu_selected_surface : R.color.codesu_background);
+        int accentColor = getResources().getColor(isEnabled() ? R.color.codesu_accent : R.color.codesu_text_muted);
+        int thumbColor = getResources().getColor(R.color.codesu_surface);
+        int iconColor = getResources().getColor(isEnabled() ? R.color.codesu_accent_text : R.color.codesu_text_muted);
+        int textColor = getResources().getColor(R.color.codesu_text_primary);
         rect.set(0f, 0f, getWidth(), h);
-        paint.setColor(isEnabled() ? 0xFF202A2A : 0xFF2C3030);
+        paint.setColor(trackColor);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         if (fraction > 0f) {
             rect.set(0f, 0f, cx + thumbRadius, h);
-            paint.setColor(isEnabled() ? 0xFF246E63 : 0xFF373B3B);
+            paint.setColor(accentColor);
             canvas.drawRoundRect(rect, radius, radius, paint);
         }
 
-        paint.setColor(isEnabled() ? 0xFF70D8C7 : 0xFF777B7B);
+        paint.setColor(thumbColor);
         canvas.drawCircle(cx, h / 2f, thumbRadius, paint);
-        paint.setColor(isEnabled() ? 0xFF071311 : 0xFF222525);
+        paint.setColor(iconColor);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.2f * density);
+        paint.setStrokeWidth(2.4f * density);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         icon.reset();
-        float morph = Math.max(0f, Math.min(1f, fraction));
-        float sx = 7.5f * density;
-        float p1x = cx + sx * (-.55f - .45f * morph);
-        float p1y = h / 2f - sx * (1f - morph);
-        float p2x = cx + sx * (.45f - .65f * morph);
-        float p2y = h / 2f + sx * .8f * morph;
-        float p3x = cx + sx * (-.55f + 1.55f * morph);
-        float p3y = h / 2f + sx * (1f - 1.8f * morph);
-        icon.moveTo(p1x, p1y);
-        icon.lineTo(p2x, p2y);
-        icon.lineTo(p3x, p3y);
+        float centerY = h / 2f;
+        float chevron = 4.2f * density;
+        for (int index = 0; index < 2; index++) {
+            float left = cx - 4f * density + index * 5.5f * density;
+            icon.moveTo(left - chevron * .5f, centerY - chevron);
+            icon.lineTo(left + chevron * .5f, centerY);
+            icon.lineTo(left - chevron * .5f, centerY + chevron);
+        }
         canvas.drawPath(icon, paint);
         paint.setStyle(Paint.Style.FILL);
 
         if (fraction < .36f) {
-            paint.setColor(isEnabled() ? 0xFFF3F6F5 : 0xFF9B9F9E);
+            int labelColor = fraction >= .24f && isEnabled()
+                    ? getResources().getColor(R.color.codesu_on_accent)
+                    : textColor;
+            paint.setColor(labelColor);
             paint.setAlpha((int) (255f * (1f - fraction / .36f)));
             paint.setTextSize(14f * density);
             paint.setTextAlign(Paint.Align.CENTER);
