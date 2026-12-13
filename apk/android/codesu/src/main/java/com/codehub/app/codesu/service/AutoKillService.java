@@ -36,7 +36,7 @@ public class AutoKillService extends Service {
 
     public static final String ACTION_CANCEL_SCREEN_OFF_KILL = "com.codehub.app.codesu.action.CANCEL_SCREEN_OFF_KILL";
     public static final String ACTION_SKIP_SCHEDULED_FALLBACK = "com.codehub.app.codesu.action.SKIP_SCHEDULED_FALLBACK";
-    private static final String CHANNEL_ID = "auto_kill_channel";
+    private static final String CHANNEL_ID = "auto_kill_channel_v2";
     private static final int NOTIF_ID = 1001;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -79,12 +79,6 @@ public class AutoKillService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        createNotificationChannel();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else
-            startForeground(NOTIF_ID, buildNotification());
-
         boolean screenOffEnabled = App.settings.getBoolean(App.SCREEN_OFF_AUTO_KILL, false);
         boolean scheduledEnabled = App.settings.getBoolean(App.SCHEDULED_AUTO_KILL, false);
         boolean powerGuardEnabled = PowerGuard.isAnyModeEnabled();
@@ -96,6 +90,12 @@ public class AutoKillService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        createNotificationChannel();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else
+            startForeground(NOTIF_ID, buildNotification());
 
         if (gameDetectionEnabled) startGameMonitor();
         else stopGameMonitor();
@@ -362,12 +362,18 @@ public class AutoKillService extends Service {
     }
 
     private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationChannel notificationChannel = new NotificationChannel(
                 CHANNEL_ID,
-                "Auto Kill Service",
+                "CodeSu · servicio en segundo plano",
                 NotificationManager.IMPORTANCE_MIN
         );
-        notificationChannel.setDescription("Keeps the auto kill service active to detect screen lock events.");
+        notificationChannel.setDescription("Estado silencioso del servicio de CodeSu necesario para mantener las tareas automáticas activas.");
+        notificationChannel.setSound(null, null);
+        notificationChannel.enableVibration(false);
+        notificationChannel.enableLights(false);
+        notificationChannel.setShowBadge(false);
+        notificationChannel.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
         NotificationManager notificationManager = getSystemService(NotificationManager.class);
         if (notificationManager != null)
             notificationManager.createNotificationChannel(notificationChannel);
@@ -377,12 +383,19 @@ public class AutoKillService extends Service {
         String status = CodeEngine.isCodeServiceKeepAliveEnabled(this)
                 ? (lastKeepAliveStatus.isEmpty() ? "CodeService verificando conexión…" : lastKeepAliveStatus)
                 : CodeEngine.isGameDetectionEnabled(this)
-                ? "CodeService detecta juegos en primer plano"
+                ? "Automatización de juegos disponible"
                 : "CodeSu gestiona las tareas automáticas activadas";
         return buildNotification(status);
     }
 
     private Notification buildNotification(String status) {
+        String quietStatus = status;
+        if (status != null && status.startsWith("CodeService en línea"))
+            quietStatus = "Tareas automáticas disponibles";
+        else if (status != null && status.startsWith("CodeService reconectando"))
+            quietStatus = "Revisando conexión de tareas";
+        else if (status != null && status.startsWith("CodeService verificando"))
+            quietStatus = "Conectando tareas";
         Intent intent = new Intent(this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
@@ -394,12 +407,16 @@ public class AutoKillService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(CodeEngine.isCodeServiceKeepAliveEnabled(this)
-                        ? "CodeSu · CodeService"
-                        : "CodeSu · automatización activa")
-                .setContentText(status)
+                .setContentTitle("CodeSu")
+                .setContentText(quietStatus)
                 .setSmallIcon(R.drawable.ic_codesu_bolt)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setLocalOnly(true)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
                 .build();

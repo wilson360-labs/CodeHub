@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.content.pm.ServiceInfo
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.InetSocketAddress
@@ -35,6 +36,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** DNS-only local VPN. General app traffic is never routed through CodeHub. */
 class CodeHubDnsVpnService : VpnService() {
+    companion object {
+        private const val NOTIFICATION_CHANNEL_ID = "codehub_dns_vpn_v2"
+    }
+
     private var tunnel: ParcelFileDescriptor? = null
     private var worker: Thread? = null
     private val running = AtomicBoolean(false)
@@ -98,33 +103,43 @@ class CodeHubDnsVpnService : VpnService() {
     }
 
     private fun startAsForeground() {
-        val channelId = "codehub_dns_vpn"
+        val channelId = NOTIFICATION_CHANNEL_ID
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(channelId, "CodeHub Shield", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(channelId, "CodeHub Shield · servicio silencioso", NotificationManager.IMPORTANCE_MIN)
+            channel.description = "Indicador silencioso de la protección DNS activa."
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            channel.enableLights(false)
+            channel.setShowBadge(false)
+            channel.lockscreenVisibility = Notification.VISIBILITY_SECRET
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val notification = buildVpnNotification(channelId)
+        val notification = buildVpnNotification()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         else startForeground(NOTIFICATION_ID, notification)
     }
 
-    private fun buildVpnNotification(channelId: String): Notification {
+    private fun buildVpnNotification(): Notification {
         val open = PendingIntent.getActivity(this, 7101, Intent(this, CodeHubPrivacyActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(
             this, 7102, Intent(this, CodeHubDnsVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notificationBuilder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
-        val notification = notificationBuilder
+        return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_home_boost)
             .setContentTitle("CodeHub Shield · Protección activa")
             .setContentText("CodeHub Shield · ${blockedCount.get()} consultas DNS bloqueadas")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setShowWhen(false)
+            .setLocalOnly(true)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(open)
             .addAction(0, "Detener", stop)
             .build()
-        return notification
     }
 
     private fun runDnsTunnel(descriptor: ParcelFileDescriptor) {
@@ -164,7 +179,7 @@ class CodeHubDnsVpnService : VpnService() {
             val count = blockedCount.incrementAndGet()
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_BLOCKED_COUNT, count).apply()
             if (count % 10 == 0) {
-                getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildVpnNotification("codehub_dns_vpn"))
+                getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildVpnNotification())
             }
             blockedDnsResponse(query)
         } else forwardDnsWithRecovery(query) ?: dnsErrorResponse(query)

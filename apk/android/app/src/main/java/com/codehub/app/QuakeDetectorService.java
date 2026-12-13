@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class QuakeDetectorService extends Service implements SensorEventListener {
     private static final String TAG = "QuakeDetector";
-    private static final String CHANNEL = "codehub_quake_detector";
+    private static final String CHANNEL = "codehub_quake_detector_v2";
     private static final int NOTIF_ID = 9001;
     private static final double STA_ALPHA = 0.3;   // ~1 s
     private static final double LTA_ALPHA = 0.005; // ~30 s
@@ -50,9 +50,8 @@ public class QuakeDetectorService extends Service implements SensorEventListener
     private static final long STATIONARY_REQUIRED_MS = 5 * 60 * 1000L;
     private static final long MOTION_GRACE_MS = 30 * 1000L;
     private static final double MOTION_THRESHOLD_G = 0.05;
-    // Dos modos bien diferenciados (UX): el usuario ve en la notificación
-    // persistente en cuál está. HUMAN_USE = ignorando (no alerta);
-    // AT_REST = protegiendo (alerta activa).
+    // El modo solo decide cuándo evaluar vibraciones; el aviso persistente
+    // permanece silencioso y no se actualiza por cada cambio del sensor.
     private static final int MODE_HUMAN_USE = 0;
     private static final int MODE_AT_REST = 1;
     private int currentMode = MODE_HUMAN_USE;
@@ -79,7 +78,7 @@ public class QuakeDetectorService extends Service implements SensorEventListener
 
         if (!foregroundStarted) {
             try {
-                startForeground(NOTIF_ID, buildNotif("Servicio en segundo plano"));
+                startForeground(NOTIF_ID, buildNotif("Detector de sismos activo"));
                 foregroundStarted = true;
             } catch (RuntimeException e) {
                 Log.w(TAG, "Android denied foreground start; quake detector remains stopped", e);
@@ -117,7 +116,6 @@ public class QuakeDetectorService extends Service implements SensorEventListener
         double dev = Math.abs(mag - 9.81);
         long now = System.currentTimeMillis();
         // Inteligencia de contexto: ¿el teléfono se está usando/moviendo?
-        boolean wasHumanUse = (currentMode == MODE_HUMAN_USE);
         if (dev / 9.81 >= MOTION_THRESHOLD_G) {
             lastMotionTime = now;
             stationarySince = 0; // estaba quieto, ahora se mueve
@@ -131,7 +129,6 @@ public class QuakeDetectorService extends Service implements SensorEventListener
         int newMode = atRest ? MODE_AT_REST : MODE_HUMAN_USE;
         if (newMode != currentMode) {
             currentMode = newMode;
-            refreshModeNotification();
         }
         sta = sta + STA_ALPHA * (dev - sta);
         lta = lta + LTA_ALPHA * (dev - lta);
@@ -188,18 +185,17 @@ public class QuakeDetectorService extends Service implements SensorEventListener
         nm.notify(4243, n);
     }
 
-    private void refreshModeNotification() {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        // Keep the foreground-service notification Android requires, but don't
-        // present it as a repeating earthquake alert/status message.
-        nm.notify(NOTIF_ID, buildNotif("Servicio en segundo plano"));
-    }
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "Detector de sismos", NotificationManager.IMPORTANCE_LOW);
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "Detector de sismos · servicio silencioso", NotificationManager.IMPORTANCE_MIN);
+                ch.setDescription("Indicador silencioso requerido mientras el detector de sismos está activo.");
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                ch.enableLights(false);
+                ch.setShowBadge(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
                 nm.createNotificationChannel(ch);
             }
         }
@@ -210,6 +206,13 @@ public class QuakeDetectorService extends Service implements SensorEventListener
                 .setContentTitle("CodeHub")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_stat_quake)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setLocalOnly(true)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setOngoing(true)
                 .build();
     }
