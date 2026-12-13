@@ -2,7 +2,6 @@ package com.codehub.app.codesu.util;
 
 import android.content.Context;
 import android.os.Build;
-import android.system.Os;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -350,13 +349,6 @@ public final class CodeSuSamsungRoot {
 
     /** Version del kernel tal y como la ve uname. */
     static String kernelRelease() {
-        try {
-            Os.Uname uname = Os.uname();
-            if (uname != null && uname.release != null && !uname.release.isEmpty()) {
-                return uname.release;
-            }
-        } catch (Throwable ignored) {
-        }
         try {
             String release = System.getProperty("os.version");
             if (release != null && !release.isEmpty()) return release;
