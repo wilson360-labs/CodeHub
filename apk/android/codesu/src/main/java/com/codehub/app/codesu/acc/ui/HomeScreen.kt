@@ -427,6 +427,7 @@ private fun LiveDialog(ui: UiState, onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
+    val c = Acc.colors
     val ctx = LocalContext.current
     val state = rememberTimePickerState(hour, minute, DateFormat.is24HourFormat(ctx))
     AlertDialog(
