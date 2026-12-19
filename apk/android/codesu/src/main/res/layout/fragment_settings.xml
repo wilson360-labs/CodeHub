@@ -107,6 +107,7 @@
 
                 <Button
                     android:id="@+id/shizuku_permission_button"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"

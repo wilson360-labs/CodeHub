@@ -89,6 +89,7 @@
 
                 <Button
                     android:id="@+id/engine_guide"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
@@ -96,6 +97,7 @@
 
                 <Button
                     android:id="@+id/engine_wireless_pair"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -108,6 +110,7 @@
 
                     <Button
                         android:id="@+id/engine_shizuku_open"
+                        style="@style/CodeSuIosButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -115,6 +118,7 @@
 
                     <Button
                         android:id="@+id/engine_shizuku_permission"
+                        style="@style/CodeSuIosButton.Secondary"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
@@ -124,6 +128,7 @@
 
                 <Button
                     android:id="@+id/engine_start"
+                    style="@style/CodeSuIosButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -131,17 +136,18 @@
 
                 <Button
                     android:id="@+id/engine_adb_command"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="Ver comando para terminal ADB" />
 
-                <Button
-                    android:id="@+id/engine_stop_server"
+                <com.codehub.app.codesu.ui.engine.CodeSuSlideActionView
+                    android:id="@+id/engine_stop_server_slider"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Detener servidor CodeSu"
+                    android:layout_height="58dp"
+                    android:layout_marginTop="10dp"
+                    android:contentDescription="Desliza hasta el final para detener CodeService"
                     android:visibility="gone" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView
@@ -162,6 +168,7 @@
 
                 <Button
                     android:id="@+id/engine_privileged_apps"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -176,12 +183,14 @@
 
                 <Button
                     android:id="@+id/engine_connection_refresh"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Actualizar estado" />
 
                 <Button
                     android:id="@+id/engine_cache_open"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -242,6 +251,7 @@
 
                 <Button
                     android:id="@+id/engine_game_refresh"
+                    style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Actualizar juegos instalados" />
@@ -262,6 +272,7 @@
 
                 <Button
                     android:id="@+id/engine_game_launch"
+                    style="@style/CodeSuIosButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Abrir juego" />

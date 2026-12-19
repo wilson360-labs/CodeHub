@@ -87,7 +87,10 @@ public class CodeEngineFragment extends Fragment {
         binding.engineShizukuPermission.setOnClickListener(v -> showPairingCodeEntry());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());
         binding.engineAdbCommand.setOnClickListener(v -> showAdbStartCommand());
-        binding.engineStopServer.setOnClickListener(v -> confirmStopEmbeddedServer());
+        binding.engineStopServerSlider.setLabel("Desliza para detener CodeService");
+        binding.engineStopServerSlider.setOnSlideCompleteListener(() -> {
+            if (!taskRunning) stopEmbeddedServer();
+        });
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
@@ -162,7 +165,7 @@ public class CodeEngineFragment extends Fragment {
         boolean alive = CodeSuEmbeddedServer.isConnected();
         boolean authorized = CodeSuEmbeddedServer.isAuthorized();
         if (!alive) {
-            binding.engineStopServer.setVisibility(View.GONE);
+            binding.engineStopServerSlider.setVisibility(View.GONE);
             binding.engineAdbCommand.setEnabled(true);
             binding.engineShizukuStatus.setText(CodeSuWirelessAdb.isPaired(requireContext())
                     ? "CodeService desconectado · hay ADB guardado; toca Conectar tareas para recuperarlo."
@@ -175,8 +178,8 @@ public class CodeEngineFragment extends Fragment {
             return;
         }
         binding.engineAdbCommand.setEnabled(false);
-        binding.engineStopServer.setVisibility(authorized ? View.VISIBLE : View.GONE);
-        binding.engineStopServer.setEnabled(!taskRunning);
+        binding.engineStopServerSlider.setVisibility(authorized ? View.VISIBLE : View.GONE);
+        binding.engineStopServerSlider.setEnabled(!taskRunning);
         if (authorized) {
             binding.engineShizukuPermission.setText("Volver a emparejar ADB");
             if (ShizukuPlusUtils.isCodeServiceConnected()) {
@@ -266,20 +269,10 @@ public class CodeEngineFragment extends Fragment {
                 .show();
     }
 
-    private void confirmStopEmbeddedServer() {
-        if (!isAdded() || binding == null || taskRunning) return;
-        new CodeSuDialog(requireContext())
-                .title("Detener CodeSu")
-                .message("Se desconectarán los motores y se interrumpirán las tareas privilegiadas que estén en curso.")
-                .danger("Detener servidor", this::stopEmbeddedServer)
-                .secondary("Cancelar", null)
-                .show();
-    }
-
     private void stopEmbeddedServer() {
         if (!isAdded() || binding == null || taskRunning) return;
         taskRunning = true;
-        binding.engineStopServer.setEnabled(false);
+        binding.engineStopServerSlider.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -300,7 +293,7 @@ public class CodeEngineFragment extends Fragment {
                 if (!isAdded() || binding == null) return;
                 taskRunning = false;
                 binding.engineProgress.setVisibility(View.GONE);
-                binding.engineStopServer.setEnabled(true);
+                binding.engineStopServerSlider.setEnabled(true);
                 refreshConnection();
                 showResult(finalResult);
             });

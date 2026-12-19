@@ -3,15 +3,18 @@ package com.codehub.app.codesu.ui.engine;
 import android.content.Context;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import com.codehub.app.codesu.R;
 
-/** MIUI/iOS-inspired, accessible slide-to-run control for one-shot CodeSu tasks. */
+/** Slide-to-run control for one-shot CodeSu tasks. Estilo TWRP con acabado iOS. */
 public final class CodeSuSlideActionView extends View {
     public interface OnSlideCompleteListener { void onComplete(); }
 
@@ -23,8 +26,11 @@ public final class CodeSuSlideActionView extends View {
     private float fraction;
     private float downX;
     private boolean dragging;
+    private boolean endHaptic;
+    private boolean success;
     private OnSlideCompleteListener listener;
     private ValueAnimator resetAnimator;
+    private Runnable resetRunnable;
 
     public CodeSuSlideActionView(Context context) { super(context); init(); }
     public CodeSuSlideActionView(Context context, AttributeSet attrs) { super(context, attrs); init(); }
@@ -55,54 +61,75 @@ public final class CodeSuSlideActionView extends View {
         super.onDraw(canvas);
         float h = getHeight();
         float radius = h / 2f;
-        float thumbRadius = h * .39f;
+        float thumbRadius = h * .38f;
         float side = 5f * density;
         float travel = Math.max(0f, getWidth() - 2f * side - thumbRadius * 2f);
         float cx = side + thumbRadius + travel * fraction;
-        int trackColor = getResources().getColor(isEnabled() ? R.color.codesu_selected_surface : R.color.codesu_background);
-        int accentColor = getResources().getColor(isEnabled() ? R.color.codesu_accent : R.color.codesu_text_muted);
-        int thumbColor = getResources().getColor(R.color.codesu_surface);
-        int iconColor = getResources().getColor(isEnabled() ? R.color.codesu_accent_text : R.color.codesu_text_muted);
-        int textColor = getResources().getColor(R.color.codesu_text_primary);
+        boolean on = isEnabled();
+        int track = color(on ? R.color.codesu_selected_surface : R.color.codesu_background, on ? 255 : 130);
+        int fill = color(R.color.codesu_accent, on ? 255 : 110);
+        int thumb = color(R.color.codesu_surface, on ? 255 : 150);
+        int accent = color(R.color.codesu_accent, on ? 255 : 130);
+        int border = color(R.color.codesu_border, on ? 34 : 20);
+
         rect.set(0f, 0f, getWidth(), h);
-        paint.setColor(trackColor);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(track);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         if (fraction > 0f) {
             rect.set(0f, 0f, cx + thumbRadius, h);
-            paint.setColor(accentColor);
+            paint.setColor(fill);
             canvas.drawRoundRect(rect, radius, radius, paint);
         }
 
-        paint.setColor(thumbColor);
-        canvas.drawCircle(cx, h / 2f, thumbRadius, paint);
-        paint.setColor(iconColor);
         paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(density);
+        paint.setColor(border);
+        rect.set(.5f, .5f, getWidth() - .5f, h - .5f);
+        canvas.drawRoundRect(rect, radius, radius, paint);
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x26000000);
+        canvas.drawCircle(cx, h / 2f + .6f * density, thumbRadius, paint);
+        paint.setColor(thumb);
+        canvas.drawCircle(cx, h / 2f, thumbRadius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(density);
+        paint.setColor(border);
+        canvas.drawCircle(cx, h / 2f, thumbRadius - .5f * density, paint);
+
+        paint.setColor(accent);
         paint.setStrokeWidth(2.4f * density);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         icon.reset();
         float centerY = h / 2f;
-        float chevron = 4.2f * density;
-        for (int index = 0; index < 2; index++) {
-            float left = cx - 4f * density + index * 5.5f * density;
-            icon.moveTo(left - chevron * .5f, centerY - chevron);
-            icon.lineTo(left + chevron * .5f, centerY);
-            icon.lineTo(left - chevron * .5f, centerY + chevron);
+        if (success) {
+            icon.moveTo(cx - 4.5f * density, centerY);
+            icon.lineTo(cx - 1f * density, centerY + 3.2f * density);
+            icon.lineTo(cx + 5f * density, centerY - 3.8f * density);
+            canvas.drawPath(icon, paint);
+        } else {
+            float chevron = 4.2f * density;
+            for (int index = 0; index < 2; index++) {
+                float left = cx - 4f * density + index * 5.5f * density;
+                icon.moveTo(left - chevron * .5f, centerY - chevron);
+                icon.lineTo(left + chevron * .5f, centerY);
+                icon.lineTo(left - chevron * .5f, centerY + chevron);
+            }
+            canvas.drawPath(icon, paint);
         }
-        canvas.drawPath(icon, paint);
         paint.setStyle(Paint.Style.FILL);
 
-        if (fraction < .36f) {
-            int labelColor = fraction >= .24f && isEnabled()
-                    ? getResources().getColor(R.color.codesu_on_accent)
-                    : textColor;
-            paint.setColor(labelColor);
-            paint.setAlpha((int) (255f * (1f - fraction / .36f)));
+        float labelAlpha = 1f - Math.min(1f, fraction / .34f);
+        if (labelAlpha > 0f) {
+            paint.setColor(color(on ? R.color.codesu_text_primary : R.color.codesu_text_muted, 255));
+            paint.setAlpha((int) (255f * labelAlpha));
             paint.setTextSize(14f * density);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            canvas.drawText(label, getWidth() * .60f, h / 2f + 5f * density, paint);
+            canvas.drawText(label, getWidth() * .58f, centerY + 5f * density, paint);
             paint.setAlpha(255);
         }
     }
@@ -110,21 +137,27 @@ public final class CodeSuSlideActionView extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (!isEnabled()) return false;
         float side = 5f * density;
-        float thumbRadius = getHeight() * .39f;
+        float thumbRadius = getHeight() * .38f;
         float travel = Math.max(1f, getWidth() - 2f * side - thumbRadius * 2f);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (resetAnimator != null) resetAnimator.cancel();
+                cancelReset();
                 float thumbX = side + thumbRadius + Math.max(0f, getWidth() - 2f * side - thumbRadius * 2f) * fraction;
                 if (Math.abs(event.getX() - thumbX) > thumbRadius + 12f * density) return false;
                 downX = event.getX();
                 dragging = true;
+                endHaptic = false;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!dragging) return false;
                 fraction = Math.max(0f, Math.min(1f, fraction + (event.getX() - downX) / travel));
                 downX = event.getX();
+                if (fraction >= .88f && !endHaptic) {
+                    endHaptic = true;
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP:
@@ -135,10 +168,16 @@ public final class CodeSuSlideActionView extends View {
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 if (complete) {
                     fraction = 1f;
+                    success = true;
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     invalidate();
                     performClick();
+                    cancelReset();
+                    resetRunnable = () -> { success = false; animateReset(); };
+                    postDelayed(resetRunnable, 280L);
+                } else {
+                    animateReset();
                 }
-                animateReset();
                 return true;
             default:
                 return true;
@@ -151,14 +190,30 @@ public final class CodeSuSlideActionView extends View {
         return true;
     }
 
+    private void cancelReset() {
+        if (resetAnimator != null) { resetAnimator.cancel(); resetAnimator = null; }
+        if (resetRunnable != null) { removeCallbacks(resetRunnable); resetRunnable = null; }
+    }
+
     private void animateReset() {
-        if (resetAnimator != null) resetAnimator.cancel();
+        cancelReset();
         resetAnimator = ValueAnimator.ofFloat(fraction, 0f);
-        resetAnimator.setDuration(190L);
+        resetAnimator.setDuration(220L);
+        resetAnimator.setInterpolator(new DecelerateInterpolator(1.6f));
         resetAnimator.addUpdateListener(value -> {
             fraction = (float) value.getAnimatedValue();
             invalidate();
         });
         resetAnimator.start();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        cancelReset();
+        super.onDetachedFromWindow();
+    }
+
+    private int color(int res, int alpha) {
+        int base = getResources().getColor(res);
+        return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base));
     }
 }

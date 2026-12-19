@@ -120,6 +120,7 @@
 
         <Button
             android:id="@+id/guide_primary"
+            style="@style/CodeSuIosButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -127,6 +128,7 @@
 
         <Button
             android:id="@+id/guide_secondary"
+            style="@style/CodeSuIosButton.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -134,7 +136,7 @@
 
         <Button
             android:id="@+id/guide_exit"
-            style="?android:attr/borderlessButtonStyle"
+            style="@style/CodeSuIosButton.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"

@@ -196,7 +196,7 @@ fun AccSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?) {
     }
 }
 
-/** One-shot slider confirmation, with a traveling thumb and arrow-to-check morph. */
+/** One-shot slider confirmation. Track quiet, thumb deliberate, check morph on commit. */
 @Composable
 fun SlideToAction(
     text: String,
@@ -206,15 +206,20 @@ fun SlideToAction(
 ) {
     val c = Acc.colors
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     var dragged by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
+    var endHaptic by remember { mutableStateOf(false) }
     val smoothOffset by animateFloatFixed(dragged, spring(dampingRatio = .72f, stiffness = 700f))
     val smoothColor by animateColorFixed(if (enabled) c.acc else c.line, tween(180))
+    val check by animateFloatFixed(if (armed) 1f else 0f, tween(160))
     val height = 58.dp
+    val edge = 5.dp
+    val thumbSize = 48.dp
 
     BoxWithConstraints(
         modifier.fillMaxWidth().height(height).clip(CircleShape)
-            .background(c.line)
+            .background(if (enabled) c.surface else c.bg)
             .border(1.dp, c.mute.copy(alpha = .18f), CircleShape)
             .semantics {
                 role = Role.Button
@@ -223,60 +228,73 @@ fun SlideToAction(
                     if (enabled && !armed) { onComplete(); true } else false
                 }
             }
-            .pointerInput(enabled) {
-                val thumb = with(density) { 52.dp.toPx() }
-                val edge = with(density) { 5.dp.toPx() }
-                val maxOffset = (size.width - thumb - edge * 2f).coerceAtLeast(1f)
+            .pointerInput(enabled, armed) {
+                val thumb = with(density) { thumbSize.toPx() }
+                val side = with(density) { edge.toPx() }
+                val maxOffset = (size.width - thumb - side * 2f).coerceAtLeast(1f)
                 detectDragGestures(
+                    onDragStart = { endHaptic = false },
                     onDragEnd = {
-                        if (enabled && dragged >= maxOffset * .82f && !armed) {
+                        if (enabled && !armed && dragged >= maxOffset * .82f) {
                             dragged = maxOffset
                             armed = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         } else dragged = 0f
+                        endHaptic = false
                     },
-                    onDragCancel = { dragged = 0f },
+                    onDragCancel = { dragged = 0f; endHaptic = false },
                 ) { change, amount ->
                     change.consume()
-                    if (enabled && !armed) dragged = (dragged + amount.x).coerceIn(0f, maxOffset)
+                    if (!enabled || armed) return@detectDragGestures
+                    dragged = (dragged + amount.x).coerceIn(0f, maxOffset)
+                    if (dragged >= maxOffset * .82f && !endHaptic) {
+                        endHaptic = true
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
-        val maxOffset = with(density) { (maxWidth - 62.dp).toPx().coerceAtLeast(1f) }
+        val maxOffset = with(density) { (maxWidth - thumbSize - edge * 2f).toPx().coerceAtLeast(1f) }
         val offsetDp = with(density) { smoothOffset.toDp() }
-        val fillWidth = with(density) { (smoothOffset + 58.dp.toPx()).toDp().coerceAtMost(maxWidth) }
-        val labelColor by animateColorFixed(
-            if (smoothOffset / maxOffset >= .24f) c.onAcc else c.ink, tween(120),
-        )
+        val fillWidth = with(density) {
+            (smoothOffset + thumbSize.toPx() + edge.toPx()).toDp().coerceAtMost(maxWidth)
+        }
+        val progress = (smoothOffset / maxOffset).coerceIn(0f, 1f)
+        val labelAlpha = (1f - progress / .34f).coerceAtLeast(0f)
         var shine by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(Unit) {
+        LaunchedEffect(enabled, armed) {
+            if (!enabled || armed) {
+                shine = 0f
+                return@LaunchedEffect
+            }
             while (true) withFrameNanos { shine = (it % 1_800_000_000L) / 1_800_000_000f }
         }
         Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(smoothColor))
         LaunchedEffect(armed) {
             if (armed) {
-                delay(170)
+                delay(140)
                 onComplete()
-                delay(110)
+                delay(200)
                 dragged = 0f
                 armed = false
             }
         }
         Text(
-            if (armed) tr("Ejecutando…", "Running…") else text,
+            if (armed) tr("Listo", "Done") else text,
             style = AccType.button,
-            color = if (enabled) labelColor else c.mute,
+            color = if (enabled && progress >= .24f) c.onAcc else if (enabled) c.ink else c.mute,
             maxLines = 1,
             modifier = Modifier
-                .alpha((1f - (smoothOffset / maxOffset).coerceIn(0f, .38f)).coerceAtLeast(.55f))
+                .alpha(if (armed) 1f else labelAlpha)
                 .graphicsLayer(alpha = .99f)
                 .drawWithContent {
                     drawContent()
-                    if (enabled && !armed && smoothOffset < 4f) {
+                    if (enabled && !armed && shine > 0f && progress < .06f) {
                         val x = size.width * (shine * 2.2f - .6f)
                         drawRect(
                             Brush.horizontalGradient(
-                                listOf(Color.Transparent, Color.White.copy(alpha = .75f), Color.Transparent),
+                                listOf(Color.Transparent, Color.White.copy(alpha = .55f), Color.Transparent),
                                 startX = x - size.width * .25f, endX = x + size.width * .25f,
                             ),
                             blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
@@ -286,7 +304,7 @@ fun SlideToAction(
         )
         Box(
             Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }
-                .padding(start = 5.dp).size(48.dp).shadow(4.dp, CircleShape)
+                .padding(start = edge).size(thumbSize).shadow(4.dp, CircleShape)
                 .clip(CircleShape)
                 .background(if (enabled) c.surface else c.bg),
             contentAlignment = Alignment.Center,
@@ -294,14 +312,30 @@ fun SlideToAction(
             Canvas(Modifier.size(19.dp)) {
                 val strokeWidth = 2.2.dp.toPx()
                 val iconColor = if (enabled) c.acc else c.mute
-                for (index in 0..1) {
-                    val x = size.width * (.12f + index * .38f)
-                    val path = Path().apply {
-                        moveTo(x, size.height * .22f)
-                        lineTo(x + size.width * .26f, size.height * .5f)
-                        lineTo(x, size.height * .78f)
+                if (check < 1f) {
+                    for (index in 0..1) {
+                        val x = size.width * (.12f + index * .38f)
+                        val path = Path().apply {
+                            moveTo(x, size.height * .22f)
+                            lineTo(x + size.width * .26f, size.height * .5f)
+                            lineTo(x, size.height * .78f)
+                        }
+                        drawPath(
+                            path, iconColor.copy(alpha = 1f - check),
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
                     }
-                    drawPath(path, iconColor, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                if (check > 0f) {
+                    val path = Path().apply {
+                        moveTo(size.width * .12f, size.height * .52f)
+                        lineTo(size.width * .44f, size.height * .78f)
+                        lineTo(size.width * .88f, size.height * .24f)
+                    }
+                    drawPath(
+                        path, iconColor.copy(alpha = check),
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
                 }
             }
         }
@@ -366,14 +400,29 @@ fun PrimaryButton(
     val shape = RoundedCornerShape(16.dp)
     val bg = when { ghost -> Color.Transparent; enabled -> c.acc; else -> c.line }
     val fg = when { ghost -> c.ink; enabled -> c.onAcc; else -> c.mute }
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatFixed(if (pressed && enabled) .975f else 1f, spring(dampingRatio = .7f, stiffness = 620f))
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier
             .fillMaxWidth()
             .height(56.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (!ghost && enabled) Modifier.shadow(3.dp, shape) else Modifier)
             .clip(shape)
             .background(bg)
             .then(if (ghost) Modifier.border(1.dp, c.line, shape) else Modifier)
-            .clickable(enabled = enabled || ghost, role = Role.Button, onClick = onClick),
+            .clickable(
+                enabled = enabled || ghost,
+                role = Role.Button,
+                interactionSource = src,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = AccType.button, color = fg, maxLines = 1)
@@ -384,13 +433,26 @@ fun PrimaryButton(
 fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ghost: Boolean = false) {
     val c = Acc.colors
     val shape = RoundedCornerShape(12.dp)
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatFixed(if (pressed) .96f else 1f, spring(dampingRatio = .7f, stiffness = 640f))
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier
             .height(44.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(if (ghost) Color.Transparent else c.acc)
             .then(if (ghost) Modifier.border(1.dp, c.line, shape) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                role = Role.Button,
+                interactionSource = src,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
