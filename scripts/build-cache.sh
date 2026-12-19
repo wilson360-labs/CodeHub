@@ -6,23 +6,10 @@
 # de descarga, validación o subida puede abortar la compilación
 # (por eso NO se usa `set -e`).
 #
-# Particiones:
-#   gradle-buildcache -> ~/.gradle/caches/build-cache-1
-#                        (salidas de tareas ya compiladas; key por
-#                        hash de entradas, seguro entre commits)
-#   android-sdk       -> $ANDROID_HOME/platforms/android-37.0
-#                        $ANDROID_HOME/build-tools/36.0.0
-#                        (evita bajar la API preview en cada run)
-#   gradle-deps       -> ~/.gradle/caches/modules-2
-#                        (opcional; GH Actions ya lo cachea)
-#
-# El manifest guarda un `key` calculado solo con archivos de
-# configuración de build (nunca fuentes). Si el key cambia, se
-# descarta la caché y se recompila desde cero: cero riesgo de
-# reutilizar salidas incompatibles.
-# En runs consecutivos con el mismo key se reutilizan las particiones:
-# no se vuelven a subir si el sha256 no cambia.
-#
+# Partición Android SDK: evita volver a descargar la API y build-tools.
+# Gradle User Home (dependencias y build cache) lo administra gradle/actions/setup-gradle.
+# El manifest guarda una key fija de los paquetes SDK, independiente de los fuentes
+# y la configuración Gradle, para reutilizarla entre commits.
 # Uso:
 #   bash scripts/build-cache.sh restore
 #   bash scripts/build-cache.sh save
@@ -34,8 +21,6 @@ BASE="${SUPABASE_URL:-}"
 TOKEN="${SUPABASE_SERVICE_ROLE_KEY:-}"
 PREFIX="${BUILD_CACHE_SUPABASE_PATH:-codehub/build}"
 CAP_MB="${BUILD_CACHE_MAX_MB_PER_PART:-280}"
-INCLUDE_DEPS="${BUILD_CACHE_INCLUDE_DEPS:-false}"
-GRADLE_VERSION="9.3.1"
 TMP="${RUNNER_TEMP:-/tmp}/codehub-build-cache"
 MANIFEST_NAME="cache-manifest.json"
 
@@ -62,46 +47,14 @@ fi
 BASE="${BASE%/}"
 obj_url() { printf '%s/storage/v1/object/private/%s/%s' "$BASE" "$PREFIX" "$1"; }
 
-CONFIG_FILES=(
-  apk/android/build.gradle
-  apk/android/settings.gradle
-  apk/android/gradle.properties
-  apk/android/app/build.gradle
-  apk/android/codesu/build.gradle.kts
-  apk/android/echo/build.gradle.kts
-  apk/android/codestream/build.gradle.kts
-  apk/android/pairipfix/build.gradle
-)
 compute_key() {
-  {
-    for f in "${CONFIG_FILES[@]}"; do
-      # El workflow inyecta versionName/versionCode en app/build.gradle con
-      # sed -i ANTES de este paso. Leer desde HEAD evita que el key cambie
-      # en cada build y deje la caché inutilizable.
-      if git show "HEAD:$f" 2>/dev/null; then :; elif [ -f "$f" ]; then cat "$f"; fi
-    done
-    echo "gradle=$GRADLE_VERSION"
-  } | sha256sum | cut -c1-16
+  echo "android-sdk=platforms/android-37.0,build-tools/36.0.0" | sha256sum | cut -c1-16
 }
-KEY="$(compute_key)"
+KEY=$(compute_key)
 
-part_base() {
-  case "$1" in
-    gradle-deps|gradle-buildcache) printf '%s' "${HOME:-/home/runner}" ;;
-    android-sdk)                   printf '%s' "${ANDROID_HOME:-}" ;;
-  esac
-}
-part_rel() {
-  case "$1" in
-    gradle-deps)       printf '%s' ".gradle/caches/modules-2" ;;
-    gradle-buildcache) printf '%s' ".gradle/caches/build-cache-1" ;;
-    android-sdk)       printf '%s' "platforms/android-37.0 build-tools/36.0.0" ;;
-  esac
-}
-all_parts() {
-  printf '%s\n' gradle-buildcache android-sdk
-  if [ "$INCLUDE_DEPS" = "true" ]; then printf '%s\n' gradle-deps; fi
-}
+part_base() { printf '%s' "${ANDROID_HOME:-}"; }
+part_rel() { printf '%s' "platforms/android-37.0 build-tools/36.0.0"; }
+all_parts() { printf '%s\n' android-sdk; }
 fmt_ext() { command -v zstd >/dev/null 2>&1 && printf 'zst' || printf 'gz'; }
 
 pack_part() {

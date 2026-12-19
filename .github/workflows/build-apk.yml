@@ -141,7 +141,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BUILD_CACHE_SUPABASE_PATH: ${{ vars.BUILD_CACHE_SUPABASE_PATH || 'codehub/build' }}
           BUILD_CACHE_MAX_MB_PER_PART: ${{ vars.BUILD_CACHE_MAX_MB_PER_PART || '280' }}
-          BUILD_CACHE_INCLUDE_DEPS: ${{ vars.BUILD_CACHE_INCLUDE_DEPS || 'false' }}
         run: bash scripts/build-cache.sh restore
 
       - name: Accept SDK licenses
@@ -162,105 +161,6 @@ jobs:
           else
             echo "sdkmanager no encontrado, Gradle se encargará de las licenses"
           fi
-
-      - name: Compile check (debug, sin keystore)
-        working-directory: apk/android
-        continue-on-error: true
-        run: |
-          set +e
-          gradle assembleDebug --build-cache --stacktrace > "$RUNNER_TEMP/compile-debug.log" 2>&1
-          rc=$?
-          echo "gradle_rc=$rc" >> "$GITHUB_ENV"
-          if [ $rc -eq 0 ]; then : > "$RUNNER_TEMP/compile-debug-ok"; fi
-          echo "gradle rc=$rc"
-          if [ -f "$RUNNER_TEMP/compile-debug.log" ]; then tail -n 60 "$RUNNER_TEMP/compile-debug.log"; else echo "(no se generó log)"; fi
-          exit $rc
-
-      - name: Publicar error de compilacion como Issue (diagnostico)
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPO: ${{ github.repository }}
-        run: |
-          if [ -f "$RUNNER_TEMP/compile-debug-ok" ]; then echo "compile OK"; exit 0; fi
-          LOG="$RUNNER_TEMP/compile-debug.log"
-          {
-            echo "## Error de compilación en \`assembleDebug\` · commit \`$GITHUB_SHA\`";
-            echo "";
-            echo "**Paso:** Compile check (debug, sin keystore) — from '.github/workflows/build-apk.yml';"
-            echo "";
-            if [ -f "$LOG" ]; then
-              # Solo los errores reales (con archivo:línea y causa), sin colas
-              # gigantes que se cortan. Las `e:` ya traen ubicación y mensaje.
-              ERR1=$(grep -nE '^e: |error:|cannot find symbol|package .* does not exist' "$LOG" | head -n 60 || true)
-              if [ -n "$ERR1" ]; then
-                echo "**Errores de compilación (javac/kotlinc):**";
-                echo '```text';
-                echo "$ERR1" | sed -E "s|file://[^ ]*/([^/]+\.kt):|\1:|g" | head -n 40;
-                echo '```';
-                echo "";
-                echo '**Causa del fallo de Gradle (bloque What went wrong completo):**';
-                echo '```text';
-                grep -n -A35 '^\* What went wrong:' "$LOG" | head -n 120 || true;
-                echo '```';
-                echo "";
-                echo '**Keywords clave:**';
-                echo '```text';
-                grep -nE 'Caused by:|Execution failed for task|OutOfMemory|Java heap|GC overhead|Kotlin daemon|JavaVersion\.parse|IllegalArgument|Unable to|Could not|Failed to|A problem occurred|^e: |^error:|^FAILURE' "$LOG" | head -n 40 || true;
-                echo '```';
-              else
-                echo '**Sin errores de compilación detectados — bloque What went wrong completo:**';
-                echo '```text';
-                grep -n -A35 '^\* What went wrong:' "$LOG" | head -n 120 || true;
-                grep -nE 'Caused by:|Execution failed for task|OutOfMemory|Java heap|GC overhead|Kotlin daemon|JavaVersion\.parse|IllegalArgument|Unable to|Could not|Failed to|A problem occurred|^e: |^error:|^FAILURE' "$LOG" | head -n 40 || true;
-                echo '```';
-              fi
-            else
-              echo "(log de compilación no encontrado — el paso fue skipeado antes de correr)";
-            fi
-          } > /tmp/compile-error-body.md
-          gh issue create --repo "$GITHUB_REPO" \
-            --title "CI: error de compilación APK ($GITHUB_SHA)" \
-            --body-file /tmp/compile-error-body.md \
-            --label "bug" 2>/dev/null && echo "issue creado" || echo "gh issue create fallo"
-
-      - name: Fail job if compile (debug) failed
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/compile-debug-ok" ]; then exit 0; fi
-          LOG="$RUNNER_TEMP/compile-debug.log"
-          if [ -s "$LOG" ]; then
-            echo "=== Diagnóstico real de assembleDebug ==="
-            DIAGNOSTICS=$(grep -nE '^e: |error:|cannot find symbol|unresolved reference|Could not resolve|Could not find|What went wrong|Execution failed for task|Caused by:' "$LOG" | head -n 100 || true)
-            if [ -n "$DIAGNOSTICS" ]; then
-              echo "$DIAGNOSTICS"
-              {
-                echo '## Diagnóstico de assembleDebug'
-                echo '```text'
-                echo "$DIAGNOSTICS"
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-            else
-              tail -n 160 "$LOG"
-              {
-                echo '## Diagnóstico de assembleDebug'
-                echo '```text'
-                tail -n 160 "$LOG"
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "::error::assembleDebug fallo. Ver log: compile-debug-log"
-          exit 1
-
-      - name: Upload compile log (debug)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: compile-debug-log
-          path: ${{ runner.temp }}/compile-debug.log
-          retention-days: 5
 
       - name: Prepare Release Keystore
         env:
@@ -598,7 +498,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BUILD_CACHE_SUPABASE_PATH: ${{ vars.BUILD_CACHE_SUPABASE_PATH || 'codehub/build' }}
           BUILD_CACHE_MAX_MB_PER_PART: ${{ vars.BUILD_CACHE_MAX_MB_PER_PART || '280' }}
-          BUILD_CACHE_INCLUDE_DEPS: ${{ vars.BUILD_CACHE_INCLUDE_DEPS || 'false' }}
         run: bash scripts/build-cache.sh save
 
       - name: Upload APK artifact
@@ -703,8 +602,8 @@ jobs:
 
       # ── Telegram: enviar el log de build al bot cuando algo falla ──
       # El bot (TELEGRAM_TOKEN/TELEGRAM_CHAT_ID secretos del repo) recibe los
-      # fragmentos de error de compile-debug.log y release-build.log para
-      # detectar la causa exacta del fallo. Máx. ~4000 chars por mensaje.
+      # fragmentos de error del release-build.log para detectar la causa exacta.
+      # Máx. ~4000 chars por mensaje.
       - name: Enviar log de build a Telegram
         if: failure()
         shell: bash
@@ -739,16 +638,12 @@ jobs:
             fi
             printf "%s" "$out"
           }
-
-          COMPILE=$(grab_log "$RUNNER_TEMP/compile-debug.log" "compile-debug.log")
           RELEASE=$(grab_log "$RUNNER_TEMP/release-build.log" "release-build.log")
 
           MSG="🔴 *CodeHub · build APK falló* — commit \`$SHA_SHORT\`
           Link: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
           \`\`\`text
-          $COMPILE
-
           $RELEASE
           \`\`\`"
           # Telegram limita a 4096 caracteres → truncamos conservando el final.
