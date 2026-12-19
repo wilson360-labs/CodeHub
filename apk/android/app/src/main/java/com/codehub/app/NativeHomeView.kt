@@ -563,7 +563,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
             intArrayOf(0xFF17191A.toInt(), 0xFF111314.toInt()),
         ).apply {
             cornerRadius = dp(16).toFloat()
-            setStroke(dp(1.5f), 0xFF52D486.toInt())
+            setStroke(dp(2), 0xFF52D486.toInt())
         }
         background = RippleDrawable(ColorStateList.valueOf(0x3352D486), card, null)
         elevation = dp(3).toFloat()
