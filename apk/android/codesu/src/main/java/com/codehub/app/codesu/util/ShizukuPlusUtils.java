@@ -26,7 +26,6 @@ public class ShizukuPlusUtils {
     private static final String TAG = "CodeSuUserService";
     private static final long SERVICE_BIND_TIMEOUT_SECONDS = 15L;
     private static final int SERVICE_BIND_ATTEMPTS = 2;
-    private static final long RECOVERY_COOLDOWN_MS = 60_000L;
     private static final ExecutorService CACHE_CLEAR_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "codesu-cache-shizuku-request");
         thread.setDaemon(true);
@@ -37,7 +36,6 @@ public class ShizukuPlusUtils {
     private static volatile String lastBindError = "";
     private static final java.util.concurrent.atomic.AtomicInteger BIND_GENERATION =
             new java.util.concurrent.atomic.AtomicInteger();
-    private static volatile long lastRecoveryAtMs = 0L;
 
     /**
      * One connection object per attempt. A late callback from an older attempt
@@ -161,14 +159,10 @@ public class ShizukuPlusUtils {
 
         if (bindAttempts(SERVICE_BIND_ATTEMPTS)) return true;
 
-        // The Binder is authorized but AIDL did not bind. Restart a stale
-        // server once per minute, then retry the bind.
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (App.context != null && now - lastRecoveryAtMs >= RECOVERY_COOLDOWN_MS) {
-            lastRecoveryAtMs = now;
-            if (CodeSuEmbeddedServer.restart(App.context) && bindAttempts(1)) return true;
-        }
-
+        // Keep the already-authorized Binder intact. Restarting it after every
+        // AIDL timeout reconnects wireless ADB and makes Android emit its
+        // Developer options notification again. Recovery is retried by the
+        // caller; an explicit reconnect action can still restart the server.
         Log.e(TAG, lastBindError);
         try { com.codehub.app.codesu.engine.BotReporter.report(App.context, "CS-001",
                 "CodeService no enlazó", lastBindError); } catch (Throwable ignored) { }

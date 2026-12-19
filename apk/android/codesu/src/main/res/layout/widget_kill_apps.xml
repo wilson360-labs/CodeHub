@@ -32,7 +32,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="4dp"
                 android:text="CodeSu"
-                android:textColor="@color/codesu_accent"
+                android:textColor="@color/codesu_text_primary"
                 android:textSize="12sp" />
         </LinearLayout>
 

@@ -8,7 +8,7 @@
     android:layout_marginHorizontal="32dp"
     android:layoutDirection="ltr"
     android:visibility="gone"
-    app:cardBackgroundColor="@color/white"
+    app:cardBackgroundColor="@color/codesu_surface"
     app:cardCornerRadius="14dp"
     app:cardElevation="4dp">
 
@@ -16,6 +16,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:animateLayoutChanges="true"
+        android:background="@drawable/codesu_toast_neon_panel"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:padding="8dp">
@@ -25,6 +26,7 @@
             style="?android:attr/progressBarStyleSmall"
             android:layout_width="32dp"
             android:layout_height="32dp"
+            android:indeterminateTint="@color/codesu_service_active"
             android:visibility="gone" />
 
         <ImageView
@@ -32,14 +34,14 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:visibility="gone"
-            app:tint="@color/codesu_accent_dark" />
+            app:tint="@color/codesu_service_active" />
 
         <TextView
             android:id="@+id/capsule_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="8dp"
-            android:textColor="@color/black"
+            android:textColor="@color/codesu_text_primary"
             android:textSize="14sp" />
     </LinearLayout>
 </androidx.cardview.widget.CardView>

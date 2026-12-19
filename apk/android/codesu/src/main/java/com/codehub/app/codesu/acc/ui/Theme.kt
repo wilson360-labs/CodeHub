@@ -1,6 +1,5 @@
 package com.codehub.app.codesu.acc.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -22,22 +21,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codehub.app.codesu.R
 
-/** Palette: red accent, dark gray for off states, green only for live services. */
+/** Palette: white text, green active states, dark surfaces, red reserved for danger actions. */
 class AccColors(
     val bg: Color, val surface: Color, val ink: Color, val mute: Color,
     val line: Color, val acc: Color, val onAcc: Color, val ok: Color,
 )
 
-private val LightAcc = AccColors(
-    bg = Color(0xFFF8F7F7), surface = Color(0xFFFFFFFF), ink = Color(0xFF20181A), mute = Color(0xFF5F5558),
-    line = Color(0xFFE7E1E2), acc = Color(0xFFC62828), onAcc = Color(0xFFFFFFFF), ok = Color(0xFF0F6E3C),
-)
 private val DarkAcc = AccColors(
-    bg = Color(0xFF100D0E), surface = Color(0xFF1A1516), ink = Color(0xFFF7F2F2), mute = Color(0xFFB9A8AA),
-    line = Color(0xFF2C2426), acc = Color(0xFFEF5350), onAcc = Color(0xFF201416), ok = Color(0xFF52D486),
+    bg = Color(0xFF100D0E), surface = Color(0xFF1A1516), ink = Color.White, mute = Color.White,
+    line = Color(0xFF2C2426), acc = Color(0xFFEF5350), onAcc = Color.White, ok = Color(0xFF52D486),
 )
 
-val LocalAcc = staticCompositionLocalOf { LightAcc }
+val LocalAcc = staticCompositionLocalOf { DarkAcc }
 
 object Acc {
     val colors: AccColors
@@ -81,23 +76,25 @@ object AccType {
 private fun materialScheme(a: AccColors, dark: Boolean): ColorScheme =
     if (dark) {
         darkColorScheme(
-            primary = a.acc, onPrimary = a.onAcc, primaryContainer = a.line, onPrimaryContainer = a.ink,
-            secondary = a.acc, onSecondary = a.onAcc, secondaryContainer = a.line, onSecondaryContainer = a.ink,
-            tertiary = a.acc, onTertiary = a.onAcc, tertiaryContainer = a.line, onTertiaryContainer = a.ink,
+            primary = a.ok, onPrimary = Color.White, primaryContainer = a.line, onPrimaryContainer = a.ink,
+            secondary = a.ok, onSecondary = Color.White, secondaryContainer = a.line, onSecondaryContainer = a.ink,
+            tertiary = a.ok, onTertiary = Color.White, tertiaryContainer = a.line, onTertiaryContainer = a.ink,
             background = a.bg, onBackground = a.ink, surface = a.surface, onSurface = a.ink,
+            error = Color.White, onError = Color.White, errorContainer = a.surface, onErrorContainer = Color.White,
             surfaceVariant = a.line, onSurfaceVariant = a.mute, outline = a.mute, outlineVariant = a.line,
-            surfaceTint = a.acc,
+            surfaceTint = a.ok,
             surfaceContainerLowest = a.bg, surfaceContainerLow = a.surface, surfaceContainer = a.surface,
             surfaceContainerHigh = a.surface, surfaceContainerHighest = a.line,
         )
     } else {
         lightColorScheme(
-            primary = a.acc, onPrimary = a.onAcc, primaryContainer = a.line, onPrimaryContainer = a.ink,
-            secondary = a.acc, onSecondary = a.onAcc, secondaryContainer = a.line, onSecondaryContainer = a.ink,
-            tertiary = a.acc, onTertiary = a.onAcc, tertiaryContainer = a.line, onTertiaryContainer = a.ink,
+            primary = a.ok, onPrimary = Color.White, primaryContainer = a.line, onPrimaryContainer = a.ink,
+            secondary = a.ok, onSecondary = Color.White, secondaryContainer = a.line, onSecondaryContainer = a.ink,
+            tertiary = a.ok, onTertiary = Color.White, tertiaryContainer = a.line, onTertiaryContainer = a.ink,
             background = a.bg, onBackground = a.ink, surface = a.surface, onSurface = a.ink,
+            error = Color.White, onError = Color.White, errorContainer = a.surface, onErrorContainer = Color.White,
             surfaceVariant = a.line, onSurfaceVariant = a.mute, outline = a.mute, outlineVariant = a.line,
-            surfaceTint = a.acc,
+            surfaceTint = a.ok,
             surfaceContainerLowest = a.bg, surfaceContainerLow = a.surface, surfaceContainer = a.surface,
             surfaceContainerHigh = a.surface, surfaceContainerHighest = a.line,
         )
@@ -123,11 +120,10 @@ private val AccShapes = Shapes(
 
 @Composable
 fun AccTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val a = if (dark) DarkAcc else LightAcc
+    val a = DarkAcc
     CompositionLocalProvider(LocalAcc provides a) {
         MaterialTheme(
-            colorScheme = materialScheme(a, dark),
+            colorScheme = materialScheme(a, true),
             typography = Typography().withFont(DmSans),
             shapes = AccShapes,
             content = content,

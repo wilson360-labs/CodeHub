@@ -1,34 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Rampa roja sobria: bordes finos, superficies claras y verde para servicios activos. -->
-    <color name="codesu_accent_soft">#FFF1EDEC</color>
-    <color name="codesu_accent">#FFC62828</color>
-    <color name="codesu_accent_dark">#FF9E1B1B</color>
-    <color name="codesu_accent_text">#FFB71C1C</color>
+    <!-- CodeSu keeps one dark surface in every system theme for reliable white/green text contrast. -->
+    <color name="codesu_accent_soft">#FF3A1E1E</color>
+    <color name="codesu_accent">#FFEF5350</color>
+    <color name="codesu_accent_dark">#FFC62828</color>
+    <color name="codesu_accent_text">#FF52D486</color>
     <color name="codesu_on_accent">#FFFFFFFF</color>
-    <color name="codesu_sage">#FF2F7D4F</color>
-    <color name="codesu_background">#FFF8F7F7</color>
-    <color name="codesu_surface">#FFFFFFFF</color>
-    <color name="codesu_text_primary">#FF20181A</color>
-    <color name="codesu_text_secondary">#FF5C4A4D</color>
-    <color name="codesu_text_muted">#FF5F5558</color>
-    <color name="codesu_result_surface">#FFF4F1F1</color>
-    <color name="codesu_selected_surface">#FFF0ECEC</color>
-    <color name="codesu_border">#14201515</color>
+    <color name="codesu_sage">#FF81C995</color>
+    <color name="codesu_background">#FF100D0E</color>
+    <color name="codesu_surface">#FF1A1516</color>
+    <color name="codesu_text_primary">#FFFFFFFF</color>
+    <color name="codesu_text_secondary">#FFFFFFFF</color>
+    <color name="codesu_text_muted">#FFFFFFFF</color>
+    <color name="codesu_result_surface">#FF20191A</color>
+    <color name="codesu_selected_surface">#FF342020</color>
+    <color name="codesu_border">#5552D486</color>
     <color name="codesu_error">#FFB3261E</color>
-    <color name="codesu_badge_system">#FFB3261E</color>
-    <color name="codesu_badge_recommended">#FF2F7D4F</color>
-    <color name="codesu_service_active">#FF0F6E3C</color>
-    <color name="codesu_badge_advanced">#FFC62828</color>
-    <color name="codesu_badge_expert">#FF9E1B1B</color>
-    <color name="codesu_badge_disabled">#FF5F5558</color>
-    <color name="codesu_badge_removed">#FFB3261E</color>
-    <color name="codesu_badge_system_bg">#FFF4F1F1</color>
-    <color name="codesu_badge_recommended_bg">#FFF4F1F1</color>
-    <color name="codesu_badge_advanced_bg">#FFF4F1F1</color>
-    <color name="codesu_badge_expert_bg">#FFF4F1F1</color>
-    <color name="codesu_badge_disabled_bg">#FFF4F1F1</color>
-    <color name="codesu_badge_removed_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_system">#FFFFFFFF</color>
+    <color name="codesu_badge_recommended">#FF52D486</color>
+    <color name="codesu_service_active">#FF52D486</color>
+    <color name="codesu_badge_advanced">#FFFFFFFF</color>
+    <color name="codesu_badge_expert">#FFFFFFFF</color>
+    <color name="codesu_badge_disabled">#FFFFFFFF</color>
+    <color name="codesu_badge_removed">#FFFFFFFF</color>
+    <color name="codesu_badge_system_bg">#FF20191A</color>
+    <color name="codesu_badge_recommended_bg">#FF183322</color>
+    <color name="codesu_badge_advanced_bg">#FF20191A</color>
+    <color name="codesu_badge_expert_bg">#FF20191A</color>
+    <color name="codesu_badge_disabled_bg">#FF20191A</color>
+    <color name="codesu_badge_removed_bg">#FF20191A</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

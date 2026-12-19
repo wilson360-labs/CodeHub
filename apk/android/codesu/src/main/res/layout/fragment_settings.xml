@@ -34,7 +34,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Tema de la app"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <RadioGroup
@@ -91,7 +91,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="CodeService"
-                        android:textColor="@color/codesu_accent_text"
+                        android:textColor="@color/codesu_text_primary"
                         android:textSize="16sp"
                         android:drawablePadding="8dp"
                         app:drawableStartCompat="@drawable/codesu_status_dot" />
@@ -184,7 +184,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Motor de cierre"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <RadioGroup
@@ -245,7 +245,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Nivel de cierre"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <RadioGroup
@@ -306,7 +306,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Origen de la lista"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <RadioGroup
@@ -358,7 +358,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Modo de selección"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <RadioGroup
@@ -403,7 +403,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Ocultar apps críticas"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView
@@ -477,7 +477,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Lista"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView
@@ -531,7 +531,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Cierre automático"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView
@@ -634,7 +634,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Ahorro de batería"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <TextView
@@ -657,7 +657,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Preparación de juego manual · pestaña ADB / juegos"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="14sp" />
 
                 <TextView
@@ -689,7 +689,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Copia y restauración"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="20sp" />
 
                 <TextView

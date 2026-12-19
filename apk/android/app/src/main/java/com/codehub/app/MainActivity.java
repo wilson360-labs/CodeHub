@@ -32,6 +32,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
@@ -457,7 +458,7 @@ public class MainActivity extends Activity {
         updateDialogPanel = panel;
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(updateDp(24), updateDp(22), updateDp(24), updateDp(20));
-        panel.setBackground(updateShape(0xFF111512, 0xFF29372F));
+        panel.setBackground(updateShape(0xFF111512, 0xFF52D486));
 
         ImageView mark = new ImageView(this);
         updateDialogMark = mark;
@@ -477,7 +478,7 @@ public class MainActivity extends Activity {
         String versionLabel = "CodeHub  ·  v" + info.version
                 + (info.buildLabel == null || info.buildLabel.trim().isEmpty() ? "" : "  ·  " + info.buildLabel)
                 + (info.publishedDate == null || info.publishedDate.trim().isEmpty() ? "" : "\n" + info.publishedDate);
-        version.setText(versionLabel); version.setTextColor(0xFFA9B8AD); version.setTextSize(13);
+        version.setText(versionLabel); version.setTextColor(Color.WHITE); version.setTextSize(13);
         panel.addView(version, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(5); }});
 
         TextView what = new TextView(this);
@@ -490,7 +491,7 @@ public class MainActivity extends Activity {
         updateDialogChangelogScroll = scroll;
         scroll.setFillViewport(false); scroll.setVerticalScrollBarEnabled(false);
         updateDialogNotes = new TextView(this);
-        updateDialogNotes.setTextColor(0xFFD9E1DA); updateDialogNotes.setTextSize(14);
+        updateDialogNotes.setTextColor(Color.WHITE); updateDialogNotes.setTextSize(14);
         updateDialogNotes.setLineSpacing(updateDp(3), 1f);
         updateDialogNotes.setText(changelogForDialog(changelog, en));
         updateDialogNotes.setPadding(0, updateDp(8), updateDp(4), updateDp(8));
@@ -499,7 +500,7 @@ public class MainActivity extends Activity {
 
         updateDialogStatus = new TextView(this);
         updateDialogStatus.setText(en ? "Ready to download" : "Lista para descargar");
-        updateDialogStatus.setTextColor(0xFFA9B8AD); updateDialogStatus.setTextSize(12);
+        updateDialogStatus.setTextColor(Color.WHITE); updateDialogStatus.setTextSize(12);
         panel.addView(updateDialogStatus, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(5); }});
         updateDialogProgress = new NativeProgressRail(this);
         updateDialogProgress.setIndicatorColor(0xFFEF4444);
@@ -516,12 +517,12 @@ public class MainActivity extends Activity {
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         Button later = new Button(this);
         later.setText(required ? (en ? "Close CodeHub" : "Cerrar CodeHub") : (en ? "Later" : "Ahora no"));
-        later.setAllCaps(false); later.setTextColor(0xFFB8C6BC);
+        later.setAllCaps(false); later.setTextColor(0xFF52D486);
         later.setOnClickListener(v -> { if (required) finish(); else dismissUpdateDialog(); });
         updateDialogAction = new Button(this);
         updateDialogAction.setText(en ? "Download update" : "Descargar actualización");
-        updateDialogAction.setAllCaps(false); updateDialogAction.setTextColor(0xFF102018);
-        updateDialogAction.setBackgroundTintList(ColorStateList.valueOf(0xFF8FCDB5));
+        updateDialogAction.setAllCaps(false); updateDialogAction.setTextColor(Color.WHITE);
+        updateDialogAction.setBackgroundTintList(ColorStateList.valueOf(0xFF167A49));
         updateDialogAction.setOnClickListener(v -> startAppUpdate());
         actions.addView(later);
         actions.addView(updateDialogAction, new LinearLayout.LayoutParams(-2, -2) {{ leftMargin = updateDp(8); }});
@@ -783,10 +784,20 @@ public class MainActivity extends Activity {
                     ? (isEnglishDevice() ? "Preparing…" : "Preparando…")
                     : (isEnglishDevice() ? "Downloading…" : "Descargando…"));
         }
+        if (updateDialogStatus != null) updateDialogStatus.setTextColor(0xFF52D486);
     }
 
     private void setUpdateDialogStatus(String status) {
-        if (updateDialogStatus != null && status != null) updateDialogStatus.setText(status);
+        if (updateDialogStatus != null && status != null) {
+            updateDialogStatus.setText(status);
+            String value = status.toLowerCase(java.util.Locale.ROOT);
+            boolean inProgress = value.contains("descarg") || value.contains("prepar")
+                    || value.contains("install") || value.contains("instal")
+                    || value.contains("autoriza") || value.contains("confirm")
+                    || value.contains("ready") || value.contains("lista")
+                    || value.contains("actualización instalada") || value.contains("update installed");
+            updateDialogStatus.setTextColor(inProgress ? 0xFF52D486 : Color.WHITE);
+        }
     }
 
     private void showUpdateInstallingSplash() {
@@ -803,7 +814,7 @@ public class MainActivity extends Activity {
         updateDialogMark.setLayoutParams(markParams);
         updateDialogPanel.setGravity(Gravity.CENTER_HORIZONTAL);
         updateDialogPanel.setPadding(updateDp(28), updateDp(32), updateDp(28), updateDp(30));
-        updateDialogPanel.setBackground(updateShape(0xFF111112, 0xFFEF4444));
+        updateDialogPanel.setBackground(updateShape(0xFF111112, 0xFF52D486));
         updateDialogVersion.setVisibility(View.GONE);
         updateDialogChangelogHeading.setVisibility(View.GONE);
         updateDialogChangelogScroll.setVisibility(View.GONE);
@@ -833,7 +844,7 @@ public class MainActivity extends Activity {
         updateDialogMark.setLayoutParams(markParams);
         updateDialogPanel.setGravity(Gravity.START);
         updateDialogPanel.setPadding(updateDp(24), updateDp(22), updateDp(24), updateDp(20));
-        updateDialogPanel.setBackground(updateShape(0xFF111512, 0xFF29372F));
+        updateDialogPanel.setBackground(updateShape(0xFF111512, 0xFF52D486));
         updateDialogVersion.setVisibility(View.VISIBLE);
         updateDialogChangelogHeading.setVisibility(View.VISIBLE);
         updateDialogChangelogScroll.setVisibility(View.VISIBLE);
@@ -1628,6 +1639,58 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showUpdatesFeedback(String title, String message, boolean retry) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(updateDp(22), updateDp(20), updateDp(22), updateDp(16));
+        panel.setBackground(updateShape(0xFF111512, 0xFF52D486));
+
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(19);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        panel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView detail = new TextView(this);
+        detail.setText(message);
+        detail.setTextColor(Color.WHITE);
+        detail.setTextSize(14);
+        detail.setLineSpacing(updateDp(3), 1f);
+        panel.addView(detail, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(8); }});
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        Button close = new Button(this);
+        close.setText("Cerrar");
+        close.setAllCaps(false);
+        close.setTextColor(0xFF52D486);
+        close.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+        actions.addView(close);
+        if (retry) {
+            Button again = new Button(this);
+            again.setText("Reintentar");
+            again.setAllCaps(false);
+            again.setTextColor(Color.WHITE);
+            again.setBackgroundTintList(ColorStateList.valueOf(0xFF167A49));
+            actions.addView(again, new LinearLayout.LayoutParams(-2, -2) {{ leftMargin = updateDp(8); }});
+        }
+        panel.addView(actions, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = updateDp(14); }});
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
+        close.setOnClickListener(v -> dialog.dismiss());
+        if (retry) {
+            Button again = (Button) actions.getChildAt(1);
+            again.setOnClickListener(v -> { dialog.dismiss(); openUpdates(); });
+        }
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - updateDp(40), updateDp(440)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     /** Comprueba releases desde CodeHub, sin entrar en CodeSu. */
     private void openUpdates() {
         try {
@@ -1637,14 +1700,24 @@ public class MainActivity extends Activity {
             int pad = updateDp(20);
             content.setPadding(pad, pad, pad, pad);
             android.widget.ProgressBar progress = new android.widget.ProgressBar(this);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                progress.setIndeterminateTintList(ColorStateList.valueOf(0xFF52D486));
+            }
             content.addView(progress, new LinearLayout.LayoutParams(updateDp(28), updateDp(28)));
             TextView message = new TextView(this);
             message.setText("Buscando actualizaciones de CodeHub…");
             message.setTextSize(15);
+            message.setTextColor(Color.WHITE);
             message.setPadding(updateDp(16), 0, 0, 0);
             content.addView(message, new LinearLayout.LayoutParams(0, -2, 1f));
             AlertDialog checking = new AlertDialog.Builder(this).setView(content).setCancelable(false).create();
+            content.setBackground(updateShape(0xFF111512, 0xFF52D486));
             checking.show();
+            if (checking.getWindow() != null) {
+                checking.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                checking.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - updateDp(40), updateDp(440)),
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
             new Thread(() -> {
                 String status = AppUpdateChecker.checkStatus(this);
                 runOnUiThread(() -> {
@@ -1657,32 +1730,19 @@ public class MainActivity extends Activity {
                             AppUpdateChecker.checkNow(this, () -> {
                                 if (pendingAppUpdate == previous
                                         && (updateDialog == null || !updateDialog.isShowing())) {
-                                    new AlertDialog.Builder(this)
-                                            .setTitle("No se pudo abrir la actualización")
-                                            .setMessage("La versión aparece disponible, pero no se pudo cargar su descarga. Reintenta en unos segundos.")
-                                            .setPositiveButton("Cerrar", null)
-                                            .setNegativeButton("Reintentar", (dialog, which) -> openUpdates())
-                                            .show();
+                                    showUpdatesFeedback("No se pudo abrir la actualización",
+                                            "La versión aparece disponible, pero no se pudo cargar su descarga. Reintenta en unos segundos.", true);
                                 }
                             });
                             return;
                         }
                         String detail = result.optString("message", "No se recibió respuesta del servidor de versiones.");
-                        AlertDialog.Builder resultDialog = new AlertDialog.Builder(this)
-                                .setTitle(result.optBoolean("ok") ? "CodeHub está actualizado" : "No se pudo comprobar")
-                                .setMessage(detail)
-                                .setPositiveButton("Cerrar", null);
-                        if (!result.optBoolean("ok")) {
-                            resultDialog.setNegativeButton("Reintentar", (dialog, which) -> openUpdates());
-                        }
-                        resultDialog.show();
+                        showUpdatesFeedback(result.optBoolean("ok")
+                                ? "CodeHub está actualizado" : "No se pudo comprobar",
+                                detail, !result.optBoolean("ok"));
                     } catch (org.json.JSONException error) {
-                        new AlertDialog.Builder(this)
-                                .setTitle("No se pudo comprobar")
-                                .setMessage("La respuesta del servidor de actualizaciones no se pudo leer.")
-                                .setPositiveButton("Cerrar", null)
-                                .setNegativeButton("Reintentar", (dialog, which) -> openUpdates())
-                                .show();
+                        showUpdatesFeedback("No se pudo comprobar",
+                                "La respuesta del servidor de actualizaciones no se pudo leer.", true);
                     }
                 });
             }, "codehub-updates-manual-check").start();

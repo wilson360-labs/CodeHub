@@ -189,13 +189,13 @@ public class CodeEngineFragment extends Fragment {
                 binding.engineAccessMatrix.setText("CodeService activo · Binder y servicio AIDL verificados · modo " + CodeSuEmbeddedServer.backend() + ". Cache Cleaner, KillMyApps y tareas permitidas usan el mismo servicio local.");
             } else {
                 binding.engineShizukuStatus.setText("CodeService autorizado · falta iniciar el servicio de tareas.");
-                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
+                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
                 setServiceDot(true, false);
                 binding.engineAccessMatrix.setText("El Binder y el permiso están listos. Toca «Conectar tareas CodeSu» para enlazar el servicio AIDL antes de mostrar el estado activo.");
             }
         } else {
             binding.engineShizukuStatus.setText("CodeService detectado · falta autorización de CodeHub.");
-            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
+            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
             setServiceDot(true, false);
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("El Binder respondió sin permiso de cliente. Actualiza CodeHub a un APK que declare API_V23 y vuelve a iniciar el servidor desde CodeSu.");
@@ -208,7 +208,7 @@ public class CodeEngineFragment extends Fragment {
         stopServiceDotAnimation();
         int color = ContextCompat.getColor(requireContext(), authorized
                 ? R.color.codesu_service_active
-                : connected ? R.color.codesu_accent_text : R.color.codesu_text_secondary);
+                : R.color.codesu_text_primary);
         binding.engineServiceStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
         binding.engineServiceStatusDot.setAlpha(1f);
         if (authorized) {
@@ -469,7 +469,7 @@ public class CodeEngineFragment extends Fragment {
                 : "Desactivado · requiere Acceso de uso, notificaciones y CodeService autorizado.");
         binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(),
                 enabled && usage && server ? R.color.codesu_service_active
-                        : enabled ? R.color.codesu_accent_text : R.color.codesu_text_secondary));
+                        : R.color.codesu_text_primary));
     }
 
     private void onKeepAliveChanged(boolean enabled) {
@@ -544,7 +544,7 @@ public class CodeEngineFragment extends Fragment {
                 : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");
         binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(),
                 !enabled ? R.color.codesu_text_secondary
-                        : authorized && connected ? R.color.codesu_service_active : R.color.codesu_accent_text));
+                        : authorized && connected ? R.color.codesu_service_active : R.color.codesu_text_primary));
     }
 
     private static final class PrivilegedClient {
@@ -614,7 +614,7 @@ public class CodeEngineFragment extends Fragment {
                 binding.enginePrivilegedApps.setEnabled(true);
                 if (!errorText.isEmpty()) {
                     binding.enginePrivilegedAppsStatus.setText("No se pudo leer la lista: " + errorText);
-                    binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_error));
+                    binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
                     return;
                 }
                 binding.enginePrivilegedAppsStatus.setText(result.size() + " UID(s) con permiso persistente de CodeService.");
@@ -693,7 +693,7 @@ public class CodeEngineFragment extends Fragment {
                             showPrivilegedApps();
                         } else {
                             binding.enginePrivilegedAppsStatus.setText("No se pudo revocar el acceso: " + errorText);
-                            binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_error));
+                            binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
                         }
                     });
                 }, "codesu-revoke-client").start())
@@ -785,7 +785,7 @@ public class CodeEngineFragment extends Fragment {
         int color = normalized.contains("error") || normalized.contains("no se pudo")
                 || normalized.contains("no conectó") || normalized.contains("no conecto")
                 || normalized.contains("falló") || normalized.contains("fallo")
-                ? R.color.codesu_error
+                ? R.color.codesu_text_primary
                 : normalized.contains("activo") || normalized.contains("iniciado")
                 || normalized.contains("conectado") || normalized.contains("en línea")
                 || normalized.contains("en linea") || normalized.contains("preparación enviada")

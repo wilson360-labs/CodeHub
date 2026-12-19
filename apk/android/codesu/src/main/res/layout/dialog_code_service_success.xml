@@ -17,6 +17,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/codesu_dialog_neon_panel"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:padding="22dp">

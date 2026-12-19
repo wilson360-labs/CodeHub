@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Theme.CodeSu" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.CodeSu" parent="Theme.MaterialComponents.NoActionBar">
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/codesu_accent</item>
         <item name="colorPrimaryVariant">@color/codesu_accent_dark</item>
@@ -17,11 +17,14 @@
         <item name="android:colorBackground">@color/codesu_background</item>
         <item name="colorSurface">@color/codesu_surface</item>
         <item name="colorOnSurface">@color/codesu_text_primary</item>
+        <item name="android:textColorPrimary">@color/codesu_text_primary</item>
+        <item name="android:textColorSecondary">@color/codesu_text_secondary</item>
+        <item name="android:textColorHint">@color/codesu_text_secondary</item>
         <item name="colorControlHighlight">@color/codesu_accent_soft</item>
         <!-- Customize your theme here. -->
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
     </style>
 

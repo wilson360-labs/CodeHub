@@ -71,7 +71,7 @@ public final class CodeSuSlideActionView extends View {
         int track = color(on ? R.color.codesu_selected_surface : R.color.codesu_background, on ? 255 : 130);
         int fill = color(R.color.codesu_accent, on ? 255 : 110);
         int thumb = color(R.color.codesu_surface, on ? 255 : 150);
-        int accent = color(R.color.codesu_accent, on ? 255 : 130);
+        int accent = color(R.color.codesu_service_active, on ? 255 : 130);
         int border = color(R.color.codesu_border, on ? 34 : 20);
 
         rect.set(0f, 0f, getWidth(), h);
@@ -89,7 +89,7 @@ public final class CodeSuSlideActionView extends View {
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(density);
-        paint.setColor(color(R.color.codesu_accent_text, on ? 150 : 55));
+        paint.setColor(color(R.color.codesu_service_active, on ? 210 : 70));
         rect.set(.5f, .5f, getWidth() - .5f, h - .5f);
         canvas.drawRoundRect(rect, radius, radius, paint);
 

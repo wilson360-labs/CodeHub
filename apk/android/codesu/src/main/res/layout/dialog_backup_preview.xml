@@ -31,7 +31,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:padding="8dp"
-        android:textColor="?attr/colorError"
+        android:textColor="@color/codesu_text_primary"
         android:textSize="14sp"
         android:visibility="gone" />
 
@@ -71,7 +71,7 @@
                     android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:textColor="@color/codesu_accent_text"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="14sp" />
 
                 <View

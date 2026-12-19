@@ -558,26 +558,34 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = glassSurface(dp(14))
+        val card = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF17191A.toInt(), 0xFF111314.toInt()),
+        ).apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1.5f), 0xFF52D486.toInt())
+        }
+        background = RippleDrawable(ColorStateList.valueOf(0x3352D486), card, null)
+        elevation = dp(3).toFloat()
         isClickable = true
         isFocusable = true
         contentDescription = "Actualizaciones. Buscar una nueva versión de CodeHub."
         setOnClickListener { listener.onOpenUpdates() }
         addView(ImageView(context).apply {
             setImageResource(com.codehub.app.codesu.R.drawable.ic_acc_refresh)
-            imageTintList = ColorStateList.valueOf(accent)
+            imageTintList = ColorStateList.valueOf(0xFF52D486.toInt())
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LayoutParams(dp(32), dp(32)))
         val copy = LinearLayout(context).apply {
             orientation = VERTICAL
-            addView(label("Actualizaciones", 14f, textPrimary, true))
-            updatesSubtitle = label("Buscar una nueva versión de CodeHub", 11f, muted, false).apply {
+            addView(label("Actualizaciones", 14f, Color.WHITE, true))
+            updatesSubtitle = label("Buscar una nueva versión de CodeHub", 12f, Color.WHITE, false).apply {
                 maxLines = 2
             }
             addView(updatesSubtitle, LayoutParams(0, -2, 1f).apply { topMargin = dp(4) })
         }
         addView(copy, LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-        addView(label("›", 24f, accent, true))
+        addView(label("›", 24f, 0xFF52D486.toInt(), true))
     }
 
     /** Shows the remote version already found by CodeHub's own updater. */

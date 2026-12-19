@@ -102,7 +102,7 @@ public class SettingsFragment extends Fragment {
             binding.shizukuPermissionButton.setText("Autorizado");
         } else {
             binding.shizukuStatus.setText("Servidor CodeSu activo · autorización pendiente");
-            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
+            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_text_primary));
             binding.shizukuPermissionButton.setText("Conceder acceso");
         }
     }

@@ -221,8 +221,8 @@ fun SlideToAction(
     BoxWithConstraints(
         modifier.fillMaxWidth().height(height).clip(CircleShape)
             .background(if (enabled) c.surface else c.bg)
-            .border(1.25.dp, Brush.horizontalGradient(
-                listOf(c.acc.copy(alpha = .48f), c.acc.copy(alpha = .95f), c.acc.copy(alpha = .48f))), CircleShape)
+            .border(1.5.dp, Brush.horizontalGradient(
+                listOf(c.ok.copy(alpha = .56f), c.ok, c.ok.copy(alpha = .56f))), CircleShape)
             .semantics {
                 role = Role.Button
                 contentDescription = text
@@ -264,7 +264,7 @@ fun SlideToAction(
             else (smoothOffset + thumbSize.toPx() / 2f).toDp().coerceAtMost(maxWidth)
         }
         val progress = (smoothOffset / maxOffset).coerceIn(0f, 1f)
-        val labelAlpha = (1f - (progress / .45f)).coerceIn(0f, 1f)
+        val labelAlpha = (1f - (progress / .22f)).coerceIn(0f, 1f)
         if (fillWidth > 0.dp) {
             Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(
                 Brush.horizontalGradient(listOf(c.acc.copy(alpha = .80f), smoothColor, c.acc))))
@@ -281,15 +281,12 @@ fun SlideToAction(
         Text(
             if (armed) tr("Listo", "Done") else text,
             style = AccType.button,
-            color = if (!enabled) c.mute else c.ink,
+            color = Color.White,
             maxLines = 1,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = if (armed) 0.dp else thumbSize + edge * 2f + offsetDp,
-                    end = edge,
-                )
+                .padding(horizontal = if (armed) 0.dp else thumbSize + edge * 2f)
                 .alpha(if (armed) 1f else labelAlpha),
         )
         Box(
@@ -297,11 +294,11 @@ fun SlideToAction(
                 .padding(start = edge).size(thumbSize)
                 .clip(CircleShape)
                 .background(if (enabled) Color.White else c.surface)
-                .border(1.dp, if (enabled) c.acc.copy(alpha = .35f) else c.line, CircleShape),
+                .border(1.5.dp, if (enabled) c.ok else c.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(20.dp)) {
-                val iconColor = if (enabled) c.acc else c.mute
+                val iconColor = if (enabled) c.ok else Color.White
                 val strokeWidth = 2.4.dp.toPx()
                 if (check < 1f) {
                     val arrow = Path().apply {
@@ -389,7 +386,7 @@ fun PrimaryButton(
     val c = Acc.colors
     val shape = RoundedCornerShape(16.dp)
     val bg = when { ghost -> Color.Transparent; enabled -> c.acc; else -> c.line }
-    val fg = when { ghost -> c.ink; enabled -> c.onAcc; else -> c.ink.copy(alpha = .72f) }
+    val fg = Color.White
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatFixed(if (pressed && enabled) .975f else 1f, spring(dampingRatio = .7f, stiffness = 620f))
@@ -403,7 +400,7 @@ fun PrimaryButton(
             .clip(shape)
             .then(if (ghost) Modifier.background(bg) else Modifier.background(
                 Brush.horizontalGradient(listOf(c.acc, c.acc.copy(red = (c.acc.red * .78f).coerceIn(0f, 1f))), 0f, 720f), shape))
-            .then(Modifier.border(1.dp, if (ghost) c.line else c.acc.copy(alpha = .75f), shape))
+            .then(Modifier.border(1.5.dp, if (ghost) c.ok.copy(alpha = .65f) else c.ok, shape))
             .clickable(
                 enabled = enabled || ghost,
                 role = Role.Button,
@@ -435,7 +432,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .clip(shape)
             .then(if (ghost) Modifier.background(Color.Transparent) else Modifier.background(
                 Brush.horizontalGradient(listOf(c.acc, c.acc.copy(red = (c.acc.red * .78f).coerceIn(0f, 1f))), 0f, 560f), shape))
-            .then(Modifier.border(1.dp, if (ghost) c.line else c.acc.copy(alpha = .75f), shape))
+            .then(Modifier.border(1.5.dp, if (ghost) c.ok.copy(alpha = .65f) else c.ok, shape))
             .clickable(
                 role = Role.Button,
                 interactionSource = src,
@@ -476,7 +473,7 @@ fun StepBadge(state: BadgeState, number: Int) {
                 drawPath(p, c.onAcc, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         } else {
-            Text("$number", style = AccType.smallSemi, color = if (state == BadgeState.Current) c.acc else c.mute)
+            Text("$number", style = AccType.smallSemi, color = if (state == BadgeState.Current) c.ok else Color.White)
         }
     }
 }
@@ -536,7 +533,7 @@ fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScop
         Text(
             tr("Atrás", "Back"),
             style = AccType.bodyMedium,
-            color = c.acc,
+        color = c.ok,
             modifier = Modifier.padding(top = 8.dp).clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp),
         )
         Text(title, style = AccType.h1, color = c.ink, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))

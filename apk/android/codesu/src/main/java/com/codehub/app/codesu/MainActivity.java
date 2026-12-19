@@ -37,6 +37,8 @@ public class MainActivity extends AppCompatActivity {
         window.setNavigationBarColor(Color.TRANSPARENT);
         WindowCompat.getInsetsController(window, window.getDecorView())
                 .setAppearanceLightNavigationBars(false);
+        WindowCompat.getInsetsController(window, window.getDecorView())
+                .setAppearanceLightStatusBars(false);
 
         binding = CodesuActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());

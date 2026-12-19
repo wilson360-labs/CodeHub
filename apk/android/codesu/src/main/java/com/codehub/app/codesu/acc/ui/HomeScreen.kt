@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -245,7 +247,7 @@ private fun Notes(ctx: Context, ui: UiState, onAction: () -> Unit) {
             Text(
                 action,
                 style = AccType.smallMedium,
-                color = c.acc,
+                color = c.ok,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 8.dp),
             )
@@ -362,6 +364,10 @@ private fun LiveDialog(ui: UiState, onDismiss: () -> Unit) {
         ?.takeUnless { ui.cleaning && it == 0 && ui.active != Backend.Accessibility }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.border(1.5.dp, c.ok, RoundedCornerShape(28.dp)),
+        containerColor = c.surface,
+        titleContentColor = Color.White,
+        textContentColor = Color.White,
         confirmButton = { TextButton(onDismiss) { Text(tr("Cerrar", "Close")) } },
         title = { Text(tr("Tarea ACC", "ACC task"), style = AccType.title, color = c.ink) },
         text = {
@@ -425,6 +431,10 @@ fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, I
     val state = rememberTimePickerState(hour, minute, DateFormat.is24HourFormat(ctx))
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.border(1.5.dp, c.ok, RoundedCornerShape(28.dp)),
+        containerColor = c.surface,
+        titleContentColor = Color.White,
+        textContentColor = Color.White,
         confirmButton = { TextButton({ onConfirm(state.hour, state.minute) }) { Text(tr("Listo", "Set")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancelar", "Cancel")) } },
         text = { TimePicker(state = state) },

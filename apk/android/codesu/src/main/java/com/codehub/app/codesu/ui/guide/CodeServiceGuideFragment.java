@@ -255,8 +255,8 @@ public class CodeServiceGuideFragment extends Fragment {
             row.stepStatus.setTextColor(ContextCompat.getColor(context, R.color.codesu_service_active));
         } else if (state == STATE_CURRENT) {
             row.stepNumber.setBackgroundResource(R.drawable.codesu_guide_step_badge);
-            row.stepNumber.setTextColor(ContextCompat.getColor(context, R.color.codesu_accent_text));
-            row.stepStatus.setTextColor(ContextCompat.getColor(context, R.color.codesu_text_secondary));
+            row.stepNumber.setTextColor(ContextCompat.getColor(context, R.color.codesu_text_primary));
+            row.stepStatus.setTextColor(ContextCompat.getColor(context, R.color.codesu_text_primary));
         } else {
             row.stepNumber.setBackgroundResource(R.drawable.codesu_guide_step_badge);
             row.stepNumber.setTextColor(ContextCompat.getColor(context, R.color.codesu_text_muted));
