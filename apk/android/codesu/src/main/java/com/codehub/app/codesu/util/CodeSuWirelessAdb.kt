@@ -141,25 +141,39 @@ object CodeSuWirelessAdb {
         NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
+    /** Abre Opciones de desarrollador, con salto directo a depuración inalámbrica cuando existe. */
+    @JvmStatic
+    fun openDeveloperOptions(context: Context): Boolean {
+        val wirelessIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        } else Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+        wirelessIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(wirelessIntent)
+            true
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            } catch (error: Exception) {
+                report(
+                    context,
+                    "No se pudieron abrir las opciones de desarrollador",
+                    error.message ?: "Abre Ajustes > Información del teléfono y toca 7 veces Número de compilación.",
+                )
+                false
+            }
+        }
+    }
+
     @JvmStatic
     fun beginPairing(context: Context, openSettings: Boolean) {
         ensureChannel(context)
         showCodeEntry(context, "CodeSu listo · abre «Emparejar dispositivo con código» en Depuración inalámbrica.")
-        if (openSettings) {
-            val settingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
-            } else Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try {
-                context.startActivity(settingsIntent)
-            } catch (_: Exception) {
-                try {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (error: Exception) {
-                    report(context, "No se pudieron abrir los ajustes de depuración", error.message ?: "Abre manualmente Opciones de desarrollador > Depuración inalámbrica.")
-                }
-            }
-        }
+        if (openSettings) openDeveloperOptions(context)
     }
 
     @JvmStatic

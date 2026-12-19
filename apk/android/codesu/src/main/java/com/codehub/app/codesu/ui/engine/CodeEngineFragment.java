@@ -189,13 +189,13 @@ public class CodeEngineFragment extends Fragment {
                 binding.engineAccessMatrix.setText("CodeService activo · Binder y servicio AIDL verificados · modo " + CodeSuEmbeddedServer.backend() + ". Cache Cleaner, KillMyApps y tareas permitidas usan el mismo servicio local.");
             } else {
                 binding.engineShizukuStatus.setText("CodeService autorizado · falta iniciar el servicio de tareas.");
-                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+                binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
                 setServiceDot(true, false);
                 binding.engineAccessMatrix.setText("El Binder y el permiso están listos. Toca «Conectar tareas CodeSu» para enlazar el servicio AIDL antes de mostrar el estado activo.");
             }
         } else {
             binding.engineShizukuStatus.setText("CodeService detectado · falta autorización de CodeHub.");
-            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+            binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
             setServiceDot(true, false);
             binding.engineShizukuPermission.setText("Ingresar código desde notificación");
             binding.engineAccessMatrix.setText("El Binder respondió sin permiso de cliente. Actualiza CodeHub a un APK que declare API_V23 y vuelve a iniciar el servidor desde CodeSu.");
@@ -208,7 +208,7 @@ public class CodeEngineFragment extends Fragment {
         stopServiceDotAnimation();
         int color = ContextCompat.getColor(requireContext(), authorized
                 ? R.color.codesu_service_active
-                : connected ? android.R.color.holo_orange_dark : R.color.codesu_text_secondary);
+                : connected ? R.color.codesu_accent_text : R.color.codesu_text_secondary);
         binding.engineServiceStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
         binding.engineServiceStatusDot.setAlpha(1f);
         if (authorized) {
@@ -538,7 +538,7 @@ public class CodeEngineFragment extends Fragment {
                 : connected ? "En línea · AIDL conectado; se reconecta si el enlace se pierde."
                 : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");
         binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(),
-                enabled && authorized && connected ? R.color.codesu_service_active : android.R.color.holo_orange_dark));
+                enabled && authorized && connected ? R.color.codesu_service_active : R.color.codesu_accent_text));
     }
 
     private static final class PrivilegedClient {

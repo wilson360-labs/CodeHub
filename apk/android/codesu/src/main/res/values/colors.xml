@@ -11,7 +11,7 @@
     <color name="codesu_surface">#FFFBF6ED</color>
     <color name="codesu_text_primary">#FF2E241C</color>
     <color name="codesu_text_secondary">#FF6E5D4B</color>
-    <color name="codesu_text_muted">#FF9A8B78</color>
+    <color name="codesu_text_muted">#FF6F6152</color>
     <color name="codesu_result_surface">#FFF6EEDF</color>
     <color name="codesu_selected_surface">#FFEAD7C8</color>
     <color name="codesu_border">#142E241C</color>
@@ -21,7 +21,7 @@
     <color name="codesu_service_active">#FF168A4A</color>
     <color name="codesu_badge_advanced">#FFB85C3C</color>
     <color name="codesu_badge_expert">#FF8F452B</color>
-    <color name="codesu_badge_disabled">#FF9A8B78</color>
+    <color name="codesu_badge_disabled">#FF6F6152</color>
     <color name="codesu_badge_removed">#FF8E4B45</color>
     <color name="codesu_badge_system_bg">#FFF6EEDF</color>
     <color name="codesu_badge_recommended_bg">#FFF6EEDF</color>

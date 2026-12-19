@@ -28,7 +28,7 @@
     <!-- Botones iOS: misma altura, radius y jerarquía en todas las pantallas de CodeSu. -->
     <style name="CodeSuIosButton" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/codesu_ios_button</item>
-        <item name="android:textColor">@color/codesu_on_accent</item>
+        <item name="android:textColor">@color/codesu_ios_button_text</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:minHeight">48dp</item>
@@ -41,11 +41,11 @@
 
     <style name="CodeSuIosButton.Secondary" parent="CodeSuIosButton">
         <item name="android:background">@drawable/codesu_ios_button_secondary</item>
-        <item name="android:textColor">@color/codesu_accent_text</item>
+        <item name="android:textColor">@color/codesu_ios_button_secondary_text</item>
     </style>
 
     <style name="CodeSuIosButton.Danger" parent="CodeSuIosButton">
         <item name="android:background">@drawable/codesu_ios_button_danger</item>
-        <item name="android:textColor">@color/codesu_on_accent</item>
+        <item name="android:textColor">@color/codesu_ios_button_text</item>
     </style>
 </resources>

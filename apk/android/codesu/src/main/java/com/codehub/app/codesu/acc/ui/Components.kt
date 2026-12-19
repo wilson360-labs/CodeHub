@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -261,7 +262,7 @@ fun SlideToAction(
             (smoothOffset + thumbSize.toPx() + edge.toPx()).toDp().coerceAtMost(maxWidth)
         }
         val progress = (smoothOffset / maxOffset).coerceIn(0f, 1f)
-        val labelAlpha = (1f - progress / .34f).coerceAtLeast(0f)
+        val labelAlpha = (1f - progress / .22f).coerceAtLeast(0f)
         var shine by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(enabled, armed) {
             if (!enabled || armed) {
@@ -283,9 +284,11 @@ fun SlideToAction(
         Text(
             if (armed) tr("Listo", "Done") else text,
             style = AccType.button,
-            color = if (enabled && progress >= .24f) c.onAcc else if (enabled) c.ink else c.mute,
+            color = if (enabled && progress >= .24f) c.onAcc else if (enabled) c.ink else c.ink.copy(alpha = .72f),
             maxLines = 1,
+            textAlign = TextAlign.Center,
             modifier = Modifier
+                .padding(start = 52.dp, end = 12.dp)
                 .alpha(if (armed) 1f else labelAlpha)
                 .graphicsLayer(alpha = .99f)
                 .drawWithContent {
@@ -399,7 +402,7 @@ fun PrimaryButton(
     val c = Acc.colors
     val shape = RoundedCornerShape(16.dp)
     val bg = when { ghost -> Color.Transparent; enabled -> c.acc; else -> c.line }
-    val fg = when { ghost -> c.ink; enabled -> c.onAcc; else -> c.mute }
+    val fg = when { ghost -> c.ink; enabled -> c.onAcc; else -> c.ink.copy(alpha = .72f) }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatFixed(if (pressed && enabled) .975f else 1f, spring(dampingRatio = .7f, stiffness = 620f))

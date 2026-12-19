@@ -29,6 +29,7 @@ import rikka.shizuku.server.util.Android17Compat;
 import rikka.shizuku.server.util.InstalledPackagesCompat;
 import rikka.hidden.compat.UserManagerApis;
 import rikka.shizuku.server.ktx.HandlerKt;
+import rikka.shizuku.server.util.UserHandleCompat;
 
 public class ShizukuConfigManager extends ConfigManager {
 
@@ -95,7 +96,9 @@ public class ShizukuConfigManager extends ConfigManager {
 
         @Override
         public void run() {
-            write(config);
+            synchronized (ShizukuConfigManager.this) {
+                write(config);
+            }
         }
     };
 
@@ -167,6 +170,24 @@ public class ShizukuConfigManager extends ConfigManager {
                     continue;
                 }
 
+                ShizukuConfig.PackageEntry existing = findLocked(uid);
+                boolean configAllows = existing != null
+                        && (existing.flags & ConfigManager.MASK_PERMISSION) == ConfigManager.FLAG_ALLOWED;
+                if (configAllows && !allowed) {
+                    try {
+                        Android17Compat.grantRuntimePermission(
+                                pi.packageName, PERMISSION, UserHandleCompat.getUserId(uid));
+                    } catch (Throwable e) {
+                        LOGGER.w("restore runtime permission for uid %d", uid);
+                    }
+                    List<String> allowedPackages = new ArrayList<>();
+                    allowedPackages.add(pi.packageName);
+                    updateLocked(uid, allowedPackages, ConfigManager.MASK_PERMISSION,
+                            ConfigManager.FLAG_ALLOWED);
+                    changed = true;
+                    continue;
+                }
+
                 List<String> packages = new ArrayList<>();
                 packages.add(pi.packageName);
 
@@ -233,6 +254,14 @@ public class ShizukuConfigManager extends ConfigManager {
     public void update(int uid, List<String> packages, int mask, int values) {
         synchronized (this) {
             updateLocked(uid, packages, mask, values);
+        }
+    }
+
+    /** Persist critical decisions now. Server can restart before the delayed write runs. */
+    public void updateNow(int uid, List<String> packages, int mask, int values) {
+        synchronized (this) {
+            updateLocked(uid, packages, mask, values);
+            write(config);
         }
     }
 

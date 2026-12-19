@@ -32,6 +32,7 @@ import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.BackupManager;
 import com.codehub.app.codesu.util.CapsuleToast;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
+import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import rikka.shizuku.Shizuku;
 
 public class SettingsFragment extends Fragment {
@@ -101,7 +102,7 @@ public class SettingsFragment extends Fragment {
             binding.shizukuPermissionButton.setText("Autorizado");
         } else {
             binding.shizukuStatus.setText("Servidor CodeSu activo · autorización pendiente");
-            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark));
+            binding.shizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_accent_text));
             binding.shizukuPermissionButton.setText("Conceder acceso");
         }
     }
@@ -262,6 +263,8 @@ public class SettingsFragment extends Fragment {
 
     private void setListeners() {
         binding.shizukuPermissionButton.setOnClickListener(v -> requestShizukuAccess());
+        binding.developerOptionsButton.setOnClickListener(v ->
+                CodeSuWirelessAdb.openDeveloperOptions(requireContext()));
         binding.themeSettings.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(@NonNull RadioGroup group, int checkedId) {

@@ -122,14 +122,14 @@ public final class CodeSuSlideActionView extends View {
         }
         paint.setStyle(Paint.Style.FILL);
 
-        float labelAlpha = 1f - Math.min(1f, fraction / .34f);
+        float labelAlpha = 1f - Math.min(1f, fraction / .22f);
         if (labelAlpha > 0f) {
-            paint.setColor(color(on ? R.color.codesu_text_primary : R.color.codesu_text_muted, 255));
+            paint.setColor(color(R.color.codesu_text_primary, on ? 255 : 190));
             paint.setAlpha((int) (255f * labelAlpha));
             paint.setTextSize(14f * density);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            canvas.drawText(label, getWidth() * .58f, centerY + 5f * density, paint);
+            canvas.drawText(label, getWidth() * .62f, centerY + 5f * density, paint);
             paint.setAlpha(255);
         }
     }

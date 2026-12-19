@@ -27,7 +27,9 @@ import com.codehub.app.codesu.MainActivity;
 import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.CodesuFragmentHomeBinding;
 import com.codehub.app.codesu.model.AppInfo;
+import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 import com.codehub.app.codesu.util.CapsuleToast;
+import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 
 public class HomeFragment extends Fragment {
 
@@ -49,8 +51,18 @@ public class HomeFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         binding.homeRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         if (App.isFirstRun) {
-            InfoDialog infoDialog = new InfoDialog(getContext());
-            infoDialog.show();
+            new CodeSuDialog(requireContext())
+                    .title("Activa opciones de desarrollador")
+                    .message(
+                            "Para usar CodeService con ADB inalámbrico:\n" +
+                            "1. Abre Ajustes > Información del teléfono.\n" +
+                            "2. Toca 7 veces «Número de compilación».\n" +
+                            "3. Vuelve a Ajustes > Sistema > Opciones de desarrollador y activa Depuración inalámbrica.\n" +
+                            "Después abre CodeSu > CodeService y empareja el teléfono."
+                    )
+                    .primary("Abrir ajustes", () -> CodeSuWirelessAdb.openDeveloperOptions(requireContext()))
+                    .secondary("Ahora no", null)
+                    .show();
             App.isFirstRun = false;
         }
     }
@@ -114,27 +126,25 @@ public class HomeFragment extends Fragment {
                 binding.refreshLayout.setRefreshing(false);
             }
         });
-        binding.killAllBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                CapsuleToast capsuleToast = CapsuleToast.showLoading(getActivity(), "Cerrando apps");
-                homeViewModel.onKillAllAppsClicked(new HomeViewModel.OnResultListener() {
-                    @Override
-                    public void onKillSuccessfully(int count) {
-                        if (count == 1)
-                            capsuleToast.updateSuccess("1 app is dead");
-                        else
-                            capsuleToast.updateSuccess(count + " apps are dead");
-                    }
+        binding.killAllBtn.setLabel("Desliza para cerrar apps");
+        binding.killAllBtn.setOnSlideCompleteListener(() -> {
+            CapsuleToast capsuleToast = CapsuleToast.showLoading(getActivity(), "Cerrando apps");
+            homeViewModel.onKillAllAppsClicked(new HomeViewModel.OnResultListener() {
+                @Override
+                public void onKillSuccessfully(int count) {
+                    if (count == 1)
+                        capsuleToast.updateSuccess("1 app cerrada");
+                    else
+                        capsuleToast.updateSuccess(count + " apps cerradas");
+                }
 
-                    @Override
-                    public void onKillFailed() {
-                        capsuleToast.updateError("Failed");
-                        InfoDialog infoDialog = new InfoDialog(getContext());
-                        infoDialog.show();
-                    }
-                });
-            }
+                @Override
+                public void onKillFailed() {
+                    capsuleToast.updateError("No se pudo cerrar");
+                    InfoDialog infoDialog = new InfoDialog(getContext());
+                    infoDialog.show();
+                }
+            });
         });
 
         searchEditText.addTextChangedListener(new TextWatcher() {

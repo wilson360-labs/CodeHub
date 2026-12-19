@@ -91,7 +91,7 @@ fun HomeScreen(ui: UiState, actions: HomeActions) {
             SlideToAction(tr("Desliza para detener", "Slide to stop"), actions.stop)
         } else {
             SlideToAction(
-                text = if (ui.cleaning) (ui.progress ?: tr("Limpiando…", "Cleaning…")) else tr("Desliza para limpiar caché", "Slide to clean cache"),
+                text = if (ui.cleaning) (ui.progress ?: tr("Limpiando…", "Cleaning…")) else tr("Desliza para limpiar", "Slide to clean"),
                 onComplete = actions.clean,
                 enabled = !ui.cleaning,
             )
