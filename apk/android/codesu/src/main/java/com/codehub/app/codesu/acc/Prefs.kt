@@ -77,38 +77,6 @@ class Prefs(context: Context) {
         get() = sp.getString("last_log", "") ?: ""
         set(v) { sp.edit().putString("last_log", v).apply() }
 
-    /** Check GitHub for new releases about once a day. */
-    var updateCheck: Boolean
-        get() = sp.getBoolean("update_check", true)
-        set(v) { sp.edit().putBoolean("update_check", v).apply() }
-
-    val lastUpdateCheck: Long get() = sp.getLong("update_last_check", 0L)
-    val updateVersion: String? get() = sp.getString("update_version", null)
-    val updatePage: String? get() = sp.getString("update_page", null)
-    val updateApk: String? get() = sp.getString("update_apk", null)
-    val updateNotes: String get() = sp.getString("update_notes", "") ?: ""
-    val updateError: String? get() = sp.getString("update_error", null)
-
-    /** The version we already sent a notification for, so each release notifies once. */
-    var notifiedVersion: String?
-        get() = sp.getString("update_notified", null)
-        set(v) { sp.edit().putString("update_notified", v).apply() }
-
-    fun saveUpdateResult(r: UpdateResult) {
-        val e = sp.edit().putLong("update_last_check", System.currentTimeMillis())
-        when (r) {
-            is UpdateResult.Available -> e
-                .putString("update_version", r.info.version).putString("update_page", r.info.pageUrl)
-                .putString("update_apk", r.info.apkUrl).putString("update_notes", r.info.notes)
-                .remove("update_error")
-            UpdateResult.UpToDate -> e
-                .remove("update_version").remove("update_page").remove("update_apk").remove("update_notes")
-                .remove("update_error")
-            is UpdateResult.Failed -> e.putString("update_error", r.message) // keep any known update
-        }
-        e.apply()
-    }
-
     val lastError: String? get() = sp.getString("last_error", null)
 
     /** Cache still left after the last clean, -1 if unknown. */

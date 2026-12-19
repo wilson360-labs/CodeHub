@@ -1,34 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Rampa cálida de tierra: arena, salvia y terracota. -->
-    <color name="codesu_accent_soft">#FFEAD7C8</color>
-    <color name="codesu_accent">#FFB85C3C</color>
-    <color name="codesu_accent_dark">#FF8F452B</color>
-    <color name="codesu_accent_text">#FF8F452B</color>
+    <!-- Rampa roja sobria: bordes finos, superficies claras y verde para servicios activos. -->
+    <color name="codesu_accent_soft">#FFF1EDEC</color>
+    <color name="codesu_accent">#FFC62828</color>
+    <color name="codesu_accent_dark">#FF9E1B1B</color>
+    <color name="codesu_accent_text">#FFB71C1C</color>
     <color name="codesu_on_accent">#FFFFFFFF</color>
-    <color name="codesu_sage">#FF6F8F72</color>
-    <color name="codesu_background">#FFF3EADD</color>
-    <color name="codesu_surface">#FFFBF6ED</color>
-    <color name="codesu_text_primary">#FF2E241C</color>
-    <color name="codesu_text_secondary">#FF6E5D4B</color>
-    <color name="codesu_text_muted">#FF6F6152</color>
-    <color name="codesu_result_surface">#FFF6EEDF</color>
-    <color name="codesu_selected_surface">#FFEAD7C8</color>
-    <color name="codesu_border">#142E241C</color>
-    <color name="codesu_error">#FF9A3B34</color>
-    <color name="codesu_badge_system">#FF9A3B34</color>
-    <color name="codesu_badge_recommended">#FF6F8F72</color>
-    <color name="codesu_service_active">#FF168A4A</color>
-    <color name="codesu_badge_advanced">#FFB85C3C</color>
-    <color name="codesu_badge_expert">#FF8F452B</color>
-    <color name="codesu_badge_disabled">#FF6F6152</color>
-    <color name="codesu_badge_removed">#FF8E4B45</color>
-    <color name="codesu_badge_system_bg">#FFF6EEDF</color>
-    <color name="codesu_badge_recommended_bg">#FFF6EEDF</color>
-    <color name="codesu_badge_advanced_bg">#FFF6EEDF</color>
-    <color name="codesu_badge_expert_bg">#FFF6EEDF</color>
-    <color name="codesu_badge_disabled_bg">#FFF6EEDF</color>
-    <color name="codesu_badge_removed_bg">#FFF6EEDF</color>
+    <color name="codesu_sage">#FF2F7D4F</color>
+    <color name="codesu_background">#FFF8F7F7</color>
+    <color name="codesu_surface">#FFFFFFFF</color>
+    <color name="codesu_text_primary">#FF20181A</color>
+    <color name="codesu_text_secondary">#FF5C4A4D</color>
+    <color name="codesu_text_muted">#FF5F5558</color>
+    <color name="codesu_result_surface">#FFF4F1F1</color>
+    <color name="codesu_selected_surface">#FFF0ECEC</color>
+    <color name="codesu_border">#14201515</color>
+    <color name="codesu_error">#FFB3261E</color>
+    <color name="codesu_badge_system">#FFB3261E</color>
+    <color name="codesu_badge_recommended">#FF2F7D4F</color>
+    <color name="codesu_service_active">#FF0F6E3C</color>
+    <color name="codesu_badge_advanced">#FFC62828</color>
+    <color name="codesu_badge_expert">#FF9E1B1B</color>
+    <color name="codesu_badge_disabled">#FF5F5558</color>
+    <color name="codesu_badge_removed">#FFB3261E</color>
+    <color name="codesu_badge_system_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_recommended_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_advanced_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_expert_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_disabled_bg">#FFF4F1F1</color>
+    <color name="codesu_badge_removed_bg">#FFF4F1F1</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

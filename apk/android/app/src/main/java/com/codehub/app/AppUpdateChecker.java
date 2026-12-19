@@ -101,6 +101,12 @@ public class AppUpdateChecker {
         });
     }
 
+    /** Version ya detectada como nueva, para el resumen de Inicio. */
+    public static String cachedAvailableVersion(final Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(PREF_AVAILABLE_VERSION, null);
+    }
+
     /**
      * Chequeo de diagnostico: devuelve un JSON con el estado (sin throttle,
      * sin dialogo). Usado por el boton "Verificar actualizacion".

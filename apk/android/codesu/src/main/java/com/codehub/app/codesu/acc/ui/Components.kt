@@ -288,7 +288,8 @@ fun SlideToAction(
             maxLines = 1,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .padding(start = 52.dp, end = 12.dp)
+                .fillMaxWidth()
+                .padding(start = thumbSize + edge * 2f, end = edge)
                 .alpha(if (armed) 1f else labelAlpha)
                 .graphicsLayer(alpha = .99f)
                 .drawWithContent {
@@ -312,31 +313,19 @@ fun SlideToAction(
                 .background(if (enabled) c.surface else c.bg),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(19.dp)) {
-                val strokeWidth = 2.2.dp.toPx()
-                val iconColor = if (enabled) c.acc else c.mute
-                if (check < 1f) {
-                    for (index in 0..1) {
-                        val x = size.width * (.12f + index * .38f)
-                        val path = Path().apply {
-                            moveTo(x, size.height * .22f)
-                            lineTo(x + size.width * .26f, size.height * .5f)
-                            lineTo(x, size.height * .78f)
-                        }
-                        drawPath(
-                            path, iconColor.copy(alpha = 1f - check),
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                        )
-                    }
-                }
+            Canvas(Modifier.size(16.dp)) {
+                val dot = 3.dp.toPx()
+                val idle = if (enabled) c.acc else c.mute
+                if (check < 1f) drawCircle(idle.copy(alpha = 1f - check), radius = dot)
                 if (check > 0f) {
+                    val strokeWidth = 2.2.dp.toPx()
                     val path = Path().apply {
                         moveTo(size.width * .12f, size.height * .52f)
                         lineTo(size.width * .44f, size.height * .78f)
                         lineTo(size.width * .88f, size.height * .24f)
                     }
                     drawPath(
-                        path, iconColor.copy(alpha = check),
+                        path, idle.copy(alpha = check),
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }

@@ -51,10 +51,7 @@ class AccCacheCleanerFragment : Fragment() {
                             openAccessibility = { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                             openShizuku = ::openCodeService,
                             getShizuku = ::openCodeService,
-                            openUrl = { url -> if (url.startsWith("https://")) openSettings(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
                         ),
-                        initialScreen = arguments?.getString("acc_screen") ?: "home",
-                        onExit = { runCatching { findNavController().navigateUp() } },
                     )
                 }
             }

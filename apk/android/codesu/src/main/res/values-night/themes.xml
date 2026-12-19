@@ -4,7 +4,7 @@
         <!-- Primary brand color. -->
         <item name="colorPrimary">@color/codesu_accent</item>
         <item name="colorPrimaryVariant">@color/codesu_accent_dark</item>
-        <item name="colorOnPrimary">@color/codesu_background</item>
+        <item name="colorOnPrimary">@color/codesu_on_accent</item>
         <!-- Secondary brand color. -->
         <item name="colorSecondary">@color/codesu_sage</item>
         <item name="colorSecondaryVariant">@color/codesu_sage</item>

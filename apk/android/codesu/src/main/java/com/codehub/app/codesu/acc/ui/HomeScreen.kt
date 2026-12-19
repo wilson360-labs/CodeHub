@@ -140,13 +140,18 @@ fun HomeScreen(ui: UiState, actions: HomeActions) {
 @Composable
 private fun StatusChip(label: String?) {
     val c = Acc.colors
+    val live = label != null
     Row(
         Modifier.clip(RoundedCornerShape(99.dp)).background(c.surface).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (label != null) c.acc else c.mute))
-        Text(label ?: tr("Sin conexión", "Not connected"), style = AccType.smallMedium, color = c.ink)
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) c.ok else c.mute))
+        Text(
+            label ?: tr("Sin conexión", "Not connected"),
+            style = AccType.smallMedium,
+            color = if (live) c.ok else c.mute,
+        )
     }
 }
 

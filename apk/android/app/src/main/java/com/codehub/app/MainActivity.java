@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
             @Override public void onOpenProfile() { openNativeProfile(); }
             @Override public void onOpenWeather() { openNativeWeather(); }
             @Override public void onOpenCodeSu() { openNativeCodeSu(); }
-            @Override public void onOpenUpdates() { openAccUpdates(); }
+            @Override public void onOpenUpdates() { openUpdates(); }
             @Override public void onEditShortcuts() { showShortcutEditor(); }
             @Override public void onManagePrivacyVpn(boolean start) {
                 if (start) {
@@ -1628,15 +1628,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Abre la pantalla de Actualizaciones dentro del módulo CodeSu (cache). */
-    private void openAccUpdates() {
+    /** Comprueba releases desde CodeHub, sin entrar en CodeSu. */
+    private void openUpdates() {
         try {
-            Intent intent = new Intent(this, com.codehub.app.codesu.MainActivity.class);
-            intent.putExtra("acc_screen", "updates");
-            startActivity(intent);
+            AppUpdateChecker.checkNow(this);
         } catch (Exception e) {
-            android.util.Log.e("CodeHub", "No se pudo abrir Actualizaciones", e);
-            android.widget.Toast.makeText(this, "Actualizaciones no pudo iniciarse.", android.widget.Toast.LENGTH_SHORT).show();
+            crashLog("updates", e);
+            android.widget.Toast.makeText(this, "No se pudo comprobar Actualizaciones.", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 

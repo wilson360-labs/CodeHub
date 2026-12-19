@@ -89,48 +89,44 @@ public final class CodeSuSlideActionView extends View {
         rect.set(.5f, .5f, getWidth() - .5f, h - .5f);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
+        float centerY = h / 2f;
+        float labelAlpha = 1f - Math.min(1f, fraction / .22f);
+        if (labelAlpha > 0f) {
+            paint.setStyle(Paint.Style.FILL);
+            int labelBaseAlpha = on ? 255 : 190;
+            paint.setColor(color(R.color.codesu_text_primary, labelBaseAlpha));
+            paint.setAlpha((int) (labelBaseAlpha * labelAlpha));
+            paint.setTextSize(14f * density);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            canvas.drawText(label, getWidth() / 2f + thumbRadius + side, centerY + 5f * density, paint);
+            paint.setAlpha(255);
+        }
+
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x26000000);
-        canvas.drawCircle(cx, h / 2f + .6f * density, thumbRadius, paint);
+        canvas.drawCircle(cx, centerY + .6f * density, thumbRadius, paint);
         paint.setColor(thumb);
-        canvas.drawCircle(cx, h / 2f, thumbRadius, paint);
+        canvas.drawCircle(cx, centerY, thumbRadius, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(density);
         paint.setColor(border);
-        canvas.drawCircle(cx, h / 2f, thumbRadius - .5f * density, paint);
+        canvas.drawCircle(cx, centerY, thumbRadius - .5f * density, paint);
 
         paint.setColor(accent);
-        paint.setStrokeWidth(2.4f * density);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        icon.reset();
-        float centerY = h / 2f;
         if (success) {
+            paint.setStrokeWidth(2.4f * density);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            icon.reset();
             icon.moveTo(cx - 4.5f * density, centerY);
             icon.lineTo(cx - 1f * density, centerY + 3.2f * density);
             icon.lineTo(cx + 5f * density, centerY - 3.8f * density);
             canvas.drawPath(icon, paint);
+            paint.setStyle(Paint.Style.FILL);
         } else {
-            float chevron = 4.2f * density;
-            for (int index = 0; index < 2; index++) {
-                float left = cx - 4f * density + index * 5.5f * density;
-                icon.moveTo(left - chevron * .5f, centerY - chevron);
-                icon.lineTo(left + chevron * .5f, centerY);
-                icon.lineTo(left - chevron * .5f, centerY + chevron);
-            }
-            canvas.drawPath(icon, paint);
-        }
-        paint.setStyle(Paint.Style.FILL);
-
-        float labelAlpha = 1f - Math.min(1f, fraction / .22f);
-        if (labelAlpha > 0f) {
-            paint.setColor(color(R.color.codesu_text_primary, on ? 255 : 190));
-            paint.setAlpha((int) (255f * labelAlpha));
-            paint.setTextSize(14f * density);
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            canvas.drawText(label, getWidth() * .62f, centerY + 5f * density, paint);
-            paint.setAlpha(255);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(cx, centerY, 2.8f * density, paint);
         }
     }
 

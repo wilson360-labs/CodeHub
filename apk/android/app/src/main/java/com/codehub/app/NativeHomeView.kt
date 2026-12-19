@@ -553,7 +553,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         privacyStatus.setTextColor(if (active) accentSecondary else muted)
     }
 
-    /** CodeHub updater entry: opens the Updates screen inside CodeSu's cache module. */
+    /** CodeHub updater entry: checks releases from Inicio, outside CodeSu. */
     private fun buildUpdatesCard(): View = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -580,21 +580,13 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         addView(label("›", 24f, accent, true))
     }
 
-    /** Shows the remote version when an update is published. */
+    /** Shows the remote version already found by CodeHub's own updater. */
     fun refreshUpdateHint() {
         if (!::updatesSubtitle.isInitialized) return
-        var hint = "Buscar una nueva versión de CodeHub"
-        runCatching {
-            val prefs = com.codehub.app.codesu.acc.Prefs(context)
-            val remote = prefs.updateVersion
-            val installed = context.packageManager
-                .getPackageInfo(context.packageName, 0).versionName
-            if (remote != null && installed != null &&
-                com.codehub.app.codesu.acc.Versions.isNewer(remote, installed)) {
-                hint = "CodeHub $remote disponible"
-            }
-        }
-        updatesSubtitle.text = hint
+        val remote = runCatching { AppUpdateChecker.cachedAvailableVersion(context) }.getOrNull()
+        updatesSubtitle.text = if (remote.isNullOrBlank()) {
+            "Buscar una nueva versión de CodeHub"
+        } else "CodeHub $remote disponible"
     }
 
     private fun buildPrivacyCard(): View = LinearLayout(context).apply {

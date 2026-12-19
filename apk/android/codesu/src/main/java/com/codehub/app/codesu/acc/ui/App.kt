@@ -19,19 +19,16 @@ class AppActions(
     val openAccessibility: () -> Unit,
     val openShizuku: () -> Unit,
     val getShizuku: () -> Unit,
-    val openUrl: (String) -> Unit,
 )
 
 @Composable
 fun App(
     vm: MainViewModel,
     actions: AppActions,
-    initialScreen: String = "home",
-    onExit: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
-    var screen by rememberSaveable { mutableStateOf(initialScreen) }
+    var screen by rememberSaveable { mutableStateOf("home") }
 
     val toggleSchedule: (Boolean) -> Unit = { on ->
         vm.setSchedule(on)
@@ -71,13 +68,6 @@ fun App(
                 onChoose = vm::setBackend,
                 onOffAfter = vm::setAccessOffAfter,
                 onBack = { screen = "home" },
-            )
-            "updates" -> UpdatesScreen(
-                ui = ui,
-                onCheck = vm::checkUpdates,
-                onToggle = vm::setUpdateCheck,
-                onOpen = actions.openUrl,
-                onBack = { if (initialScreen == "updates") onExit() else screen = "home" },
             )
             "schedule" -> ScheduleScreen(
                 ui = ui,

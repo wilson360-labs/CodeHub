@@ -3,11 +3,8 @@ package com.codehub.app.codesu.acc
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.core.app.NotificationCompat
@@ -92,32 +89,6 @@ object Notifier {
             r.appsCleaned > 0 -> tr("Limpiadas ${r.appsCleaned} apps", "Cleaned ${r.appsCleaned} apps")
             else -> tr("Listo", "Done")
         }
-
-    fun postUpdate(ctx: Context, info: UpdateInfo) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-        val page = info.pageUrl ?: return
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) nm.createNotificationChannel(
-            NotificationChannel(
-                "acc_updates",
-                tr("Actualizaciones de la app", "App updates"),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            )
-        )
-        val open = PendingIntent.getActivity(
-            ctx, 3, Intent(Intent.ACTION_VIEW, Uri.parse(page)), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val n = NotificationCompat.Builder(ctx, "acc_updates")
-            .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(tr("ACC ${info.version} disponible", "ACC ${info.version} is available"))
-            .setContentText(tr("Toca para ver las novedades y descargarla.", "Tap to see what's new and download it."))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(3, n)
-    }
 
     fun post(ctx: Context, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= 33 &&

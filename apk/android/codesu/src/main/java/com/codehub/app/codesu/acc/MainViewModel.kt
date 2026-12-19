@@ -49,14 +49,6 @@ data class UiState(
     val message: String? = null,
     val canSecure: Boolean = false,
     val version: String = "CodeHub",
-    val updateCheck: Boolean = true,
-    val checkingUpdate: Boolean = false,
-    val updateVersion: String? = null,
-    val updatePage: String? = null,
-    val updateApk: String? = null,
-    val updateNotes: String = "",
-    val updateError: String? = null,
-    val lastUpdateCheck: Long = 0L,
     val accessOffAfter: Boolean = true,
     val repeatMode: String = "daily",
     val customDays: Int = 3,
@@ -119,10 +111,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Shizuku.addBinderReceivedListenerSticky(onBinder)
         Shizuku.addBinderDeadListener(onDead)
         Shizuku.addRequestPermissionResultListener(onPermission)
-
-        UpdateScheduler.apply(ctx)
-        // Look once per launch if the last check is more than half a day old.
-        if (prefs.updateCheck && System.currentTimeMillis() - prefs.lastUpdateCheck > 12 * 3_600_000L) checkUpdates()
     }
 
     override fun onCleared() {
@@ -152,15 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repeatMode = prefs.repeatMode,
         customDays = prefs.customDays,
         canSecure = AccessibilityToggle.canWriteSecure(ctx),
-        updateCheck = prefs.updateCheck,
-        lastUpdateCheck = prefs.lastUpdateCheck,
-        updateError = prefs.updateError,
-        // A stored update only counts while it is still newer than the installed version.
         version = appVersion,
-        updateVersion = prefs.updateVersion?.takeIf { Versions.isNewer(it, appVersion) },
-        updatePage = prefs.updatePage,
-        updateApk = prefs.updateApk,
-        updateNotes = prefs.updateNotes,
     )
 
     private fun notificationsGranted(): Boolean =
@@ -307,32 +287,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.customDays = days
         _ui.update { it.copy(customDays = prefs.customDays) }
         Scheduler.apply(ctx)
-    }
-
-    fun checkUpdates() {
-        if (_ui.value.checkingUpdate) return
-        viewModelScope.launch {
-            _ui.update { it.copy(checkingUpdate = true) }
-            UpdateChecker.check(ctx)
-            _ui.update {
-                it.copy(
-                    checkingUpdate = false,
-                    lastUpdateCheck = prefs.lastUpdateCheck,
-                    updateError = prefs.updateError,
-                    updateVersion = prefs.updateVersion?.takeIf { v -> Versions.isNewer(v, appVersion) },
-                    updatePage = prefs.updatePage,
-                    updateApk = prefs.updateApk,
-                    updateNotes = prefs.updateNotes,
-                )
-            }
-        }
-    }
-
-    fun setUpdateCheck(on: Boolean) {
-        prefs.updateCheck = on
-        _ui.update { it.copy(updateCheck = on) }
-        UpdateScheduler.apply(ctx)
-        if (on) checkUpdates()
     }
 
     fun setA11yAll(on: Boolean) {
