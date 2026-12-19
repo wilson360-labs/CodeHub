@@ -64,6 +64,21 @@ object CodeSuWirelessAdb {
 
     private data class AdbEndpoint(val port: Int)
 
+    /** Keeps TLS-connect discovery active while pairing; Android versions publish this service at different times. */
+    private class AdbMdnsWatcher(context: Context, type: String) {
+        private val endpoint = java.util.concurrent.atomic.AtomicReference<AdbEndpoint?>(null)
+        private val discovered = CountDownLatch(1)
+        private val mdns = AdbMdns(context, type) { _, foundPort ->
+            if (foundPort in 1..65535 && endpoint.compareAndSet(null, AdbEndpoint(foundPort))) {
+                discovered.countDown()
+            }
+        }
+
+        fun start() = mdns.start()
+        fun await(timeoutMs: Long): AdbEndpoint? =
+            if (discovered.await(timeoutMs, TimeUnit.MILLISECONDS)) endpoint.get() else null
+        fun stop() = mdns.stop()
+    }
     class PairedServerStartException(message: String, cause: Throwable) : Exception(message, cause)
 
     @Volatile private var connection: AdbManager? = null
@@ -273,11 +288,13 @@ object CodeSuWirelessAdb {
         val app = context.applicationContext
         val adb = manager(app)
         var pairingCompleted = false
+        val connectWatcher = AdbMdnsWatcher(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT)
         try {
+            // El servicio TLS puede anunciarse antes o después del pairing según la versión de Android.
+            connectWatcher.start()
             progress("Buscando la sesión de emparejamiento de Android…")
             val pairingEndpoint = discover(app, AdbMdns.SERVICE_TYPE_TLS_PAIRING, 20_000)
                 ?: throw IllegalStateException("No se encontró el diálogo de emparejamiento. Déjalo abierto y vuelve a escribir su código.")
-
             progress("Validando el código y creando la identidad ADB de CodeSu…")
             adb.pair(HOST, pairingEndpoint.port, code)
             pairingCompleted = true
@@ -285,8 +302,12 @@ object CodeSuWirelessAdb {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_PAIRED, true).apply()
 
             progress("Conectando con el servicio ADB inalámbrico del teléfono…")
-            val connectEndpoint = findConnectEndpoint(app, adb, DISCOVERY_TIMEOUT_MS)
-                ?: throw IllegalStateException("El emparejamiento se guardó, pero Android no publicó el puerto ADB. Mantén Depuración inalámbrica activa y reintenta.")
+            val announcedEndpoint = connectWatcher.await(3_000L)
+                ?.also { rememberPort(app, it.port) }
+                ?.takeIf { connect(adb, it.port) }
+            val connectEndpoint = announcedEndpoint
+                ?: findConnectEndpoint(app, adb, DISCOVERY_TIMEOUT_MS)
+                ?: throw IllegalStateException("CodeSu no detectó el puerto de conexión ADB. Mantén Depuración inalámbrica activa y vuelve a pulsar Conectar tareas.")
 
             progress("Iniciando el servidor Binder integrado y preparando los permisos…")
             val binderReady = Shizuku.pingBinder()
@@ -347,6 +368,7 @@ object CodeSuWirelessAdb {
             }
             throw error
         } finally {
+            runCatching { connectWatcher.stop() }
             runCatching { adb.disconnect() }
         }
     }
@@ -439,18 +461,12 @@ object CodeSuWirelessAdb {
     }
 
     private fun discover(context: Context, type: String, timeoutMs: Long): AdbEndpoint? {
-        val endpoint = java.util.concurrent.atomic.AtomicReference<AdbEndpoint?>(null)
-        val discovered = CountDownLatch(1)
-        val mdns = AdbMdns(context, type) { _, foundPort ->
-            if (foundPort in 1..65535 && endpoint.compareAndSet(null, AdbEndpoint(foundPort))) {
-                discovered.countDown()
-            }
-        }
-        mdns.start()
+        val watcher = AdbMdnsWatcher(context, type)
+        watcher.start()
         return try {
-            if (discovered.await(timeoutMs, TimeUnit.MILLISECONDS)) endpoint.get() else null
+            watcher.await(timeoutMs)
         } finally {
-            mdns.stop()
+            watcher.stop()
         }
     }
 

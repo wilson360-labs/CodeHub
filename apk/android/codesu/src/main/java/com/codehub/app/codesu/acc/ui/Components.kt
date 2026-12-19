@@ -235,7 +235,7 @@ fun SlideToAction(
                 val side = with(density) { edge.toPx() }
                 val maxOffset = (size.width - thumb - side * 2f).coerceAtLeast(1f)
                 detectDragGestures(
-                    onDragStart = { endHaptic = false },
+                    onDragStart = { endHaptic = false; if (enabled && !armed) dragged = 0f },
                     onDragEnd = {
                         if (enabled && !armed && dragged >= maxOffset * .82f) {
                             dragged = maxOffset
@@ -257,14 +257,12 @@ fun SlideToAction(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val maxOffset = with(density) { (maxWidth - thumbSize - edge * 2f).toPx().coerceAtLeast(1f) }
         val offsetDp = with(density) { smoothOffset.toDp() }
         val fillWidth = with(density) {
             if (smoothOffset <= 1f) 0.dp
             else (smoothOffset + thumbSize.toPx() / 2f).toDp().coerceAtMost(maxWidth)
         }
-        val progress = (smoothOffset / maxOffset).coerceIn(0f, 1f)
-        val labelAlpha = (1f - (progress / .22f)).coerceIn(0f, 1f)
+        val labelAlpha by animateFloatFixed(if (dragged > 0.5f) 0f else 1f, tween(150))
         if (fillWidth > 0.dp) {
             Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(
                 Brush.horizontalGradient(listOf(c.acc.copy(alpha = .80f), smoothColor, c.acc))))

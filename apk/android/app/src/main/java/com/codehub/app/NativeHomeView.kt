@@ -76,8 +76,6 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
     private lateinit var weatherCard: View
     private lateinit var toolsCard: View
     private lateinit var optimizerCard: View
-    private lateinit var updatesCard: View
-    private lateinit var updatesSubtitle: TextView
     private lateinit var privacyCard: View
     private lateinit var privacyStatus: TextView
     private lateinit var forceStopCard: View
@@ -157,9 +155,6 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         }
         addEntranceTarget(content, optimizerCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        updatesCard = buildUpdatesCard()
-        addEntranceTarget(content, updatesCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
-
         privacyCard = buildPrivacyCard()
         addEntranceTarget(content, privacyCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
@@ -189,7 +184,6 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         if (entrancePlayed) return
         entrancePlayed = true
         refreshActivitySummary()
-        refreshUpdateHint()
         homeScroll.alpha = 0f
         homeScroll.translationY = dp(6).toFloat()
         homeScroll.animate()
@@ -553,50 +547,6 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         privacyStatus.setTextColor(if (active) accentSecondary else muted)
     }
 
-    /** CodeHub updater entry: checks releases from Inicio, outside CodeSu. */
-    private fun buildUpdatesCard(): View = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        val card = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFF17191A.toInt(), 0xFF111314.toInt()),
-        ).apply {
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(2), 0xFF52D486.toInt())
-        }
-        background = RippleDrawable(ColorStateList.valueOf(0x3352D486), card, null)
-        elevation = dp(3).toFloat()
-        isClickable = true
-        isFocusable = true
-        contentDescription = "Actualizaciones. Buscar una nueva versión de CodeHub."
-        setOnClickListener { listener.onOpenUpdates() }
-        addView(ImageView(context).apply {
-            setImageResource(com.codehub.app.codesu.R.drawable.ic_acc_refresh)
-            imageTintList = ColorStateList.valueOf(0xFF52D486.toInt())
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(dp(32), dp(32)))
-        val copy = LinearLayout(context).apply {
-            orientation = VERTICAL
-            addView(label("Actualizaciones", 14f, Color.WHITE, true))
-            updatesSubtitle = label("Buscar una nueva versión de CodeHub", 12f, Color.WHITE, false).apply {
-                maxLines = 2
-            }
-            addView(updatesSubtitle, LayoutParams(0, -2, 1f).apply { topMargin = dp(4) })
-        }
-        addView(copy, LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-        addView(label("›", 24f, 0xFF52D486.toInt(), true))
-    }
-
-    /** Shows the remote version already found by CodeHub's own updater. */
-    fun refreshUpdateHint() {
-        if (!::updatesSubtitle.isInitialized) return
-        val remote = runCatching { AppUpdateChecker.cachedAvailableVersion(context) }.getOrNull()
-        updatesSubtitle.text = if (remote.isNullOrBlank()) {
-            "Buscar una nueva versión de CodeHub"
-        } else "CodeHub $remote disponible"
-    }
-
     private fun buildPrivacyCard(): View = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -708,6 +658,16 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
             setOnClickListener { startTour() }
         }
         addView(guideButton, LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
+        val updatesButton = ImageView(context).apply {
+            setImageResource(com.codehub.app.codesu.R.drawable.ic_acc_refresh)
+            imageTintList = ColorStateList.valueOf(sageBright)
+            contentDescription = "Comprobar actualizaciones de CodeHub"
+            background = glassSurface(dp(10))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { listener.onOpenUpdates() }
+        }
+        addView(updatesButton, LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
         profilePill = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER
