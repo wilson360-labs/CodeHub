@@ -44,6 +44,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Conecta el servicio y ejecuta tareas de CodeSu."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -52,6 +53,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:text="Motor de acciones: comprobando"
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -76,6 +78,7 @@
                         android:layout_weight="1"
                         android:accessibilityLiveRegion="polite"
                         android:text="Comprobando CodeService…"
+                        android:textColor="@color/codesu_text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -85,6 +88,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:text="Permisos del motor: comprobando"
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="14sp" />
 
                 <Button
@@ -100,29 +104,28 @@
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="10dp"
                     android:text="Emparejar ADB inalámbrico" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
 
                     <Button
                         android:id="@+id/engine_shizuku_open"
                         style="@style/CodeSuIosButton"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:text="Iniciar servidor con Root" />
 
                     <Button
                         android:id="@+id/engine_shizuku_permission"
                         style="@style/CodeSuIosButton.Secondary"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
+                        android:layout_marginTop="10dp"
                         android:text="Mostrar entrada de código" />
                 </LinearLayout>
 
@@ -131,7 +134,7 @@
                     style="@style/CodeSuIosButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:text="Conectar tareas CodeSu" />
 
                 <Button
@@ -139,7 +142,7 @@
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="10dp"
                     android:text="Ver comando para terminal ADB" />
 
                 <com.codehub.app.codesu.ui.engine.CodeSuSlideActionView
@@ -164,6 +167,7 @@
                     android:layout_height="wrap_content"
                     android:accessibilityLiveRegion="polite"
                     android:text="Desactivado · requiere notificaciones y servidor CodeSu autorizado."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="13sp" />
 
                 <Button
@@ -179,6 +183,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Consulta y revoca permisos concedidos a clientes de CodeService."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="13sp" />
 
                 <Button
@@ -186,6 +191,7 @@
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Actualizar estado" />
 
                 <Button
@@ -193,7 +199,7 @@
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="10dp"
                     android:text="Abrir limpieza y apps" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -201,7 +207,7 @@
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+                    android:layout_marginTop="16dp"
             app:cardCornerRadius="20dp"
             app:cardElevation="2dp">
 
@@ -224,6 +230,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Prepara una sesión usando las apps permitidas en Selección. CodeHub, servicios críticos y juegos quedan protegidos. CodeService usa AIDL cuando está autorizado; los equipos con menos de 4 GB usan cierre suave."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="14sp" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView
@@ -240,6 +247,7 @@
                     android:layout_height="wrap_content"
                     android:accessibilityLiveRegion="polite"
                     android:text="Desactivado. Requiere Acceso de uso y CodeService conectado."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="13sp" />
 
                 <Spinner
@@ -254,6 +262,7 @@
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Actualizar juegos instalados" />
 
                 <TextView
@@ -268,6 +277,7 @@
                     android:id="@+id/engine_game_prepare_slider"
                     android:layout_width="match_parent"
                     android:layout_height="58dp"
+                    android:layout_marginTop="8dp"
                     android:contentDescription="Desliza hasta el final para preparar la sesión de juego" />
 
                 <Button
@@ -275,6 +285,7 @@
                     style="@style/CodeSuIosButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Abrir juego" />
 
                 <ProgressBar
@@ -293,6 +304,7 @@
                     android:layout_marginTop="10dp"
                     android:accessibilityLiveRegion="polite"
                     android:text="No hay tareas ejecutándose."
+                    android:textColor="@color/codesu_text_secondary"
                     android:textSize="14sp" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>

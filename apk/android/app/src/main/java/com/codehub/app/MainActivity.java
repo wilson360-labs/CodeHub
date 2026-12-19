@@ -1631,7 +1631,61 @@ public class MainActivity extends Activity {
     /** Comprueba releases desde CodeHub, sin entrar en CodeSu. */
     private void openUpdates() {
         try {
-            AppUpdateChecker.checkNow(this);
+            LinearLayout content = new LinearLayout(this);
+            content.setGravity(Gravity.CENTER_VERTICAL);
+            content.setOrientation(LinearLayout.HORIZONTAL);
+            int pad = updateDp(20);
+            content.setPadding(pad, pad, pad, pad);
+            android.widget.ProgressBar progress = new android.widget.ProgressBar(this);
+            content.addView(progress, new LinearLayout.LayoutParams(updateDp(28), updateDp(28)));
+            TextView message = new TextView(this);
+            message.setText("Buscando actualizaciones de CodeHub…");
+            message.setTextSize(15);
+            message.setPadding(updateDp(16), 0, 0, 0);
+            content.addView(message, new LinearLayout.LayoutParams(0, -2, 1f));
+            AlertDialog checking = new AlertDialog.Builder(this).setView(content).setCancelable(false).create();
+            checking.show();
+            new Thread(() -> {
+                String status = AppUpdateChecker.checkStatus(this);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (checking.isShowing()) checking.dismiss();
+                    try {
+                        org.json.JSONObject result = new org.json.JSONObject(status);
+                        if (result.optBoolean("ok") && result.optBoolean("hasUpdate")) {
+                            AppUpdateChecker.UpdateInfo previous = pendingAppUpdate;
+                            AppUpdateChecker.checkNow(this, () -> {
+                                if (pendingAppUpdate == previous
+                                        && (updateDialog == null || !updateDialog.isShowing())) {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle("No se pudo abrir la actualización")
+                                            .setMessage("La versión aparece disponible, pero no se pudo cargar su descarga. Reintenta en unos segundos.")
+                                            .setPositiveButton("Cerrar", null)
+                                            .setNegativeButton("Reintentar", (dialog, which) -> openUpdates())
+                                            .show();
+                                }
+                            });
+                            return;
+                        }
+                        String detail = result.optString("message", "No se recibió respuesta del servidor de versiones.");
+                        AlertDialog.Builder resultDialog = new AlertDialog.Builder(this)
+                                .setTitle(result.optBoolean("ok") ? "CodeHub está actualizado" : "No se pudo comprobar")
+                                .setMessage(detail)
+                                .setPositiveButton("Cerrar", null);
+                        if (!result.optBoolean("ok")) {
+                            resultDialog.setNegativeButton("Reintentar", (dialog, which) -> openUpdates());
+                        }
+                        resultDialog.show();
+                    } catch (org.json.JSONException error) {
+                        new AlertDialog.Builder(this)
+                                .setTitle("No se pudo comprobar")
+                                .setMessage("La respuesta del servidor de actualizaciones no se pudo leer.")
+                                .setPositiveButton("Cerrar", null)
+                                .setNegativeButton("Reintentar", (dialog, which) -> openUpdates())
+                                .show();
+                    }
+                });
+            }, "codehub-updates-manual-check").start();
         } catch (Exception e) {
             crashLog("updates", e);
             android.widget.Toast.makeText(this, "No se pudo comprobar Actualizaciones.", android.widget.Toast.LENGTH_SHORT).show();

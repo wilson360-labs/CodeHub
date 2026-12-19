@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -79,13 +81,15 @@ public final class CodeSuSlideActionView extends View {
 
         if (fraction > 0f) {
             rect.set(0f, 0f, cx + thumbRadius, h);
-            paint.setColor(fill);
+            paint.setShader(new LinearGradient(0f, 0f, Math.max(1f, cx + thumbRadius), h,
+                    color(R.color.codesu_accent_dark, on ? 255 : 110), fill, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, radius, radius, paint);
+            paint.setShader(null);
         }
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(density);
-        paint.setColor(border);
+        paint.setColor(color(R.color.codesu_accent_text, on ? 150 : 55));
         rect.set(.5f, .5f, getWidth() - .5f, h - .5f);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
@@ -125,8 +129,18 @@ public final class CodeSuSlideActionView extends View {
             canvas.drawPath(icon, paint);
             paint.setStyle(Paint.Style.FILL);
         } else {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.2f * density);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            icon.reset();
+            icon.moveTo(cx - 4.2f * density, centerY);
+            icon.lineTo(cx + 4.2f * density, centerY);
+            icon.moveTo(cx + .5f * density, centerY - 4f * density);
+            icon.lineTo(cx + 4.5f * density, centerY);
+            icon.lineTo(cx + .5f * density, centerY + 4f * density);
+            canvas.drawPath(icon, paint);
             paint.setStyle(Paint.Style.FILL);
-            canvas.drawCircle(cx, centerY, 2.8f * density, paint);
         }
     }
 

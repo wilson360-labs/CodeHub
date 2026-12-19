@@ -167,6 +167,12 @@ public class AppUpdateChecker {
         checkNow(activity, -1L);
     }
 
+    /** Chequeo manual con finalización en el hilo principal para dar feedback al usuario. */
+    public static void checkNow(final MainActivity activity, final Runnable completion) {
+        checkNow(activity, -1L, completion == null ? null
+                : () -> activity.runOnUiThread(completion));
+    }
+
     private static void checkNow(final MainActivity activity, final long knownMinimumCode) {
         checkNow(activity, knownMinimumCode, null);
     }

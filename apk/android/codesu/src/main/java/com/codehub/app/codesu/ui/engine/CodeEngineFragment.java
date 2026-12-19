@@ -423,6 +423,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGameAuto.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
         binding.engineGameAutoStatus.setText("Conectando CodeService AIDL…");
+        binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
             boolean connected = ShizukuPlusUtils.startCodeSuService();
@@ -466,6 +467,9 @@ public class CodeEngineFragment extends Fragment {
                     : service ? "Activo · CodeService AIDL conectado · Selection y exclusiones respetadas."
                     : "Activo · CodeService enlazará su AIDL al ejecutar la tarea.")
                 : "Desactivado · requiere Acceso de uso, notificaciones y CodeService autorizado.");
+        binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(),
+                enabled && usage && server ? R.color.codesu_service_active
+                        : enabled ? R.color.codesu_accent_text : R.color.codesu_text_secondary));
     }
 
     private void onKeepAliveChanged(boolean enabled) {
@@ -490,6 +494,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineCodeserviceKeepAlive.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
         binding.engineCodeserviceKeepAliveStatus.setText("Conectando CodeService AIDL…");
+        binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         new Thread(() -> {
             boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
                     || CodeSuEmbeddedServer.ensureStarted(appContext, true);
@@ -538,7 +543,8 @@ public class CodeEngineFragment extends Fragment {
                 : connected ? "En línea · AIDL conectado; se reconecta si el enlace se pierde."
                 : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");
         binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(),
-                enabled && authorized && connected ? R.color.codesu_service_active : R.color.codesu_accent_text));
+                !enabled ? R.color.codesu_text_secondary
+                        : authorized && connected ? R.color.codesu_service_active : R.color.codesu_accent_text));
     }
 
     private static final class PrivilegedClient {
@@ -567,6 +573,7 @@ public class CodeEngineFragment extends Fragment {
             return;
         }
         binding.enginePrivilegedAppsStatus.setText("Consultando permisos guardados…");
+        binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         binding.enginePrivilegedApps.setEnabled(false);
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -607,9 +614,12 @@ public class CodeEngineFragment extends Fragment {
                 binding.enginePrivilegedApps.setEnabled(true);
                 if (!errorText.isEmpty()) {
                     binding.enginePrivilegedAppsStatus.setText("No se pudo leer la lista: " + errorText);
+                    binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_error));
                     return;
                 }
                 binding.enginePrivilegedAppsStatus.setText(result.size() + " UID(s) con permiso persistente de CodeService.");
+                binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(),
+                        result.isEmpty() ? R.color.codesu_text_secondary : R.color.codesu_service_active));
                 showPrivilegedAppsDialog(result);
             });
         }, "codesu-privileged-client-list").start();
@@ -678,10 +688,12 @@ public class CodeEngineFragment extends Fragment {
                         if (binding == null || !isAdded()) return;
                         if (errorText.isEmpty()) {
                             binding.enginePrivilegedAppsStatus.setText("Acceso revocado para " + client.label + ".");
+                            binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
                             showResult("Se revocó el acceso persistente de " + client.label + ".");
                             showPrivilegedApps();
                         } else {
                             binding.enginePrivilegedAppsStatus.setText("No se pudo revocar el acceso: " + errorText);
+                            binding.enginePrivilegedAppsStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_error));
                         }
                     });
                 }, "codesu-revoke-client").start())
@@ -769,6 +781,19 @@ public class CodeEngineFragment extends Fragment {
         TextView result = binding.engineResult;
         result.animate().cancel();
         result.setText(message);
+        String normalized = message == null ? "" : message.toLowerCase(java.util.Locale.ROOT);
+        int color = normalized.contains("error") || normalized.contains("no se pudo")
+                || normalized.contains("no conectó") || normalized.contains("no conecto")
+                || normalized.contains("falló") || normalized.contains("fallo")
+                ? R.color.codesu_error
+                : normalized.contains("activo") || normalized.contains("iniciado")
+                || normalized.contains("conectado") || normalized.contains("en línea")
+                || normalized.contains("en linea") || normalized.contains("preparación enviada")
+                || normalized.contains("preparacion enviada") || normalized.contains("revocó")
+                || normalized.contains("revoco") || normalized.contains("detenido")
+                ? R.color.codesu_service_active
+                : R.color.codesu_text_secondary;
+        result.setTextColor(ContextCompat.getColor(requireContext(), color));
         result.setAlpha(0.72f);
         result.setTranslationY(4f * getResources().getDisplayMetrics().density);
         result.animate().alpha(1f).translationY(0f).setDuration(180L).start();

@@ -197,7 +197,7 @@ fun AccSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?) {
     }
 }
 
-/** One-shot slider confirmation. Track quiet, thumb deliberate, check morph on commit. */
+/** One-shot slider confirmation. Flat track, native arrow knob, check morph on commit. */
 @Composable
 fun SlideToAction(
     text: String,
@@ -221,7 +221,8 @@ fun SlideToAction(
     BoxWithConstraints(
         modifier.fillMaxWidth().height(height).clip(CircleShape)
             .background(if (enabled) c.surface else c.bg)
-            .border(1.dp, c.mute.copy(alpha = .18f), CircleShape)
+            .border(1.25.dp, Brush.horizontalGradient(
+                listOf(c.acc.copy(alpha = .48f), c.acc.copy(alpha = .95f), c.acc.copy(alpha = .48f))), CircleShape)
             .semantics {
                 role = Role.Button
                 contentDescription = text
@@ -259,19 +260,15 @@ fun SlideToAction(
         val maxOffset = with(density) { (maxWidth - thumbSize - edge * 2f).toPx().coerceAtLeast(1f) }
         val offsetDp = with(density) { smoothOffset.toDp() }
         val fillWidth = with(density) {
-            (smoothOffset + thumbSize.toPx() + edge.toPx()).toDp().coerceAtMost(maxWidth)
+            if (smoothOffset <= 1f) 0.dp
+            else (smoothOffset + thumbSize.toPx() / 2f).toDp().coerceAtMost(maxWidth)
         }
         val progress = (smoothOffset / maxOffset).coerceIn(0f, 1f)
-        val labelAlpha = (1f - progress / .22f).coerceAtLeast(0f)
-        var shine by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(enabled, armed) {
-            if (!enabled || armed) {
-                shine = 0f
-                return@LaunchedEffect
-            }
-            while (true) withFrameNanos { shine = (it % 1_800_000_000L) / 1_800_000_000f }
+        val labelAlpha = (1f - (progress / .45f)).coerceIn(0f, 1f)
+        if (fillWidth > 0.dp) {
+            Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(
+                Brush.horizontalGradient(listOf(c.acc.copy(alpha = .80f), smoothColor, c.acc))))
         }
-        Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(smoothColor))
         LaunchedEffect(armed) {
             if (armed) {
                 delay(140)
@@ -284,48 +281,49 @@ fun SlideToAction(
         Text(
             if (armed) tr("Listo", "Done") else text,
             style = AccType.button,
-            color = if (enabled && progress >= .24f) c.onAcc else if (enabled) c.ink else c.ink.copy(alpha = .72f),
+            color = if (!enabled) c.mute else c.ink,
             maxLines = 1,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = thumbSize + edge * 2f, end = edge)
-                .alpha(if (armed) 1f else labelAlpha)
-                .graphicsLayer(alpha = .99f)
-                .drawWithContent {
-                    drawContent()
-                    if (enabled && !armed && shine > 0f && progress < .06f) {
-                        val x = size.width * (shine * 2.2f - .6f)
-                        drawRect(
-                            Brush.horizontalGradient(
-                                listOf(Color.Transparent, Color.White.copy(alpha = .55f), Color.Transparent),
-                                startX = x - size.width * .25f, endX = x + size.width * .25f,
-                            ),
-                            blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
-                        )
-                    }
-                },
+                .padding(
+                    start = if (armed) 0.dp else thumbSize + edge * 2f + offsetDp,
+                    end = edge,
+                )
+                .alpha(if (armed) 1f else labelAlpha),
         )
         Box(
             Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }
-                .padding(start = edge).size(thumbSize).shadow(4.dp, CircleShape)
+                .padding(start = edge).size(thumbSize)
                 .clip(CircleShape)
-                .background(if (enabled) c.surface else c.bg),
+                .background(if (enabled) Color.White else c.surface)
+                .border(1.dp, if (enabled) c.acc.copy(alpha = .35f) else c.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(16.dp)) {
-                val dot = 3.dp.toPx()
-                val idle = if (enabled) c.acc else c.mute
-                if (check < 1f) drawCircle(idle.copy(alpha = 1f - check), radius = dot)
+            Canvas(Modifier.size(20.dp)) {
+                val iconColor = if (enabled) c.acc else c.mute
+                val strokeWidth = 2.4.dp.toPx()
+                if (check < 1f) {
+                    val arrow = Path().apply {
+                        moveTo(size.width * .14f, size.height * .5f)
+                        lineTo(size.width * .8f, size.height * .5f)
+                        moveTo(size.width * .56f, size.height * .24f)
+                        lineTo(size.width * .84f, size.height * .5f)
+                        lineTo(size.width * .56f, size.height * .76f)
+                    }
+                    drawPath(
+                        arrow, iconColor.copy(alpha = 1f - check),
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
                 if (check > 0f) {
-                    val strokeWidth = 2.2.dp.toPx()
-                    val path = Path().apply {
+                    val done = Path().apply {
                         moveTo(size.width * .12f, size.height * .52f)
                         lineTo(size.width * .44f, size.height * .78f)
                         lineTo(size.width * .88f, size.height * .24f)
                     }
                     drawPath(
-                        path, idle.copy(alpha = check),
+                        done, iconColor.copy(alpha = check),
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
@@ -403,8 +401,9 @@ fun PrimaryButton(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (!ghost && enabled) Modifier.shadow(3.dp, shape) else Modifier)
             .clip(shape)
-            .background(bg)
-            .then(if (ghost) Modifier.border(1.dp, c.line, shape) else Modifier)
+            .then(if (ghost) Modifier.background(bg) else Modifier.background(
+                Brush.horizontalGradient(listOf(c.acc, c.acc.copy(red = (c.acc.red * .78f).coerceIn(0f, 1f))), 0f, 720f), shape))
+            .then(Modifier.border(1.dp, if (ghost) c.line else c.acc.copy(alpha = .75f), shape))
             .clickable(
                 enabled = enabled || ghost,
                 role = Role.Button,
@@ -434,8 +433,9 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .height(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .background(if (ghost) Color.Transparent else c.acc)
-            .then(if (ghost) Modifier.border(1.dp, c.line, shape) else Modifier)
+            .then(if (ghost) Modifier.background(Color.Transparent) else Modifier.background(
+                Brush.horizontalGradient(listOf(c.acc, c.acc.copy(red = (c.acc.red * .78f).coerceIn(0f, 1f))), 0f, 560f), shape))
+            .then(Modifier.border(1.dp, if (ghost) c.line else c.acc.copy(alpha = .75f), shape))
             .clickable(
                 role = Role.Button,
                 interactionSource = src,
