@@ -314,12 +314,13 @@ public class AutoKillService extends Service {
                 }
                 if (codeServiceBindInProgress) return;
                 codeServiceBindInProgress = true;
-                updateKeepAliveStatus("CodeService reconectando…");
+                boolean serverReady = CodeSuEmbeddedServer.isAuthorized();
+                updateKeepAliveStatus(serverReady ? "CodeService reconectando…" : "CodeService en espera · ADB no se abrirá en segundo plano");
                 new Thread(() -> {
-                    boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
-                            || CodeSuEmbeddedServer.ensureStarted(getApplicationContext());
+                    // Keep-alive may rebind AIDL, but never reopen wireless ADB in the background.
+                    // Android posts a developer notification for each ADB reconnect; retry is user-driven.
                     boolean connected = serverReady && ShizukuPlusUtils.startCodeSuService();
-                    String error = ShizukuPlusUtils.getLastServiceError();
+                    String error = serverReady ? ShizukuPlusUtils.getLastServiceError() : "";
                     handler.post(() -> {
                         codeServiceBindInProgress = false;
                         if (serviceDestroyed || !CodeEngine.isCodeServiceKeepAliveEnabled(AutoKillService.this)) return;
@@ -327,11 +328,11 @@ public class AutoKillService extends Service {
                                 ? "CodeService en línea · AIDL conectado"
                                 : !error.isEmpty() ? "CodeService fuera de línea · " + error
                                 : CodeSuWirelessAdb.isPaired(getApplicationContext())
-                                ? "CodeService fuera de línea · ADB guardado no responde; revisa Depuración inalámbrica"
+                                ? "CodeService fuera de línea · vuelve a conectar desde CodeSu cuando quieras reactivarlo"
                                 : CodeSuEmbeddedServer.isRootAutostartEnabled(getApplicationContext())
                                 ? "CodeService fuera de línea · Root no respondió; revisa el permiso del gestor Root"
                                 : "CodeService fuera de línea · inicia Root o empareja ADB");
-                        if (codeServiceMonitorRunnable != null) handler.postDelayed(this, connected ? 15_000L : 30_000L);
+                        if (codeServiceMonitorRunnable != null) handler.postDelayed(this, connected ? 15_000L : 60_000L);
                     });
                 }, "codeservice-keepalive-bind").start();
             }

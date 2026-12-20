@@ -288,7 +288,8 @@ fun SlideToAction(
                 .alpha(if (armed) 1f else labelAlpha),
         )
         Box(
-            Modifier.offset { IntOffset(offsetDp.roundToPx(), 0) }
+            Modifier.align(Alignment.CenterStart)
+                .offset { IntOffset(offsetDp.roundToPx(), 0) }
                 .padding(start = edge).size(thumbSize)
                 .clip(CircleShape)
                 .background(if (enabled) Color.White else c.surface)
