@@ -178,7 +178,6 @@ class NativeStoreActivity : Activity() {
         if (wantedCategory.isNotBlank()) {
             selectedPlatform = "Android"
             category = wantedCategory
-            showPlatformLanding = false
             intent.removeExtra("category")
             if (::favoritesButton.isInitialized) { renderControls(); renderChips(); render() }
         }
