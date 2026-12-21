@@ -32,6 +32,7 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.databinding.FragmentCodeEngineBinding;
 import com.codehub.app.codesu.util.GameList;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
+import com.codehub.app.codesu.util.CodeSuServerProfile;
 import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.CacheCleaner;
 import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
@@ -83,6 +84,7 @@ public class CodeEngineFragment extends Fragment {
             androidx.navigation.Navigation.findNavController(v)
                     .navigate(R.id.navigation_code_service_guide);
         });
+        binding.engineSamsungRootGuide.setOnClickListener(v -> showSamsungRootGuide());
         binding.engineShizukuOpen.setOnClickListener(v -> startEmbeddedRootServer());
         binding.engineShizukuPermission.setOnClickListener(v -> showPairingCodeEntry());
         binding.engineStart.setOnClickListener(v -> startSelectedEngine());
@@ -92,6 +94,8 @@ public class CodeEngineFragment extends Fragment {
             if (!taskRunning) stopEmbeddedServer();
         });
         binding.engineConnectionRefresh.setOnClickListener(v -> refreshConnection());
+        binding.engineReviveServer.setOnClickListener(v -> reviveSavedServer());
+        binding.engineDeveloperOptions.setOnClickListener(v -> CodeSuWirelessAdb.openDeveloperOptions(requireContext()));
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
         binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
         binding.engineGamePrepareSlider.setOnSlideCompleteListener(() -> {
@@ -241,6 +245,64 @@ public class CodeEngineFragment extends Fragment {
                 showResult(result);
             });
         }, "codesu-embedded-server-root").start();
+    }
+
+    private void reviveSavedServer() {
+        if (!isAdded() || binding == null) return;
+        android.content.Context appContext = requireContext().getApplicationContext();
+        binding.engineReviveServer.setEnabled(false);
+        binding.engineProgress.setVisibility(View.VISIBLE);
+        binding.engineShizukuStatus.setText("Reviviendo servidor guardado...");
+        binding.engineShizukuStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
+        new Thread(() -> {
+            boolean ok = CodeSuEmbeddedServer.ensureStarted(appContext, true);
+            if (!ok && CodeSuWirelessAdb.isPaired(appContext)) {
+                ok = CodeSuWirelessAdb.reconnectAndStartServer(appContext, false);
+            }
+            String result = ok
+                    ? "Servidor CodeService recuperado. Verificando conexión AIDL..."
+                    : (CodeSuWirelessAdb.isPaired(appContext)
+                        ? "No se pudo revivir por ADB. Activa WiFi + Depuración inalámbrica y vuelve a intentar."
+                        : "No hay servidor guardado. Inicia con Root o empareja ADB una vez.");
+            boolean finalOk = ok;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!isAdded() || binding == null) return;
+                binding.engineProgress.setVisibility(View.GONE);
+                binding.engineReviveServer.setEnabled(true);
+                if (finalOk) {
+                    ShizukuPlusUtils.startCodeSuService();
+                }
+                refreshConnection();
+                showResult(result);
+            });
+        }, "codesu-revive-server").start();
+    }
+
+    private void showSamsungRootGuide() {
+        if (!isAdded()) return;
+        String msg = "Guía manual (sin integrar exploit en CodeHub)\n\n" +
+                "1) Objetivo: obtener una sesión temporal con permisos elevados en Samsung compatible y luego iniciar CodeService.\n" +
+                "2) Descarga herramientas desde CodeHub Store > Herramientas ADB / fuentes oficiales (ej. aShell You, Shizuku). Usa solo herramientas confiables para tu modelo.\n" +
+                "3) Activa Opciones de desarrollador y Depuración USB/inalámbrica según el método que uses.\n" +
+                "4) Sigue la guía del método temporal para tu modelo Samsung (PC + cable). Cuando tengas shell con privilegios, ejecuta el inicio de servidor CodeService.\n" +
+                "5) Vuelve a CodeSu y pulsa \"Revivir servidor guardado\" o \"Conectar tareas CodeSu\".\n" +
+                "6) Activa \"Mantener CodeService conectado\" para que CodeHub guarde el perfil y lo recupere automáticamente.\n\n" +
+                "Importante: el root temporal se pierde al reiniciar. CodeHub guardará el perfil; tras reinicio necesitarás repetir el método temporal y luego tocar Revivir servidor. Con ADB inalámbrico guardado, revive solo con WiFi + depuración inalámbrica activa. No uses métodos desconocidos: riesgo de brick/seguridad.";
+        new CodeSuDialog(requireContext())
+                .title("Root temporal Samsung (manual)")
+                .message(msg)
+                .primary("Entendido", null)
+                .secondary("Abrir Store", () -> {
+                    try {
+                        android.content.Intent i = new android.content.Intent();
+                        i.setClassName(requireContext(), "com.codehub.app.NativeStoreActivity");
+                        i.putExtra("category", "Herramientas ADB");
+                        startActivity(i);
+                    } catch (Throwable ignored) {
+                        showResult("Abre CodeHub Store y busca Herramientas ADB.");
+                    }
+                })
+                .show();
     }
 
     private void showAdbStartCommand() {
@@ -422,8 +484,7 @@ public class CodeEngineFragment extends Fragment {
         }
         binding.engineGameAuto.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
-        binding.engineGameAutoStatus.setText("Conectando CodeService AIDL…");
-        binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
+        binding.engineGameAutoStatus.setText("Conectando CodeService AIDL..."); binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         android.content.Context appContext = requireContext().getApplicationContext();
         new Thread(() -> {
             boolean connected = ShizukuPlusUtils.startCodeSuService();
@@ -475,10 +536,12 @@ public class CodeEngineFragment extends Fragment {
     private void onKeepAliveChanged(boolean enabled) {
         if (!enabled) {
             CodeEngine.setCodeServiceKeepAliveEnabled(requireContext(), false);
+            CodeSuServerProfile.setKeepAliveWanted(requireContext(), false);
             renderKeepAliveState();
             showResult("La conexión persistente de CodeService se detuvo.");
             return;
         }
+        CodeSuServerProfile.setKeepAliveWanted(requireContext(), true);
         setKeepAliveToggle(false);
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                 requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -493,8 +556,7 @@ public class CodeEngineFragment extends Fragment {
         android.content.Context appContext = requireContext().getApplicationContext();
         binding.engineCodeserviceKeepAlive.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
-        binding.engineCodeserviceKeepAliveStatus.setText("Conectando CodeService AIDL…");
-        binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
+        binding.engineCodeserviceKeepAliveStatus.setText("Conectando CodeService AIDL..."); binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         new Thread(() -> {
             boolean serverReady = CodeSuEmbeddedServer.isAuthorized()
                     || CodeSuEmbeddedServer.ensureStarted(appContext, true);
@@ -504,10 +566,11 @@ public class CodeEngineFragment extends Fragment {
                 if (binding == null || !isAdded()) return;
                 binding.engineProgress.setVisibility(View.GONE);
                 binding.engineCodeserviceKeepAlive.setEnabled(true);
-                if (connected) {
+                                if (connected) {
                     CodeEngine.setCodeServiceKeepAliveEnabled(appContext, true);
+                    CodeSuServerProfile.setKeepAliveWanted(appContext, true);
                     setKeepAliveToggle(true);
-                    showResult("CodeService queda conectado. La notificación mostrará si el enlace AIDL pierde conexión.");
+                    showResult("CodeService queda conectado. Perfil guardado para revivir.");
                 } else {
                     setKeepAliveToggle(false);
                     showResult(!serverReady
@@ -537,11 +600,12 @@ public class CodeEngineFragment extends Fragment {
         updatingKeepAliveToggle = true;
         binding.engineCodeserviceKeepAlive.setChecked(enabled);
         updatingKeepAliveToggle = false;
-        binding.engineCodeserviceKeepAliveStatus.setText(!enabled
-                ? "Desactivado · requiere el servidor CodeSu autorizado."
-                : !authorized ? "Fuera de línea · inicia Root o ADB; la conexión ADB puede ser revocada por Android."
-                : connected ? "En línea · AIDL conectado; se reconecta si el enlace se pierde."
-                : "Conexión solicitada · CodeService intentará enlazar el AIDL automáticamente.");
+        String profile = CodeSuServerProfile.statusText(requireContext());
+        binding.engineCodeserviceKeepAliveStatus.setText((!enabled
+                ? "Desactivado: requiere el servidor CodeSu autorizado."
+                : !authorized ? "Fuera de línea: inicia Root o ADB; la conexión ADB puede ser revocada por Android."
+                : connected ? "En línea: AIDL conectado; se reconecta si el enlace se pierde."
+                : "Conexión solicitada: CodeService intentará enlazar AIDL automáticamente.") + "\\n" + profile);
         binding.engineCodeserviceKeepAliveStatus.setTextColor(ContextCompat.getColor(requireContext(),
                 !enabled ? R.color.codesu_text_secondary
                         : authorized && connected ? R.color.codesu_service_active : R.color.codesu_text_primary));

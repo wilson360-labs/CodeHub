@@ -100,6 +100,14 @@
                     android:text="Guía de conexión paso a paso" />
 
                 <Button
+                    android:id="@+id/engine_samsung_root_guide"
+                    style="@style/CodeSuIosButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Guía: root temporal Samsung (manual)" />
+
+                <Button
                     android:id="@+id/engine_wireless_pair"
                     style="@style/CodeSuIosButton.Secondary"
                     android:layout_width="match_parent"
@@ -193,6 +201,22 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:text="Actualizar estado" />
+
+                <Button
+                    android:id="@+id/engine_revive_server"
+                    style="@style/CodeSuIosButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Revivir servidor guardado" />
+
+                <Button
+                    android:id="@+id/engine_developer_options"
+                    style="@style/CodeSuIosButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Opciones de desarrollador (ADB)" />
 
                 <Button
                     android:id="@+id/engine_cache_open"

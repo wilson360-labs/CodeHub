@@ -174,6 +174,14 @@ class NativeStoreActivity : Activity() {
 
     /** Notification "Listo para instalar": completes the APK user-confirmation flow. */
     private fun consumePendingInstallTap() {
+        val wantedCategory = intent?.getStringExtra("category").orEmpty()
+        if (wantedCategory.isNotBlank()) {
+            selectedPlatform = "Android"
+            category = wantedCategory
+            showPlatformLanding = false
+            intent.removeExtra("category")
+            if (::favoritesButton.isInitialized) { renderControls(); renderChips(); render() }
+        }
         val appId = intent?.getStringExtra(NativeStoreDownloadService.EXTRA_TAP_APP_ID).orEmpty()
         if (appId.isBlank()) return
         if (NativeStoreApkInstaller.pendingApkFile(appId) == null) {
@@ -371,7 +379,7 @@ class NativeStoreActivity : Activity() {
         windowsCatalogLoading = true
         executor.execute {
             var connection: HttpURLConnection? = null
-            val cachedCatalog = readCatalogCache()
+            val cachedCatalog = mergeCuratedApps(readCatalogCache())
             val cachedWindows = cachedCatalog.filter { it.platform == "Windows" }
             if (cachedCatalog.isNotEmpty()) runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -403,7 +411,7 @@ class NativeStoreActivity : Activity() {
                 val ratings = fetchRatings()
                 loaded.replaceAll { app -> ratings[app.id]?.let { app.copy(ratingAverage = it.first, ratingCount = it.second) } ?: app }
                 loaded.sortBy { it.name.lowercase(Locale.ROOT) }
-                val withCachedWindows = loaded + cachedWindows
+                val withCachedWindows = mergeCuratedApps(loaded + cachedWindows)
                 writeCatalogCache(withCachedWindows)
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
@@ -418,7 +426,7 @@ class NativeStoreActivity : Activity() {
                 val windows = fetchWindowsCatalog()
                 windowsCatalogFailed = windows == null
                 windowsCatalogLoading = false
-                val refreshedCatalog = loaded + (windows ?: cachedWindows)
+                val refreshedCatalog = mergeCuratedApps(loaded + (windows ?: cachedWindows))
                 if (windows != null) writeCatalogCache(refreshedCatalog)
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
@@ -442,6 +450,46 @@ class NativeStoreActivity : Activity() {
     }
 
     /** Windows entries are browse-only on Android; the source catalog stays owned by Orion Data. */
+    private fun curatedLocalApps(): List<AppEntry> = listOf(
+        AppEntry(
+            id = "tool-ashellyou",
+            name = "aShell You",
+            description = "Terminal ADB local para ejecutar comandos en el dispositivo (útil para guía CodeService/ADB).",
+            category = "Herramientas ADB",
+            version = "latest",
+            repo = "DP-Hridayan/aShellYou",
+            imageUrl = "",
+            changelog = "Herramienta open source para comandos ADB locales.",
+            verified = true,
+            tag = "ADB",
+            platform = "Android",
+            downloadUrl = "",
+            packageName = "in.hridayan.ashell"
+        ),
+        AppEntry(
+            id = "tool-shizuku",
+            name = "Shizuku",
+            description = "Servicio ADB/Root para apps. Útil como referencia de conexión ADB; CodeSu ya incluye su propio CodeService.",
+            category = "Herramientas ADB",
+            version = "latest",
+            repo = "RikkaApps/Shizuku",
+            imageUrl = "",
+            changelog = "Herramienta open source de referencia ADB/Root.",
+            verified = true,
+            tag = "ADB",
+            platform = "Android",
+            downloadUrl = "",
+            packageName = "moe.shizuku.privileged.api"
+        )
+    )
+
+    private fun mergeCuratedApps(remote: List<AppEntry>): List<AppEntry> {
+        val ids = remote.map { it.id }.toMutableSet()
+        val merged = remote.toMutableList()
+        curatedLocalApps().forEach { if (ids.add(it.id)) merged.add(it) }
+        return merged
+    }
+
     private fun readCatalogCache(): List<AppEntry> {
         val file = File(filesDir, CATALOG_CACHE_FILE)
         if (!file.isFile) return emptyList()

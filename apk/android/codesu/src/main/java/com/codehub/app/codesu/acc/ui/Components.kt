@@ -1,13 +1,9 @@
 package com.codehub.app.codesu.acc.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -55,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -208,10 +203,13 @@ fun SlideToAction(
     val c = Acc.colors
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    var dragged by remember { mutableFloatStateOf(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var settleOffset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
     var armed by remember { mutableStateOf(false) }
     var endHaptic by remember { mutableStateOf(false) }
-    val smoothOffset by animateFloatFixed(dragged, spring(dampingRatio = .72f, stiffness = 700f))
+    val smoothOffset by animateFloatFixed(settleOffset, spring(dampingRatio = .82f, stiffness = 520f))
+    val shownOffset = if (dragging || armed) dragOffset else smoothOffset
     val smoothColor by animateColorFixed(if (enabled) c.acc else c.line, tween(180))
     val check by animateFloatFixed(if (armed) 1f else 0f, tween(160))
     val height = 58.dp
@@ -234,22 +232,42 @@ fun SlideToAction(
                 val thumb = with(density) { thumbSize.toPx() }
                 val side = with(density) { edge.toPx() }
                 val maxOffset = (size.width - thumb - side * 2f).coerceAtLeast(1f)
-                detectDragGestures(
-                    onDragStart = { endHaptic = false; if (enabled && !armed) dragged = 0f },
-                    onDragEnd = {
-                        if (enabled && !armed && dragged >= maxOffset * .82f) {
-                            dragged = maxOffset
-                            armed = true
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        } else dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        if (!enabled || armed) return@detectHorizontalDragGestures
+                        dragging = true
                         endHaptic = false
                     },
-                    onDragCancel = { dragged = 0f; endHaptic = false },
+                    onDragEnd = {
+                        val thumb = with(density) { thumbSize.toPx() }
+                        val side = with(density) { edge.toPx() }
+                        val maxOffset = (size.width - thumb - side * 2f).coerceAtLeast(1f)
+                        dragging = false
+                        if (enabled && !armed && dragOffset >= maxOffset * .82f) {
+                            dragOffset = maxOffset
+                            settleOffset = maxOffset
+                            armed = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        } else {
+                            dragOffset = 0f
+                            settleOffset = 0f
+                        }
+                        endHaptic = false
+                    },
+                    onDragCancel = {
+                        dragging = false
+                        dragOffset = 0f
+                        settleOffset = 0f
+                        endHaptic = false
+                    },
                 ) { change, amount ->
                     change.consume()
-                    if (!enabled || armed) return@detectDragGestures
-                    dragged = (dragged + amount.x).coerceIn(0f, maxOffset)
-                    if (dragged >= maxOffset * .82f && !endHaptic) {
+                    if (!enabled || armed) return@detectHorizontalDragGestures
+                    val thumb = with(density) { thumbSize.toPx() }
+                    val side = with(density) { edge.toPx() }
+                    val maxOffset = (size.width - thumb - side * 2f).coerceAtLeast(1f)
+                    dragOffset = (dragOffset + amount).coerceIn(0f, maxOffset)
+                    if (dragOffset >= maxOffset * .82f && !endHaptic) {
                         endHaptic = true
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -257,12 +275,12 @@ fun SlideToAction(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val offsetDp = with(density) { smoothOffset.toDp() }
+        val offsetDp = with(density) { shownOffset.toDp() }
         val fillWidth = with(density) {
-            if (smoothOffset <= 1f) 0.dp
-            else (smoothOffset + thumbSize.toPx() / 2f).toDp().coerceAtMost(maxWidth)
+            if (shownOffset <= 1f) 0.dp
+            else (shownOffset + thumbSize.toPx() / 2f).toDp().coerceAtMost(maxWidth)
         }
-        val labelAlpha by animateFloatFixed(if (dragged > 0.5f) 0f else 1f, tween(150))
+        val labelAlpha by animateFloatFixed(if (shownOffset > 0.5f) 0f else 1f, tween(120))
         if (fillWidth > 0.dp) {
             Box(Modifier.fillMaxHeight().width(fillWidth).align(Alignment.CenterStart).background(
                 Brush.horizontalGradient(listOf(c.acc.copy(alpha = .80f), smoothColor, c.acc))))
@@ -272,7 +290,8 @@ fun SlideToAction(
                 delay(140)
                 onComplete()
                 delay(200)
-                dragged = 0f
+                dragOffset = 0f
+                settleOffset = 0f
                 armed = false
             }
         }

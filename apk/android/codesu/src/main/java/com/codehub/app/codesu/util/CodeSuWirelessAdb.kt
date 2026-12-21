@@ -357,6 +357,7 @@ object CodeSuWirelessAdb {
                     else "El Binder está autorizado, pero CodeService no pudo enlazar su servicio AIDL."
                 )
             }
+            CodeSuServerProfile.markAdbSuccess(app)
         } catch (error: Exception) {
             if (pairingCompleted) {
                 val reason = error.message ?: error.javaClass.simpleName
@@ -414,7 +415,10 @@ object CodeSuWirelessAdb {
                     return@repeat
                 }
                 if (awaitBinder(BINDER_TIMEOUT_MS) &&
-                    Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return true
+                    Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                    CodeSuServerProfile.markAdbSuccess(app)
+                    return true
+                }
                 progress("El Binder no respondió; se reintentará la conexión ADB.")
             }
             return false

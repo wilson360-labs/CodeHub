@@ -88,16 +88,19 @@ public final class CodeSuEmbeddedServer {
             if (isRootAutostartEnabled(app)) {
                 rootTried = true;
                 startAsRoot(app, isConnected());
-                if (isAuthorized()) return true;
+                if (isAuthorized()) { CodeSuServerProfile.markRootSuccess(app); return true; }
             }
 
-            if (CodeSuWirelessAdb.isPaired(app)) {
-                if (CodeSuWirelessAdb.reconnectAndStartServer(app)) return true;
+            // ADB auto-reconnect only on explicit user action. Background loops would spam
+            // Android's wireless-debugging notification on every reconnect attempt.
+            if (allowRootPrompt && CodeSuWirelessAdb.isPaired(app)) {
+                if (CodeSuWirelessAdb.reconnectAndStartServer(app)) { CodeSuServerProfile.markAdbSuccess(app); return true; }
             }
 
             if (allowRootPrompt && !rootTried) {
                 startAsRoot(app, isConnected());
-                return isAuthorized();
+                if (isAuthorized()) { CodeSuServerProfile.markRootSuccess(app); return true; }
+                return false;
             }
             return false;
         }
@@ -169,6 +172,7 @@ public final class CodeSuEmbeddedServer {
                 boolean ready = awaitBinder();
                 if (ready) {
                     setRootAutostartEnabled(app, true);
+                    CodeSuServerProfile.markRootSuccess(app);
                     return "Servidor CodeSu iniciado con Root y Binder confirmado.";
                 }
                 return "El proceso Root arrancó, pero CodeSu no recibió el Binder. Revisa el log del servidor.";
