@@ -5628,12 +5628,20 @@ app.post('/api/admin/extract-icon', requireAdmin, async (req, res) => {
     logAdmin(adminActorOf(req), 'icon.extract', { source: String(sourceUrl).slice(0, 80), filename: safeName }, 'ok');
     res.json({ ok: true, imagen: '/' + repoPath, filename: safeName });
   } catch (e) {
-    console.error('POST /api/admin/extract-icon error:', e.message);
-    logAdmin(adminActorOf(req), 'icon.extract', { source: String(req.body?.sourceUrl || '').slice(0, 80), error: e.message }, 'error');
     const status = e?.status || 500;
+    const apiMessage = e?.response?.data?.message || e.message || 'Error desconocido';
+    const rateRemaining = e?.response?.headers?.['x-ratelimit-remaining'];
+    const rateReset = e?.response?.headers?.['x-ratelimit-reset'];
+    const detail = `GitHub HTTP ${status}: ${apiMessage}`;
+    console.error('POST /api/admin/extract-icon error:', detail,
+      rateRemaining != null ? `(rate remaining=${rateRemaining}, reset=${rateReset || '?'})` : '');
+    logAdmin(adminActorOf(req), 'icon.extract', {
+      source: String(req.body?.sourceUrl || '').slice(0, 80), status,
+      error: apiMessage, rateRemaining: rateRemaining ?? null, rateReset: rateReset ?? null,
+    }, 'error');
     const error = status === 403
-      ? 'GitHub rechazó la subida del icono. El GITHUB_TOKEN de Render necesita Contents: Read and write para el repo CodeHub.'
-      : e.message;
+      ? `${detail}. Render debe estar usando el token vigente, autorizado para el repo ${GITHUB_OWNER}/${GITHUB_REPO}, con Contents: Read and write; revisa también aprobación de la organización.`
+      : detail;
     res.status(status).json({ error });
   }
 });
