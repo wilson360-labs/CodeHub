@@ -330,7 +330,7 @@ function switchTab(id, btn) {
   if (id === 'github') {
     loadGhAutomation();
     loadGhJobs();
-    setTimeout(() => { loadGhSecrets(); loadGhVariables(); }, 300);
+    setTimeout(() => { loadGhSecrets(); loadGhSecretAudit(); loadGhVariables(); }, 300);
     const firstSub = document.querySelector('.gh-subnav .gh-sub');
     if (firstSub) ghSub('overview', firstSub);
   }
@@ -963,6 +963,63 @@ async function loadGhSecrets() {
   } catch (e) { el.innerHTML = `<div style="color:var(--muted);font-size:.7rem">Error: ${escapeHtml(e.message)}</div>`; }
 }
 
+async function loadGhSecretAudit() {
+  const el = document.getElementById('gh-secrets-audit');
+  if (!el) return;
+  el.innerHTML = '<div style="color:var(--muted);font-size:.7rem">Revisando secrets requeridos…</div>';
+  try {
+    const res = await fetch(`${BACKEND}/api/admin/github/secrets/audit`, {
+      headers: { 'x-admin-session': ADMIN_SESSION || ADMIN_KEY }, cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const labels = {
+      missing: ['Falta', '#fb7185'], rotate: ['Rotación sugerida', '#fb923c'],
+      review: ['Revisar antigüedad', '#facc15'], unknown: ['Fecha no disponible', 'var(--muted)'],
+      ok: ['Configurado', '#4ade80'],
+    };
+    const rows = (data.required || []).map(item => {
+      const [label, color] = labels[item.status] || labels.unknown;
+      const detail = item.status === 'missing' ? 'No existe como secret del repo'
+        : item.age_days == null ? 'GitHub no devolvió fecha de actualización'
+          : `Actualizado hace ${item.age_days} días`;
+      return `<div style="display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,2fr);gap:.45rem;align-items:start;padding:.42rem .5rem;border-bottom:1px solid var(--border);font-size:.68rem">
+        <code style="color:var(--text);overflow-wrap:anywhere">${escapeHtml(item.name)}</code>
+        <span style="color:${color}">${label} · ${detail}</span>
+        <span style="color:var(--muted);overflow-wrap:anywhere">${(item.workflows || []).map(escapeHtml).join(', ')}</span>
+      </div>`;
+    }).join('') || '<div style="color:var(--muted);font-size:.7rem">No se encontraron referencias a secrets en los workflows.</div>';
+    const runtimeLabels = {
+      connected: ['Conectado', '#4ade80'], client_ready: ['Cliente configurado', '#4ade80'],
+      enabled: ['Habilitado', '#4ade80'], configured_unverified: ['Presente; valor no validado', '#facc15'],
+      memory_fallback: ['Usa caché en memoria', '#facc15'], missing: ['Falta en Render', '#fb7185'],
+    };
+    const runtimeRows = (data.runtime || []).map(item => {
+      const [label, color] = runtimeLabels[item.status] || ['Estado no comprobado', 'var(--muted)'];
+      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:.45rem;align-items:start;padding:.42rem .5rem;border-bottom:1px solid var(--border);font-size:.68rem">
+        <code style="color:var(--text);overflow-wrap:anywhere">${escapeHtml(item.name)}</code>
+        <span style="color:var(--muted)">${escapeHtml(item.service)}</span>
+        <span style="color:${color}">${label}${item.required ? ' · requerido' : ' · opcional'}</span>
+      </div>`;
+    }).join('');
+    const missing = (data.required || []).filter(item => item.status === 'missing').length;
+    const rotate = (data.required || []).filter(item => item.status === 'rotate').length;
+    const review = (data.required || []).filter(item => item.status === 'review').length;
+    el.innerHTML = `<div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.45rem;font-size:.67rem">
+      <span class="live-badge">${data.required?.length || 0} requeridos</span>
+      <span class="live-badge" style="color:#fb7185">${missing} faltantes</span>
+      <span class="live-badge" style="color:#fb923c">${rotate} rotación sugerida</span>
+      <span class="live-badge" style="color:#facc15">${review} por revisar</span>
+    </div><div style="font-size:.7rem;color:var(--text);font-weight:700;margin:.55rem 0 .3rem">GitHub Actions · secretos requeridos por workflow</div>
+    <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">${rows}</div>
+    <div style="font-size:.7rem;color:var(--text);font-weight:700;margin:.65rem 0 .3rem">CodeHub en Render · variables del proceso</div>
+    <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">${runtimeRows || '<div style="padding:.5rem;color:var(--muted);font-size:.7rem">Sin datos de runtime</div>'}</div>
+    <div style="font-size:.64rem;color:var(--muted);margin-top:.45rem;line-height:1.5">GitHub no expone valores ni vencimientos. La antigüedad recomienda revisión a 90 días y rotación a 180; no confirma expiración. Render informa presencia y conexión cuando puede, pero no valida cada valor de proveedor ni revela credenciales.</div>`;
+  } catch (e) {
+    el.innerHTML = `<div style="color:#fb7185;font-size:.7rem">No se pudo auditar: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
 async function saveGhSecret() {
   const nameEl = document.getElementById('gh-secret-name');
   const valueEl = document.getElementById('gh-secret-value');
@@ -982,6 +1039,7 @@ async function saveGhSecret() {
       nameEl.value = '';
       valueEl.value = '';
       loadGhSecrets();
+      loadGhSecretAudit();
     } else {
       toast(`❌ Error: ${data.error}`, 'error');
     }
@@ -999,6 +1057,7 @@ async function deleteGhSecret(name) {
     if (res.ok) {
       toast(`🗑️ Secret "${name}" eliminado`);
       loadGhSecrets();
+      loadGhSecretAudit();
     } else {
       toast(`❌ Error: ${data.error}`, 'error');
     }

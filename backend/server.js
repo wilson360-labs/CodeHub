@@ -5875,6 +5875,68 @@ app.get('/api/admin/github/secrets', requireAdmin, async (req, res) => {
   }
 });
 
+// Audit de secrets exigidos por GitHub Actions. GitHub solo devuelve nombre y
+// updated_at: el valor y la expiración real de cada secret nunca son visibles.
+app.get('/api/admin/github/secrets/audit', requireAdmin, async (req, res) => {
+  try {
+    if (!octokit) return res.status(503).json({ error: 'GITHUB_TOKEN no configurado' });
+    const [{ data }, files] = await Promise.all([
+      octokit.rest.actions.listRepoSecrets({ owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100 }),
+      Promise.resolve(fs.readdirSync(GH_WORKFLOWS_DIR).filter(file => /\.ya?ml$/i.test(file))),
+    ]);
+    const consumers = new Map();
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(GH_WORKFLOWS_DIR, file), 'utf8');
+      for (const match of source.matchAll(/\$\{\{\s*secrets\.([A-Z][A-Z0-9_]*)\s*\}\}/g)) {
+        const name = match[1];
+        if (!consumers.has(name)) consumers.set(name, new Set());
+        consumers.get(name).add(file);
+      }
+    }
+    const stored = new Map((data.secrets || []).map(secret => [secret.name, secret]));
+    const now = Date.now();
+    const required = [...consumers.entries()].map(([name, workflowSet]) => {
+      const secret = stored.get(name);
+      const updated = secret?.updated_at ? Date.parse(secret.updated_at) : NaN;
+      const ageDays = Number.isFinite(updated) ? Math.max(0, Math.floor((now - updated) / 86400000)) : null;
+      const status = !secret ? 'missing' : ageDays === null ? 'unknown' : ageDays >= 180 ? 'rotate' : ageDays >= 90 ? 'review' : 'ok';
+      return { name, status, updated_at: secret?.updated_at || null, age_days: ageDays,
+        workflows: [...workflowSet].sort() };
+    });
+    const statusOrder = { missing: 0, rotate: 1, review: 2, unknown: 3, ok: 4 };
+    required.sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || a.name.localeCompare(b.name));
+    const unused = (data.secrets || []).filter(secret => !consumers.has(secret.name))
+      .map(secret => ({ name: secret.name, updated_at: secret.updated_at }));
+    const runtime = [
+      { name: 'MONGODB_URI', service: 'MongoDB · CodeHub backend', required: true,
+        configured: !!process.env.MONGODB_URI, status: dbConnected ? 'connected' : process.env.MONGODB_URI ? 'configured_unverified' : 'missing' },
+      { name: 'ADMIN_KEY', service: 'Admin Hub · autenticación', required: true,
+        configured: !!process.env.ADMIN_KEY, status: process.env.ADMIN_KEY ? 'configured_unverified' : 'missing' },
+      { name: 'SUPABASE_URL + SUPABASE_KEY', service: 'Supabase · persistencia y storage', required: true,
+        configured: !!(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_KEY?.trim()), status: supabase ? 'client_ready' : 'missing' },
+      { name: 'GITHUB_TOKEN', service: 'GitHub · Admin Hub y automatizaciones', required: true,
+        configured: !!process.env.GITHUB_TOKEN && !!octokit, status: process.env.GITHUB_TOKEN && octokit ? 'configured_unverified' : 'missing' },
+      { name: 'REDIS_URL', service: 'Redis · caché externa', required: false,
+        configured: !!process.env.REDIS_URL, status: redis ? 'connected' : process.env.REDIS_URL ? 'configured_unverified' : 'memory_fallback' },
+      { name: 'VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY', service: 'Web Push', required: false,
+        configured: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY), status: process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? 'configured_unverified' : 'missing' },
+      { name: 'FIREBASE_SERVICE_ACCOUNT', service: 'Firebase · push Android', required: false,
+        configured: !!process.env.FIREBASE_SERVICE_ACCOUNT, status: fcmEnabled ? 'enabled' : 'missing' },
+      { name: 'RENDER_EXTERNAL_URL', service: 'Render · keepalive', required: false,
+        configured: !!process.env.RENDER_EXTERNAL_URL, status: process.env.RENDER_EXTERNAL_URL ? 'configured_unverified' : 'missing' },
+    ];
+    res.json({ ok: true, repo: `${GITHUB_OWNER}/${GITHUB_REPO}`, checked_at: new Date(now).toISOString(),
+      required, unused, runtime, limitations: [
+        'GitHub no permite leer el valor ni la fecha de expiración de un secret.',
+        'La antigüedad es una recomendación de revisión (90 días) o rotación (180 días), no una fecha de vencimiento.',
+        'El estado de Render confirma presencia en el proceso y algunas conexiones; no valida el contenido de claves externas.',
+      ] });
+  } catch (e) {
+    console.error('GET /api/admin/github/secrets/audit error:', e.message);
+    res.status(e?.status || 500).json({ error: e.message });
+  }
+});
+
 // POST /api/admin/github/secrets — crear/actualizar un secret
 app.post('/api/admin/github/secrets', requireAdmin, async (req, res) => {
   try {

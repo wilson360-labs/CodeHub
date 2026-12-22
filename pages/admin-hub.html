@@ -1069,9 +1069,15 @@
       <div class="section-title" style="margin-top:1.2rem"><i class="fas fa-lock"></i> Secrets del Repositorio</div>
       <div class="card" style="margin-bottom:1rem">
         <div style="font-size:.76rem;color:var(--muted);margin-bottom:.8rem;line-height:1.65">
-          Gestiona los secrets de GitHub Actions. Estos se usan en los workflows (build APK, deploy, etc.).
+          Gestiona y audita los secrets de GitHub Actions usados por build, deploy y tareas del catálogo.
+          GitHub nunca revela valores guardados; el panel muestra presencia, uso y antigüedad. La antigüedad recomienda revisión, no confirma vencimiento.
           <b style="color:var(--text)">Solo administradores.</b>
         </div>
+        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.7rem">
+          <button class="blog-btn-primary secondary" type="button" onclick="loadGhSecretAudit(true)"><i class="fas fa-shield-halved"></i> Auditar configuración</button>
+          <span style="font-size:.66rem;color:var(--muted)">Comprueba secrets requeridos por los workflows; no consulta secretos de Render.</span>
+        </div>
+        <div id="gh-secrets-audit" style="margin-bottom:.8rem"><div style="color:var(--muted);font-size:.7rem">Auditoría pendiente</div></div>
         <div style="display:flex;gap:.5rem;margin-bottom:.8rem;flex-wrap:wrap">
           <input id="gh-secret-name" type="text" placeholder="Nombre del secret" style="flex:1;min-width:120px;padding:.45rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.72rem">
           <input id="gh-secret-value" type="password" placeholder="Valor del secret" style="flex:2;min-width:150px;padding:.45rem .6rem;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.72rem">
