@@ -94,6 +94,27 @@ class NativeStoreActivity : Activity() {
             "os-tasks" to "os-tasks.png",
             "os-material-files" to "os-material-files.png",
             "os-syncthing" to "os-syncthing.png",
+            "tool-ashellyou" to "tool-ashellyou.svg",
+            "tool-shizuku" to "os-shizuku.png",
+            "tool-dirtyfrag" to "tool-dirtyfrag.svg",
+            "tool-ksu-samsung" to "tool-ksu-samsung.svg",
+            "tool-ghostsam" to "tool-ghostsam.svg",
+            "tool-kernelsu" to "tool-kernelsu.svg",
+            "tool-kernelsu-next" to "tool-kernelsu-next.svg",
+            "tool-kowsu" to "tool-kowsu.svg",
+            "tool-bakasu" to "tool-bakasu.svg",
+        )
+        /** Iconos empaquetados en el APK: las herramientas curadas se ven sin depender del CDN. */
+        private val CURATED_TOOL_ICONS = mapOf(
+            "tool-ashellyou" to R.drawable.ic_tool_ashellyou,
+            "tool-shizuku" to R.drawable.ic_tool_shizuku,
+            "tool-dirtyfrag" to R.drawable.ic_tool_dirtyfrag,
+            "tool-ksu-samsung" to R.drawable.ic_tool_ksu_samsung,
+            "tool-ghostsam" to R.drawable.ic_tool_ghostsam,
+            "tool-kernelsu" to R.drawable.ic_tool_kernelsu,
+            "tool-kernelsu-next" to R.drawable.ic_tool_kernelsu_next,
+            "tool-kowsu" to R.drawable.ic_tool_kowsu,
+            "tool-bakasu" to R.drawable.ic_tool_bakasu,
         )
         private const val MY_APPS_REQUEST = 301
     }
@@ -524,6 +545,66 @@ class NativeStoreActivity : Activity() {
             platform = "Android",
             downloadUrl = "https://github.com/snothin/GhostSam/releases/download/v0.2.4/GhostSam_0.2.4_62_release.apk",
             packageName = "com.snothin.ghostsam"
+        ),
+        AppEntry(
+            id = "tool-kernelsu",
+            name = "KernelSU",
+            description = "SU manager oficial de tiann con libksud.so. Alternativa a diabl0w's KernelSU para equipos no Samsung.",
+            category = "Herramientas ADB",
+            version = "v3.3.2",
+            repo = "tiann/KernelSU",
+            imageUrl = "",
+            changelog = "Requerido por DirtyFrag desde v1.10: libksud.so se toma del manager seleccionado.",
+            verified = true,
+            tag = "SU",
+            platform = "Android",
+            downloadUrl = "https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk",
+            packageName = "me.weishu.kernelsu"
+        ),
+        AppEntry(
+            id = "tool-kernelsu-next",
+            name = "KernelSU-Next",
+            description = "KernelSU-Next con libksud.so; variante avanzada para DirtyFrag en equipos no Samsung.",
+            category = "Herramientas ADB",
+            version = "v3.4.2",
+            repo = "KernelSU-Next/KernelSU-Next",
+            imageUrl = "",
+            changelog = "Release v3.4.2 con APK estándar y variante spoofed.",
+            verified = true,
+            tag = "SU",
+            platform = "Android",
+            downloadUrl = "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v3.4.2/KernelSU_Next_v3.4.2_33355-release.apk",
+            packageName = "com.rifsxd.ksunext"
+        ),
+        AppEntry(
+            id = "tool-kowsu",
+            name = "KowSU",
+            description = "Fork de KernelSU (KOWX712) con libksud.so. Sin APK en Releases: usa el canal oficial t.me/kowsu_build.",
+            category = "Herramientas ADB",
+            version = "canal oficial",
+            repo = "KOWX712/KernelSU",
+            imageUrl = "",
+            changelog = "Abre el repositorio o t.me/kowsu_build para obtener la variante de tu dispositivo.",
+            verified = true,
+            tag = "SU",
+            platform = "Android",
+            downloadUrl = "",
+            packageName = "com.kowx712.supermanager"
+        ),
+        AppEntry(
+            id = "tool-bakasu",
+            name = "BakaSU (antes ReSukiSU)",
+            description = "SU manager basado en KernelSU con libksud.so; sucesor de ReSukiSU para DirtyFrag.",
+            category = "Herramientas ADB",
+            version = "v1.0.0",
+            repo = "Baka-SU/BakaSU",
+            imageUrl = "",
+            changelog = "Release v1.0.0; elige la variante arm64-v8a o universal para tu dispositivo.",
+            verified = true,
+            tag = "SU",
+            platform = "Android",
+            downloadUrl = "https://github.com/Baka-SU/BakaSU/releases/download/v1.0.0/BakaSU_v1.0.0_35341-arm64-v8a-release.apk",
+            packageName = "com.resukisu.resukisu"
         )
     )
 
@@ -809,6 +890,11 @@ class NativeStoreActivity : Activity() {
     }
 
     private fun android.widget.ImageView.loadStoreAppIcon(app: AppEntry) {
+        val bundled = CURATED_TOOL_ICONS[app.id]
+        if (bundled != null) {
+            setImageResource(bundled)
+            return
+        }
         val shouldUseLocalLogo = app.platform == "Android" &&
             (app.imageUrl.isBlank() || app.imageUrl.contains("opengraph.githubassets.com", ignoreCase = true))
         val localLogo = if (shouldUseLocalLogo) OPEN_SOURCE_ICON_ASSETS[app.id] else null
@@ -834,7 +920,8 @@ class NativeStoreActivity : Activity() {
             setPadding(0, dp(12), 0, dp(10))
         }
         val icon = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = roundRect(0xFF17252B.toInt(), 0xFF40565A.toInt(), dp(16))
             clipToOutline = true
             loadStoreAppIcon(app)
@@ -889,7 +976,8 @@ class NativeStoreActivity : Activity() {
             setOnClickListener { showDetails(app) }
         }
         val icon = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = roundRect(0xFF121A20.toInt(), 0, dp(13))
             clipToOutline = true
             loadStoreAppIcon(app)
@@ -910,60 +998,100 @@ class NativeStoreActivity : Activity() {
         return card
     }
 
+    private fun appBadge(app: AppEntry): TextView {
+        val text = app.tag.ifBlank { "OPEN SOURCE" }.let { if (app.verified) "✓ $it" else it }
+        val isRoot = app.tag.contains("ROOT", true) || app.tag.contains("SU", true)
+        val fg = if (isRoot) 0xFFF4C783.toInt() else 0xFF80DBCB.toInt()
+        val bg = if (isRoot) 0xFF332716.toInt() else 0xFF152C30.toInt()
+        return label(text, 10f, fg, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = roundRect(bg, 0, dp(10))
+        }
+    }
+
+    private fun appRepoUrl(app: AppEntry): String = when {
+        app.id == "tool-kowsu" -> "https://t.me/kowsu_build"
+        app.repo.matches(Regex("^[\\w.-]+/[\\w.-]+$")) -> "https://github.com/${app.repo}"
+        else -> ""
+    }
+
     private fun appCard(app: AppEntry): View {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(11))
+            setPadding(dp(12), dp(12), dp(12), dp(10))
             setBackground(roundRect(0xFF121A20.toInt(), 0xFF29383C.toInt(), dp(20)))
             elevation = dp(3).toFloat()
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
         }
-        val card = LinearLayout(this).apply {
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { showDetails(app) }
         }
         val icon = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             background = roundRect(0xFF17252B.toInt(), 0xFF40565A.toInt(), dp(14))
             clipToOutline = true
             loadStoreAppIcon(app)
         }
-        card.addView(icon, LinearLayout.LayoutParams(dp(54), dp(54)))
+        top.addView(icon, LinearLayout.LayoutParams(dp(54), dp(54)))
 
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(8), 0)
+            setPadding(dp(10), 0, dp(2), 0)
         }
-        info.addView(label(app.name, 16f, 0xFFF2F5F1.toInt(), true).apply {
-            maxLines = 1
+        info.addView(label(app.name, 15f, 0xFFF2F5F1.toInt(), true).apply {
+            maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        info.addView(label(app.category + if (app.version.isEmpty()) "" else " · ${app.version}", 12f, 0xFF80DBCB.toInt()).apply {
+        info.addView(label(app.category + if (app.version.isEmpty()) "" else " · ${app.version}", 11f, 0xFF80DBCB.toInt()).apply {
             maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
         info.addView(label("Open Source · ${app.repo.substringBefore('/').ifBlank { "CodeHub" }}", 10f, 0xFFAAB8B8.toInt()).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        info.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto disponible en CodeHub Store." }, 12f, 0xFFAAB8B8.toInt()).apply {
+        info.addView(label(cleanReleaseNotes(app.description).ifEmpty { "Aplicación de código abierto disponible en CodeHub Store." }, 11f, 0xFFAAB8B8.toInt()).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(3), 0, 0)
         })
-        card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(favoriteControl(app))
+        top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(favoriteControl(app))
+        container.addView(top)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(9), 0, 0)
+        }
+        actions.addView(appBadge(app), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        val repoLink = appRepoUrl(app)
+        if (repoLink.isNotBlank()) {
+            actions.addView(label("↗ Repo", 11f, 0xFFA1E8DC.toInt(), true).apply {
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setOnClickListener { openExternal(repoLink) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        actions.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val transfer = activeTransfers[app.id]
         val busy = transfer != null
-        val dl = label(if (busy) "↓" else "⬇ Descargar", 12f, 0xFFF2F5F1.toInt(), true).apply {
+        val dl = label(if (busy) "↓ Descargando" else "⬇ Descargar", 12f, 0xFFF2F5F1.toInt(), true).apply {
             gravity = Gravity.CENTER
+            maxLines = 1
             contentDescription = if (busy) "Descargando" else "Descargar ${app.name}"
-            setPadding(dp(11), dp(11), dp(11), dp(11))
-            background = roundRect(if (busy) 0xFF17252B.toInt() else 0xFF52C8B6.toInt(), 0, dp(16))
-            setTextColor(0xFF091412.toInt())
+            setPadding(dp(11), dp(8), dp(11), dp(8))
+            background = roundRect(if (busy) 0xFF17252B.toInt() else 0xFF52C8B6.toInt(), 0, dp(14))
+            setTextColor(if (busy) 0xFF80DBCB.toInt() else 0xFF091412.toInt())
             setOnClickListener { if (!busy) startInstall(app) }
         }
-        card.addView(dl, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        container.addView(card)
+        actions.addView(dl)
+        container.addView(actions)
         if (transfer != null) {
             val percent = if (transfer.total > 0) (transfer.downloaded * 100 / transfer.total).toInt().coerceIn(0, 100) else 0
             val progressText = label(
@@ -1012,7 +1140,8 @@ class NativeStoreActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val icon = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = roundRect(0xFF121A20.toInt(), 0, dp(18))
             clipToOutline = true
             loadStoreAppIcon(app)
@@ -1129,8 +1258,14 @@ class NativeStoreActivity : Activity() {
             })
         }
         val chipsRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        chipsRow.addView(pill("★ Reseñas y valorar", 0xFF121A20.toInt(), 0xFFA1E8DC.toInt()) { showReviews(app) },
+        chipsRow.addView(pill("★ Reseñas", 0xFF121A20.toInt(), 0xFFA1E8DC.toInt()) { showReviews(app) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        val repoUrl = appRepoUrl(app)
+        if (repoUrl.isNotBlank()) {
+            chipsRow.addView(pill(if (app.id == "tool-kowsu") "↗ Canal oficial" else "↗ Repo", 0xFF121A20.toInt(), 0xFF80DBCB.toInt()) {
+                openExternal(repoUrl)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
         chipsRow.addView(pill(if (app.id in favoriteIds) "♥" else "♡", 0xFF121A20.toInt(), 0xFFF08783.toInt()) {
             toggleFavorite(app); detailDialog?.dismiss()
         }, LinearLayout.LayoutParams(-2, -2))
@@ -1308,7 +1443,8 @@ class NativeStoreActivity : Activity() {
             setPadding(dp(24), dp(8), dp(24), dp(8))
         }
         val icon = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = roundRect(0xFF121A20.toInt(), 0, dp(18))
             clipToOutline = true
             loadStoreAppIcon(app)

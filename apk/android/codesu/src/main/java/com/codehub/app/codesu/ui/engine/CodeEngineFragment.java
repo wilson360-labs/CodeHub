@@ -289,10 +289,12 @@ public class CodeEngineFragment extends Fragment {
         if (!isAdded()) return;
         String msg = "Guía manual (CodeHub no integra el exploit)\n\n" +
                 "Nota: soft reboot conserva el root temporal; reinicio completo lo pierde.\n\n" +
-                "1) DirtyFrag Root (Samsung, CVE-2026-43284): instala el APK de Releases de github.com/mitschud/DirtyFrag y sigue su guía para tu modelo/kernel.\n" +
-                "2) SU manager con libksud.so, obligatorio en Samsung: KSU para Samsung (recomendado) de diabl0w/KernelSU · github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/KernelSU_samsung-v2.2_32687-release.apk. En otros equipos: KernelSU, KernelSU-Next, KowSU o BakaSU (antes ReSukiSU).\n" +
-                "3) GhostSam Root: github.com/snothin/GhostSam (cadena Ghostlock/DirtyFrag con app gestora vía ADB).\n" +
-                "4) Estas herramientas están en CodeHub Store > Herramientas ADB, junto a aShell You y Shizuku. Descarga solo de fuentes oficiales y verifica modelo/kernel antes de aplicar.\n" +
+                "1) Instala DirtyFrag (github.com/mitschud/DirtyFrag/releases/latest) y sigue la guía para tu modelo/kernel.\n" +
+                "2) Instala un SU manager que incluya libksud.so (obligatorio; DirtyFrag >=1.10 ya no lo empaqueta):\n" +
+                "   • Samsung — requerido: diabl0w's KernelSU (recomendado) · github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/KernelSU_samsung-v2.2_32687-release.apk\n" +
+                "   • Otros: KernelSU (tiann/KernelSU), KernelSU-Next (KernelSU-Next/KernelSU-Next), KowSU (KOWX712/KernelSU · canal t.me/kowsu_build), BakaSU antes ReSukiSU (Baka-SU/BakaSU).\n" +
+                "3) Abre DirtyFrag, elige tu manager en la tarjeta SU Manager y pulsa Run exploit. GhostSam (snothin/GhostSam) es otra cadena temporal para S22/S26/Z Fold8 vía ADB.\n" +
+                "4) Todas estas herramientas están en CodeHub Store > Herramientas ADB, con logo, versión y enlace al repositorio oficial; también aShell You y Shizuku.\n" +
                 "5) Con root temporal activo, vuelve a CodeSu y toca \"Iniciar CodeService\" (Root) y luego \"Conectar tareas CodeSu\".\n" +
                 "6) Activa \"Mantener CodeService conectado\": CodeHub guarda el perfil y revivia el servidor Root en segundo plano o tras boot si sigue disponible.\n\n" +
                 "Importante: tras reinicio completo debes repetir el método temporal. Con ADB inalámbrico guardado, revive solo con WiFi + Depuración inalámbrica activa. Métodos desconocidos: riesgo de brick/seguridad.";

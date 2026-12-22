@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2b3f66"/>
+      <stop offset="100%" stop-color="#0c1220"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="36" fill="url(#bg)"/>
+  <path d="M100 34 L154 56 L148 116 Q144 150 100 170 Q56 150 52 116 L46 56 Z" fill="#12213a" stroke="#8ab4ff" stroke-width="6" stroke-linejoin="round"/>
+  <text x="100" y="118" font-family="sans-serif" font-size="46" font-weight="800" fill="#dbe9ff" text-anchor="middle">KSU</text>
+  <text x="100" y="146" font-family="sans-serif" font-size="16" font-weight="700" fill="#8ab4ff" text-anchor="middle">SAMSUNG</text>
+</svg>
