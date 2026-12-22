@@ -259,19 +259,26 @@ public class CodeEngineFragment extends Fragment {
             if (!ok && CodeSuWirelessAdb.isPaired(appContext)) {
                 ok = CodeSuWirelessAdb.reconnectAndStartServer(appContext, false);
             }
-            String result = ok
-                    ? "Servidor CodeService recuperado. Verificando conexión AIDL..."
-                    : (CodeSuWirelessAdb.isPaired(appContext)
-                        ? "No se pudo revivir por ADB. Activa WiFi + Depuración inalámbrica y vuelve a intentar."
-                        : "No hay servidor guardado. Inicia con Root o empareja ADB una vez.");
-            boolean finalOk = ok;
+            // Bind AIDL off the main thread: the callback waits on MAIN_HANDLER.
+            boolean connected = ok && ShizukuPlusUtils.startCodeSuService();
+            String detail = ShizukuPlusUtils.getLastServiceError();
+            boolean transient = ShizukuPlusUtils.isLastBindTransient();
+            String result;
+            if (connected) {
+                result = "Servidor CodeService recuperado y tareas enlazadas.";
+            } else if (!ok) {
+                result = CodeSuWirelessAdb.isPaired(appContext)
+                        ? "Conexión transitoria: activa WiFi + Depuración inalámbrica y toca Revivir servidor de nuevo."
+                        : "No hay servidor guardado. Inicia con Root o empareja ADB una vez.";
+            } else if (transient) {
+                result = "Conexión transitoria: el Binder cayó al revivir. " + detail;
+            } else {
+                result = "Servidor activo, pero el enlace AIDL no respondió: " + detail;
+            }
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!isAdded() || binding == null) return;
                 binding.engineProgress.setVisibility(View.GONE);
                 binding.engineReviveServer.setEnabled(true);
-                if (finalOk) {
-                    ShizukuPlusUtils.startCodeSuService();
-                }
                 refreshConnection();
                 showResult(result);
             });
@@ -280,14 +287,15 @@ public class CodeEngineFragment extends Fragment {
 
     private void showSamsungRootGuide() {
         if (!isAdded()) return;
-        String msg = "Guía manual (sin integrar exploit en CodeHub)\n\n" +
-                "1) Objetivo: obtener una sesión temporal con permisos elevados en Samsung compatible y luego iniciar CodeService.\n" +
-                "2) Descarga herramientas desde CodeHub Store > Herramientas ADB / fuentes oficiales (ej. aShell You, Shizuku). Usa solo herramientas confiables para tu modelo.\n" +
-                "3) Activa Opciones de desarrollador y Depuración USB/inalámbrica según el método que uses.\n" +
-                "4) Sigue la guía del método temporal para tu modelo Samsung (PC + cable). Cuando tengas shell con privilegios, ejecuta el inicio de servidor CodeService.\n" +
-                "5) Vuelve a CodeSu y pulsa \"Revivir servidor guardado\" o \"Conectar tareas CodeSu\".\n" +
-                "6) Activa \"Mantener CodeService conectado\" para que CodeHub guarde el perfil y lo recupere automáticamente.\n\n" +
-                "Importante: el root temporal se pierde al reiniciar. CodeHub guardará el perfil; tras reinicio necesitarás repetir el método temporal y luego tocar Revivir servidor. Con ADB inalámbrico guardado, revive solo con WiFi + depuración inalámbrica activa. No uses métodos desconocidos: riesgo de brick/seguridad.";
+        String msg = "Guía manual (CodeHub no integra el exploit)\n\n" +
+                "Nota: soft reboot conserva el root temporal; reinicio completo lo pierde.\n\n" +
+                "1) DirtyFrag Root (Samsung, CVE-2026-43284): instala el APK de Releases de github.com/mitschud/DirtyFrag y sigue su guía para tu modelo/kernel.\n" +
+                "2) SU manager con libksud.so, obligatorio en Samsung: KSU para Samsung (recomendado) de diabl0w/KernelSU · github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/KernelSU_samsung-v2.2_32687-release.apk. En otros equipos: KernelSU, KernelSU-Next, KowSU o BakaSU (antes ReSukiSU).\n" +
+                "3) GhostSam Root: github.com/snothin/GhostSam (cadena Ghostlock/DirtyFrag con app gestora vía ADB).\n" +
+                "4) Estas herramientas están en CodeHub Store > Herramientas ADB, junto a aShell You y Shizuku. Descarga solo de fuentes oficiales y verifica modelo/kernel antes de aplicar.\n" +
+                "5) Con root temporal activo, vuelve a CodeSu y toca \"Iniciar CodeService\" (Root) y luego \"Conectar tareas CodeSu\".\n" +
+                "6) Activa \"Mantener CodeService conectado\": CodeHub guarda el perfil y revivia el servidor Root en segundo plano o tras boot si sigue disponible.\n\n" +
+                "Importante: tras reinicio completo debes repetir el método temporal. Con ADB inalámbrico guardado, revive solo con WiFi + Depuración inalámbrica activa. Métodos desconocidos: riesgo de brick/seguridad.";
         new CodeSuDialog(requireContext())
                 .title("Root temporal Samsung (manual)")
                 .message(msg)

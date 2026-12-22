@@ -691,6 +691,14 @@ public class Shizuku {
     }
 
     /**
+     * Lets a caller that blocks the main thread while awaiting bindUserService
+     * receive its callback inline instead of via MAIN_HANDLER (deadlock guard).
+     */
+    public static void setSynchronousBindCallbacks(boolean enabled) {
+        ShizukuServiceConnection.setSynchronousDelivery(enabled);
+    }
+
+    /**
      * User Service is similar to <a href="https://developer.android.com/guide/components/bound-services">Bound Services</a>.
      * The difference is that the service runs in a different process and as
      * the identity (Linux UID) of root (UID 0) or shell (UID 2000, if the

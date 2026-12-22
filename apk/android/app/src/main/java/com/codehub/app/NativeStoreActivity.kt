@@ -479,6 +479,51 @@ class NativeStoreActivity : Activity() {
             platform = "Android",
             downloadUrl = "",
             packageName = "moe.shizuku.privileged.api"
+        ),
+        AppEntry(
+            id = "tool-dirtyfrag",
+            name = "DirtyFrag Root",
+            description = "Root temporal para Samsung vía CVE-2026-43284. Requiere SU manager con libksud.so; el root se pierde al reiniciar.",
+            category = "Herramientas ADB",
+            version = "1.19",
+            repo = "mitschud/DirtyFrag",
+            imageUrl = "",
+            changelog = "Exploit de página de caché para Samsung; sigue la guía del repo para tu modelo y kernel.",
+            verified = true,
+            tag = "ROOT",
+            platform = "Android",
+            downloadUrl = "https://github.com/mitschud/DirtyFrag/releases/download/v1.19/DirtyFrag-v1.19.apk",
+            packageName = "df.root"
+        ),
+        AppEntry(
+            id = "tool-ksu-samsung",
+            name = "KSU para Samsung (recomendado)",
+            description = "KernelSU de diabl0w para Samsung: SU manager con libksud.so requerido por DirtyFrag Root.",
+            category = "Herramientas ADB",
+            version = "samsung-v2.2",
+            repo = "diabl0w/KernelSU",
+            imageUrl = "",
+            changelog = "Build Samsung v2.2 recomendada en la guía de root temporal; instala después del loader.",
+            verified = true,
+            tag = "ROOT",
+            platform = "Android",
+            downloadUrl = "https://github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/KernelSU_samsung-v2.2_32687-release.apk",
+            packageName = "me.weishu.kernelsu"
+        ),
+        AppEntry(
+            id = "tool-ghostsam",
+            name = "GhostSam Root",
+            description = "Toolkit de root temporal para Galaxy S22/S26/Z Fold8 con cadenas Ghostlock y DirtyFrag + app gestora ADB.",
+            category = "Herramientas ADB",
+            version = "0.2.4",
+            repo = "snothin/GhostSam",
+            imageUrl = "",
+            changelog = "Instalación vía ADB con KernelSU late-load; revisa modelos y kernels compatibles en el repo.",
+            verified = true,
+            tag = "ROOT",
+            platform = "Android",
+            downloadUrl = "https://github.com/snothin/GhostSam/releases/download/v0.2.4/GhostSam_0.2.4_62_release.apk",
+            packageName = "com.snothin.ghostsam"
         )
     )
 
@@ -1564,6 +1609,7 @@ class NativeStoreActivity : Activity() {
     private fun downloadCandidates(app: AppEntry, assetUrl: String?): List<String> {
         val urls = mutableListOf<String>()
         assetUrl?.takeIf { it.startsWith("https://") }?.let { urls += it }
+        app.downloadUrl.takeIf { it.startsWith("https://", true) && it.substringBefore('?').endsWith(".apk", true) }?.let { urls += it }
         releaseApkUrl(app.repo, app.version)?.let { urls += it }
         urls += "https://codehub-98s6.onrender.com/api/apps/${URLEncoder.encode(app.id, "UTF-8")}/download"
         return urls.distinct()
