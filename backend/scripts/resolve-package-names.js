@@ -162,7 +162,9 @@ async function main() {
     if (app.source_repo && app.packageName) knownByRepo.set(app.source_repo, app.packageName);
   }
   for (const doc of documents) for (const app of doc.apps) {
-    if (forceResolve && app.source_repo) {
+    // Herramientas curadas CodeSu: su packageName ya fue verificado contra
+    // los releases oficiales; no lo sobrescribe el resolvedor genÃ©rico.
+    if (forceResolve && app.source_repo && !String(app.appId || '').startsWith('tool-')) {
       app.packageName = null;
       doc.changed = true;
       if (!byRepo.has(app.source_repo)) byRepo.set(app.source_repo, []);

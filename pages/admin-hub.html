@@ -395,6 +395,47 @@
       transition:opacity .2s,transform .15s}
     .pub-btn:hover{opacity:.88;transform:translateY(-1px)}
 
+    /* CODESU / STORE — panel conectado con la app */
+    .csu-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-bottom:1.1rem}
+    .csu-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+      padding:.9rem;display:flex;flex-direction:column;gap:.65rem;min-width:0}
+    .csu-head{display:flex;align-items:center;gap:.7rem;min-width:0}
+    .csu-icon{width:48px;height:48px;border-radius:11px;object-fit:contain;flex-shrink:0;
+      padding:5px;background:rgba(255,255,255,.05);border:1px solid var(--border)}
+    .csu-info{min-width:0;flex:1}
+    .csu-name{font-size:.82rem;font-weight:700;line-height:1.25;word-break:break-word}
+    .csu-meta{font-family:var(--mono);font-size:.6rem;color:var(--muted);
+      margin-top:.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .csu-desc{font-size:.7rem;color:var(--muted);line-height:1.55;min-width:0}
+    .csu-actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:auto}
+    .csu-badge{padding:.18rem .5rem;border-radius:6px;font-family:var(--mono);font-size:.58rem;
+      font-weight:700;letter-spacing:.04em;background:rgba(0,230,118,.12);color:var(--g);
+      border:1px solid rgba(0,230,118,.28)}
+    .csu-badge.su{background:rgba(240,185,90,.12);color:var(--a);border-color:rgba(240,185,90,.3)}
+    .csu-badge.adb{background:rgba(120,180,255,.12);color:#8cc0ff;border-color:rgba(120,180,255,.3)}
+    .csu-badge.cloud{background:rgba(255,255,255,.05);color:var(--muted);border-color:var(--border)}
+    .csu-link{display:inline-flex;align-items:center;gap:.3rem;padding:.3rem .6rem;border-radius:7px;
+      background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);
+      font-family:var(--mono);font-size:.62rem;text-decoration:none;transition:all .15s}
+    .csu-link:hover{border-color:rgba(240,185,90,.45);color:var(--a)}
+    .csu-link.dl{background:rgba(217,138,31,.16);border-color:rgba(217,138,31,.38);color:var(--a)}
+    .csu-cloud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin-bottom:1rem}
+    .csu-stat{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+      padding:.8rem .95rem;min-width:0}
+    .csu-stat i{color:var(--a);margin-right:.4rem}
+    .csu-stat-lbl{font-family:var(--mono);font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+    .csu-stat-val{font-size:1rem;font-weight:800;margin-top:.3rem;word-break:break-word}
+    .csu-stat-val.ok{color:var(--g)}
+    .csu-stat-val.warn{color:var(--a)}
+    .csu-guide{font-family:var(--mono);font-size:.7rem;color:var(--muted);line-height:1.75}
+    .csu-guide b{color:var(--text)}
+    .csu-guide a{color:var(--a);text-decoration:none}
+    .csu-guide a:hover{text-decoration:underline}
+    .csu-guide ol{margin:.4rem 0 .6rem 1.2rem;padding:0}
+    @media(max-width:768px){.csu-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .csu-cloud{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:480px){.csu-tools{grid-template-columns:1fr}}
+
     /* RESPONSIVE */
     @media(max-width:900px){
       .kpi-grid{grid-template-columns:repeat(2,1fr)}
@@ -537,6 +578,7 @@
   <!-- TABS -->
   <nav class="tabs-nav">
     <button class="admin-tab active" onclick="switchTab('apps',this)"><i class="fas fa-mobile-screen"></i> <span>Apps</span></button>
+    <button class="admin-tab" onclick="switchTab('codesu',this)"><i class="fas fa-terminal"></i> <span>CodeSu</span></button>
     <button class="admin-tab" onclick="switchTab('visitors',this)"><i class="fas fa-earth-americas"></i> <span>Visitantes</span></button>
     <button class="admin-tab" onclick="switchTab('stats',this)"><i class="fas fa-chart-bar"></i> <span>Stats</span></button>
     <button class="admin-tab" onclick="switchTab('requests',this)"><i class="fas fa-inbox"></i> <span>Solicitudes</span></button>
@@ -583,6 +625,43 @@
         <button id="sync-open-source-btn" class="pub-btn" style="background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text)" onclick="replaceLocalOpenSourceCatalog()" title="Sincroniza la lista Open Source del seed local con MongoDB y retira entradas que ya no estén en el seed">
           <i class="fas fa-arrows-rotate"></i> Actualizar lista Open Source
         </button>
+      </div>
+    </div>
+
+    <!-- TAB: CODESU / STORE -->
+    <div class="tab-panel" id="tab-codesu">
+      <div class="section-title"><i class="fas fa-terminal"></i> CodeSu · Store · Nube conectada</div>
+      <div class="csu-cloud" id="csu-cloud">
+        <div class="csu-stat"><div class="csu-stat-lbl"><i class="fas fa-cloud"></i>Backend Render</div><div class="csu-stat-val" id="csu-render">—</div></div>
+        <div class="csu-stat"><div class="csu-stat-lbl"><i class="fas fa-globe"></i>Frontend Vercel</div><div class="csu-stat-val" id="csu-vercel">—</div></div>
+        <div class="csu-stat"><div class="csu-stat-lbl"><i class="fas fa-box"></i>Catálogo en nube</div><div class="csu-stat-val" id="csu-catalog">—</div></div>
+        <div class="csu-stat"><div class="csu-stat-lbl"><i class="fas fa-mobile-screen"></i>APK CodeHub</div><div class="csu-stat-val" id="csu-apk">—</div></div>
+      </div>
+
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+        <button id="csu-sync-btn" class="blog-btn-primary" onclick="replaceLocalOpenSourceCatalog()">
+          <i class="fas fa-arrows-rotate"></i> Sincronizar catálogo con la app
+        </button>
+        <button class="blog-btn-sec" onclick="loadCodeSuPanel()"><i class="fas fa-sync"></i> Recargar</button>
+        <span id="csu-sync-info" style="font-family:var(--mono);font-size:.64rem;color:var(--muted)"></span>
+      </div>
+
+      <div class="section-title"><i class="fas fa-toolbox"></i> Herramientas ADB / Root (Herramientas ADB en CodeHub Store)</div>
+      <div class="csu-tools" id="csu-tools"></div>
+
+      <div class="section-title"><i class="fas fa-book"></i> CodeService · Guía DirtyFrag (alineada con la app)</div>
+      <div class="card csu-guide">
+        <b>CodeService nunca muere:</b> perfil guardado + revive. Root se revivia automáticamente tras boot si <code>su</code> está disponible; ADB solo reviva manual con WiFi + depuración inalámbrica activa. Timeout transitorio tras revive no marca <code>CS-001</code>.<br>
+        <b>Opciones de desarrollador:</b> en la pantalla CodeService de la app (Ajustes solo enlaza a CodeEngine).<br>
+        <b>Cache cleaner:</b> slider horizontal con lógica ACC intacta.<br>
+        <b>Root temporal Samsung (guía manual, sin exploit dentro de CodeHub):</b>
+        <ol>
+          <li>Instala <a href="https://github.com/mitschud/DirtyFrag/releases" target="_blank" rel="noopener">DirtyFrag APK from Releases</a> (v1.19).</li>
+          <li>Elige SU manager con <code>libksud.so</code> (obligatorio desde DirtyFrag v1.10): en Samsung, <a href="https://github.com/diabl0w/KernelSU/releases" target="_blank" rel="noopener">diabl0w's KernelSU</a>; otros equipos: KernelSU, KernelSU-Next, KowSU o BakaSU (antes ReSukiSU).</li>
+          <li>Ejecuta el exploit desde la app y sigue las indicaciones de soft/full reboot: el root temporal se pierde al reiniciar.</li>
+        </ol>
+        <a href="https://github.com/mitschud/DirtyFrag#readme" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> README DirtyFrag</a> ·
+        <a href="https://github.com/wilson360-labs/CodeHub/releases" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> Releases CodeHub APK</a>
       </div>
     </div>
 
@@ -1117,7 +1196,7 @@
 
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
-<script src="../js/admin-hub.js?v=20261204b"></script>
+<script src="../js/admin-hub.js?v=20261222a"></script>
 <script src="../js/remote-config.js?v=20260826b"></script>
 <script src="../js/consent-banner.js?v=20261204b" defer></script>
 <script src="../js/connection-alert.js?v=20260810a" defer></script>

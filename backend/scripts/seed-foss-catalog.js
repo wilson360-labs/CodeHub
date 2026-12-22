@@ -58,6 +58,15 @@ const App = mongoose.models.App || mongoose.model('App', new mongoose.Schema({
       enlace: '#', // el monitor de actualizaciones lo llenarÃ¡ con el .apk del release mÃ¡s reciente
       updatedAt: new Date(),
     };
+    // Herramientas curadas (CodeSu / Store): conservar versiÃ³n, badge y APK
+    // directo verificado desde el release oficial para que la app y el panel
+    // admin-hub muestren descargas sin esperar al cron de actualizaciones.
+    if (app.tag) fields.tag = app.tag;
+    if (app.version) fields.version = app.version;
+    if (app.changelog) fields.changelog = app.changelog;
+    if (app.enlace && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/download\/.+\.apk(?:\?.*)?$/i.test(app.enlace)) {
+      fields.enlace = app.enlace;
+    }
     // Resolver PackageManager.getPackageInfo requiere el applicationId exacto.
     // El resolver se ejecuta antes del seed. Escribe tambiÃ©n null cuando no
     // encontrÃ³ un ID verificable para eliminar valores viejos de mÃ³dulos library.

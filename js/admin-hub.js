@@ -11,7 +11,7 @@ let _turnstileWidgetId = null;
 let _tsAdminError = null; // código del último fallo del widget (p. ej. dominio preview)
 
 // ── VALIDADOR DE LINKS DE IMAGEN ──────────────────────────────
-// Mismo criterio de aceptación que usa Orion Store para sus
+// Mismo criterio de aceptación que usa CodeHub Store para sus
 // miniaturas: extensión de imagen conocida, capturas scrapeadas
 // de Google Play, o raw de GitHub/GitLab/Codeberg (incluye el
 // proxy camo.githubusercontent.com). No bloquea rutas locales
@@ -315,6 +315,7 @@ function switchTab(id, btn) {
   document.getElementById('tab-' + id).classList.add('active');
   btn.classList.add('active');
   if (id === 'requests') loadAdminRequests();
+  if (id === 'codesu')   loadCodeSuPanel();
   if (id === 'stats')    { loadAdminRatings(); loadSupabaseStats(); }
   if (id === 'add')      renderAddForm();
   if (id === 'visitors') loadVisitors();
@@ -2546,7 +2547,7 @@ async function createApp() {
 
 // ── SEED ──────────────────────────────────────────────────────
 async function replaceLocalOpenSourceCatalog() {
-  const button = document.getElementById('sync-open-source-btn');
+  const button = document.getElementById('sync-open-source-btn') || document.getElementById('csu-sync-btn');
   const original = button?.innerHTML;
   if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Revisando lista…'; }
   try {
@@ -2554,13 +2555,15 @@ async function replaceLocalOpenSourceCatalog() {
     const preview = await previewRes.json().catch(() => null);
     if (!previewRes.ok || !preview?.ok) throw new Error(preview?.error || `No se pudo leer la vista previa (HTTP ${previewRes.status})`);
 
-    const additions = preview.create.map(app => `• ${app.nombre} (${app.appId})`).join('\n') || '• Ninguna';
-    const removals = preview.remove.map(app => `• ${app.nombre} (${app.appId})`).join('\n') || '• Ninguna';
+    const create  = Array.isArray(preview.create) ? preview.create : [];
+    const update  = Array.isArray(preview.update) ? preview.update : [];
+    const remove  = Array.isArray(preview.remove) ? preview.remove : [];
+    const additions = create.map(app => `• ${app.nombre || app.appId} (${app.appId})`).join('\n') || '• Ninguna';
+    const removals  = remove.map(app => `• ${app.nombre || app.appId} (${app.appId})`).join('\n') || '• Ninguna';
     const message = [
       `Fuente local: ${preview.source}`,
-      `Base de apps actual: ${preview.database}`,
-      `Apps Open Source en DB: ${preview.currentTotal} → ${preview.sourceTotal}`,
-      `Se actualizarán: ${preview.updateCount}`,
+      `Apps Open Source en DB: ${preview.current} → ${preview.total}`,
+      `Se actualizarán: ${update.length}`,
       `Se agregarán:\n${additions}`,
       `Se retirarán del catálogo:\n${removals}`,
       '',
@@ -2580,6 +2583,7 @@ async function replaceLocalOpenSourceCatalog() {
 
     toast(`✅ Catálogo reemplazado: ${result.created} agregadas, ${result.updated} actualizadas y ${result.removed} retiradas`);
     await refreshApps();
+    if (document.getElementById('tab-codesu')) loadCodeSuPanel();
   } catch (e) {
     toast('❌ No se pudo actualizar la lista Open Source: ' + e.message);
   } finally {
@@ -3482,3 +3486,86 @@ if (_origSwitchTab) {
   window.switchTab = _wrappedSwitchTab;
 }
 
+// ── CODESU / STORE — espejo del catálogo curado de la app ─────
+// Mismo conjunto de herramientas que NativeStoreActivity.curatedLocalApps().
+const CODESU_TOOLS = [
+  { id: 'tool-ashellyou',     nombre: 'aShell You',                  version: 'v8.1.1',      badge: 'ADB', repo: 'DP-Hridayan/aShellYou',      icon: '/img/opensource/tool-ashellyou.svg',     desc: 'Terminal ADB local para ejecutar comandos en el dispositivo.' },
+  { id: 'tool-shizuku',       nombre: 'Shizuku',                     version: 'latest',      badge: 'ADB', repo: 'RikkaApps/Shizuku',          icon: '/img/opensource/os-shizuku.png',        desc: 'Servicio ADB/Root de referencia; CodeSu incluye su propio CodeService.', cloudId: 'os-shizuku' },
+  { id: 'tool-dirtyfrag',     nombre: 'DirtyFrag Root',              version: 'v1.19',       badge: 'ROOT', repo: 'mitschud/DirtyFrag',          icon: '/img/opensource/tool-dirtyfrag.svg',    desc: 'Root temporal Samsung (CVE-2026-43284). Requiere SU manager con libksud.so.' },
+  { id: 'tool-ksu-samsung',   nombre: 'KSU para Samsung (recomendado)', version: 'samsung-v2.2', badge: 'ROOT', repo: 'diabl0w/KernelSU',        icon: '/img/opensource/tool-ksu-samsung.svg',  desc: "KernelSU de diabl0w para Samsung: libksud.so requerido por DirtyFrag." },
+  { id: 'tool-ghostsam',      nombre: 'GhostSam Root',               version: 'v0.2.4',      badge: 'ROOT', repo: 'snothin/GhostSam',           icon: '/img/opensource/tool-ghostsam.svg',     desc: 'Toolkit de root temporal para Galaxy S22/S26/Z Fold8.' },
+  { id: 'tool-kernelsu',      nombre: 'KernelSU',                    version: 'v3.3.2',      badge: 'SU',   repo: 'tiann/KernelSU',             icon: '/img/opensource/tool-kernelsu.svg',     desc: 'SU manager oficial de tiann con libksud.so.' },
+  { id: 'tool-kernelsu-next', nombre: 'KernelSU-Next',               version: 'v3.4.2',      badge: 'SU',   repo: 'KernelSU-Next/KernelSU-Next', icon: '/img/opensource/tool-kernelsu-next.svg', desc: 'Variante avanzada de KernelSU con libksud.so.' },
+  { id: 'tool-kowsu',         nombre: 'KowSU',                       version: 'canal oficial', badge: 'SU', repo: 'KOWX712/KernelSU',            icon: '/img/opensource/tool-kowsu.svg',       desc: 'Fork de KernelSU; sin APK en Releases, usa t.me/kowsu_build.', channel: 'https://t.me/kowsu_build' },
+  { id: 'tool-bakasu',        nombre: 'BakaSU (antes ReSukiSU)',     version: 'v1.0.0',      badge: 'SU',   repo: 'Baka-SU/BakaSU',              icon: '/img/opensource/tool-bakasu.svg',      desc: 'Sucesor de ReSukiSU con libksud.so para DirtyFrag.' },
+];
+
+function csuSet(id, text, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  if (cls) el.className = 'csu-stat-val ' + cls;
+}
+
+async function loadCodeSuPanel() {
+  const toolsEl = document.getElementById('csu-tools');
+  if (!toolsEl) return;
+  toolsEl.innerHTML = '<div style="color:var(--muted);font-size:.72rem">Cargando herramientas y estado de nube…</div>';
+
+  const req = (url, admin) => fetch(url, admin ? { headers: adminHeaders() } : undefined)
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  const [cloud, preview, health, releases, runs] = await Promise.all([
+    req(`${BACKEND}/api/apps`, false),
+    req(`${BACKEND}/api/admin/apps/catalog-sync-preview`, true),
+    req(`${BACKEND}/api/health`, false),
+    req(`${BACKEND}/api/releases`, false),
+    req(`${BACKEND}/api/admin/github/runs`, true),
+  ]);
+
+  const byId = new Map((cloud?.apps || []).map(a => [a.appId, a]));
+  const inCloud = CODESU_TOOLS.filter(t => byId.has(t.cloudId || t.id)).length;
+  const seedTotal = preview?.total ?? '—';
+  const latestRel = (releases?.releases || [])[0];
+  const latestWf = (runs?.runs || [])[0];
+
+  csuSet('csu-render', health?.status === 'ok' ? `ONLINE · v${health.version || '?'}` : 'Sin respuesta',
+    health?.status === 'ok' ? 'ok' : 'warn');
+  csuSet('csu-vercel', 'wilson360-labs.vercel.app', 'ok');
+  csuSet('csu-catalog', `${cloud?.total ?? '—'} apps · seed ${seedTotal}`);
+  csuSet('csu-apk', latestRel?.version ? `v${latestRel.version}` : 'Ver Releases GitHub');
+  const info = document.getElementById('csu-sync-info');
+  if (info) {
+    const add = preview?.create?.length ?? 0;
+    info.textContent = `En nube: ${inCloud}/${CODESU_TOOLS.length} herramientas · pendientes de sync: ${add}`;
+  }
+
+  toolsEl.innerHTML = CODESU_TOOLS.map(t => {
+    const app = byId.get(t.cloudId || t.id);
+    const badgeCls = t.badge === 'SU' ? 'su' : t.badge === 'ADB' ? 'adb' : '';
+    const repoHref = t.channel || `https://github.com/${t.repo}`;
+    const repoLabel = t.channel ? '↗ Canal oficial' : '↗ Repo';
+    const dlUrl = app?.enlace || '';
+    const dlHref = dlUrl && /^https?:\/\//.test(dlUrl) ? dlUrl : `https://github.com/${t.repo}/releases`;
+    return `<div class="csu-card">
+      <div class="csu-head">
+        <img class="csu-icon" src="${escapeHtml(t.icon)}" alt="" loading="lazy">
+        <div class="csu-info">
+          <div class="csu-name">${escapeHtml(t.nombre)}</div>
+          <div class="csu-meta">${escapeHtml(t.version)} · ${escapeHtml(t.repo)}</div>
+        </div>
+      </div>
+      <div class="csu-desc">${escapeHtml(t.desc)}</div>
+      <div class="csu-actions">
+        <span class="csu-badge ${badgeCls}">${escapeHtml(t.badge)}</span>
+        <span class="csu-badge cloud">${app ? '✓ En nube' : 'Solo app'}</span>
+        <a class="csu-link" href="${escapeHtml(repoHref)}" target="_blank" rel="noopener">${repoLabel}</a>
+        <a class="csu-link dl" href="${escapeHtml(dlHref)}" target="_blank" rel="noopener"><i class="fas fa-download"></i> APK</a>
+      </div>
+    </div>`;
+  }).join('');
+
+  if (latestWf) {
+    const wfInfo = document.getElementById('csu-sync-info');
+    if (wfInfo) wfInfo.textContent += ` · último CI: ${escapeHtml(latestWf.name || latestWf.workflow_name || 'GitHub Actions')} (${escapeHtml(latestWf.conclusion || latestWf.status || '?')})`;
+  }
+}
