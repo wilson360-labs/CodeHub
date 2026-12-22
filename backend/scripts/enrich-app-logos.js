@@ -100,7 +100,8 @@ async function findRepoIcon(owner, repo, defaultBranch) {
         });
         if (!response.ok) continue;
         const buffer = Buffer.from(await response.arrayBuffer());
-        if (buffer.length > 0) return { buffer, ext: repoPath.toLowerCase().endsWith('.webp') ? '.webp' : '.png', source: repoPath };
+        const ext = imageExtension(buffer);
+        if (ext) return { buffer, ext, source: repoPath };
       } catch { /* intenta otra ruta */ }
     }
 
@@ -116,12 +117,14 @@ async function findRepoIcon(owner, repo, defaultBranch) {
         .filter(item => item.type === 'blob' && /\.(?:png|webp)$/i.test(item.path))
         .map(item => item.path)
         .filter(repoPath => /(?:^|\/)fastlane\/metadata\/android\/[^/]+\/images\/icon\.(?:png|webp)$/i.test(repoPath)
-          || /(?:^|\/)res\/mipmap-(?:xxxhdpi|xxhdpi|xhdpi|hdpi)\/ic_launcher(?:_round)?\.(?:png|webp)$/i.test(repoPath)
-          || /(?:^|\/)res\/drawable-nodpi\/ic_launcher\.(?:png|webp)$/i.test(repoPath))
+          || /(?:^|\/)metadata\/android\/[^/]+\/images\/icon\.(?:png|webp)$/i.test(repoPath)
+          || /(?:^|\/)res\/mipmap-(?:xxxhdpi|xxhdpi|xhdpi|hdpi|mdpi)\/ic_launcher(?:_round)?\.(?:png|webp)$/i.test(repoPath)
+          || /(?:^|\/)res\/drawable-nodpi\/ic_launcher(?:_round)?\.(?:png|webp)$/i.test(repoPath))
         .sort((a, b) => {
           const rank = value => /fastlane\/metadata\/android\/en-US\/images\/icon/i.test(value) ? 0
-            : /mipmap-xxxhdpi/i.test(value) ? 1 : /mipmap-xxhdpi/i.test(value) ? 2
-              : /mipmap-xhdpi/i.test(value) ? 3 : /mipmap-hdpi/i.test(value) ? 4 : 5;
+            : /(?:fastlane\/)?metadata\/android\/[^/]+\/images\/icon/i.test(value) ? 1
+              : /mipmap-xxxhdpi/i.test(value) ? 2 : /mipmap-xxhdpi/i.test(value) ? 3
+                : /mipmap-xhdpi/i.test(value) ? 4 : /mipmap-hdpi/i.test(value) ? 5 : 6;
           return rank(a) - rank(b);
         });
       for (const repoPath of candidates) {
@@ -132,7 +135,8 @@ async function findRepoIcon(owner, repo, defaultBranch) {
           });
           if (!response.ok) continue;
           const buffer = Buffer.from(await response.arrayBuffer());
-          if (buffer.length > 0) return { buffer, ext: repoPath.toLowerCase().endsWith('.webp') ? '.webp' : '.png', source: repoPath };
+          const ext = imageExtension(buffer);
+          if (ext) return { buffer, ext, source: repoPath };
         } catch { /* intenta el siguiente icono */ }
       }
     } catch { /* prueba otra rama */ }
@@ -168,7 +172,15 @@ async function ghUploadFile(filePath, content) {
 // Candidatas: apps open source cuyo logo NO es oficial — vacío, '#' o la
 // portada del repo (opengraph). Cualquier app nueva sembrada con source_repo
 // e imagen opengraph/ vacía entra sola la próxima vez que se dispare.
-const NO_LOGO_RE = /opengraph\.githubassets\.com/i;
+const NO_LOGO_RE = /opengraph\.githubassets\.com|placehold\.co|via\.placeholder\.com|dummyimage\.com/i;
+const MAX_ICON_BYTES = 4 * 1024 * 1024;
+
+function imageExtension(buffer) {
+  if (!buffer || buffer.length < 12 || buffer.length > MAX_ICON_BYTES) return null;
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return '.png';
+  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return '.webp';
+  return null;
+}
 
 (async () => {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
@@ -178,7 +190,7 @@ const NO_LOGO_RE = /opengraph\.githubassets\.com/i;
   const candidates = all.filter(a => !hasOfficialImage(a.imagen) || NO_LOGO_RE.test(a.imagen || ''));
   console.log(`🔎 ${candidates.length} app(s) sin logo oficial de ${all.length} open source — buscando logo real...`);
 
-  let aplicadas = 0, fallidas = 0, saltadas = 0;
+  let encontradas = 0, aplicadas = 0, fallidas = 0, saltadas = 0;
 
   for (const app of candidates) {
     const [owner, repo] = (app.source_repo || '').split('/');
@@ -196,6 +208,7 @@ const NO_LOGO_RE = /opengraph\.githubassets\.com/i;
         saltadas++;
         continue;
       }
+      encontradas++;
 
       const targetPath = `img/opensource/${appId}${icon.ext}`;
       const localImagen = `/${targetPath}`;
@@ -216,6 +229,12 @@ const NO_LOGO_RE = /opengraph\.githubassets\.com/i;
     await new Promise(r => setTimeout(r, 600));
   }
 
-  console.log(`\n✅ Listo — ${aplicadas} logo(s) aplicado(s), ${saltadas} sin logo disponible, ${fallidas} error(es) de ${candidates.length}.`);
+  const summary = `✅ Listo — ${encontradas} logo(s) encontrado(s), ${DRY_RUN ? 0 : aplicadas} aplicado(s), ${saltadas} sin recurso oficial disponible, ${fallidas} error(es) de ${candidates.length}.`;
+  console.log(`\n${summary}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      `## Búsqueda de logos de CodeHub\n\n- Candidatas: ${candidates.length}\n- Logos encontrados: ${encontradas}\n- Logos aplicados: ${DRY_RUN ? 0 : aplicadas}\n- Sin icono oficial en el repo: ${saltadas}\n- Errores: ${fallidas}\n`);
+  }
   await mongoose.disconnect();
+  if (fallidas > 0) process.exitCode = 1;
 })().catch(err => { console.error('❌ Error fatal:', err); process.exit(1); });

@@ -2546,8 +2546,8 @@ async function createApp() {
 }
 
 // ── SEED ──────────────────────────────────────────────────────
-async function replaceLocalOpenSourceCatalog() {
-  const button = document.getElementById('sync-open-source-btn') || document.getElementById('csu-sync-btn');
+async function syncNewOpenSourceApps(button = null) {
+  button ||= document.getElementById('sync-open-source-btn') || document.getElementById('csu-sync-btn');
   const original = button?.innerHTML;
   if (button) { button.disabled = true; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Revisando lista…'; }
   try {
@@ -2556,36 +2556,35 @@ async function replaceLocalOpenSourceCatalog() {
     if (!previewRes.ok || !preview?.ok) throw new Error(preview?.error || `No se pudo leer la vista previa (HTTP ${previewRes.status})`);
 
     const create  = Array.isArray(preview.create) ? preview.create : [];
-    const update  = Array.isArray(preview.update) ? preview.update : [];
-    const remove  = Array.isArray(preview.remove) ? preview.remove : [];
     const additions = create.map(app => `• ${app.nombre || app.appId} (${app.appId})`).join('\n') || '• Ninguna';
-    const removals  = remove.map(app => `• ${app.nombre || app.appId} (${app.appId})`).join('\n') || '• Ninguna';
     const message = [
-      `Fuente local: ${preview.source}`,
-      `Apps Open Source en DB: ${preview.current} → ${preview.total}`,
-      `Se actualizarán: ${update.length}`,
-      `Se agregarán:\n${additions}`,
-      `Se retirarán del catálogo:\n${removals}`,
+      `Fuentes: ${(Array.isArray(preview.source) ? preview.source : [preview.source]).join(' + ')}`,
+      `Apps encontradas: ${preview.total}`,
+      `Ya existentes (se conservan sin cambios): ${preview.existing ?? preview.current ?? 0}`,
+      `Nuevas para agregar: ${create.length}`,
+      `Nuevas:\n${additions}`,
       '',
-      'Solo reemplaza registros Open Source. Las demás apps se conservan y los APK/archivos almacenados no se borran. Las apps Open Source agregadas manualmente y ausentes del seed local también se retirarán.',
+      'La sincronización solo agrega IDs nuevos. No edita ni elimina registros existentes ni sus APK, logos o metadatos.',
       '',
-      '¿Continuar con el reemplazo?'
+      '¿Sincronizar las apps nuevas?'
     ].join('\n');
     if (!confirm(message)) return;
 
     if (button) button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Actualizando catálogo…';
-    const resultRes = await fetch(`${BACKEND}/api/admin/apps/replace-local-catalog`, {
+    const resultRes = await fetch(`${BACKEND}/api/admin/apps/sync-new-catalog`, {
       method: 'POST',
       headers: adminHeaders(),
     });
     const result = await resultRes.json().catch(() => null);
     if (!resultRes.ok || !result?.ok) throw new Error(result?.error || `Falló la sincronización (HTTP ${resultRes.status})`);
 
-    toast(`✅ Catálogo reemplazado: ${result.created} agregadas, ${result.updated} actualizadas y ${result.removed} retiradas`);
+    toast(result.created
+      ? `✅ Store sincronizada: ${result.created} apps nuevas agregadas; ${result.existing} existentes conservadas`
+      : `✅ Store al día: no hay apps nuevas; ${result.existing} registros existentes conservados`);
     await refreshApps();
     if (document.getElementById('tab-codesu')) loadCodeSuPanel();
   } catch (e) {
-    toast('❌ No se pudo actualizar la lista Open Source: ' + e.message);
+    toast('❌ No se pudieron sincronizar las apps: ' + e.message);
   } finally {
     if (button) { button.disabled = false; button.innerHTML = original; }
   }

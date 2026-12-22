@@ -622,8 +622,8 @@
         <div id="apps-list"><div style="padding:2rem;text-align:center;font-family:var(--mono);font-size:.76rem;color:var(--muted)">Cargando apps...</div></div>
       </div>
       <div style="margin-top:.9rem;display:flex;gap:.6rem;flex-wrap:wrap">
-        <button id="sync-open-source-btn" class="pub-btn" style="background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text)" onclick="replaceLocalOpenSourceCatalog()" title="Sincroniza la lista Open Source del seed local con MongoDB y retira entradas que ya no estén en el seed">
-          <i class="fas fa-arrows-rotate"></i> Actualizar lista Open Source
+        <button id="sync-open-source-btn" class="pub-btn" style="background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text)" onclick="syncNewOpenSourceApps(this)" title="Agrega a MongoDB las apps nuevas de los catálogos locales; conserva sin cambios las apps existentes">
+          <i class="fas fa-arrows-rotate"></i> Sincronizar apps nuevas
         </button>
       </div>
     </div>
@@ -639,8 +639,8 @@
       </div>
 
       <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
-        <button id="csu-sync-btn" class="blog-btn-primary" onclick="replaceLocalOpenSourceCatalog()">
-          <i class="fas fa-arrows-rotate"></i> Sincronizar catálogo con la app
+        <button id="csu-sync-btn" class="blog-btn-primary" onclick="syncNewOpenSourceApps(this)">
+          <i class="fas fa-arrows-rotate"></i> Sincronizar apps nuevas
         </button>
         <button class="blog-btn-sec" onclick="loadCodeSuPanel()"><i class="fas fa-sync"></i> Recargar</button>
         <span id="csu-sync-info" style="font-family:var(--mono);font-size:.64rem;color:var(--muted)"></span>

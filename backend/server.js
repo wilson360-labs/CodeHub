@@ -35,6 +35,12 @@ const dns       = require('dns');
 const { WebSocketServer } = require('ws');
 const swaggerSpec        = require('./swagger');
 const FOSS_CATALOG = require('./scripts/foss-catalog-seed.json').apps;
+const APP_JSON_CATALOG = require('../opensource_seed.json');
+// Admin Hub sincroniza la unión de los catálogos locales de la app y backend.
+// No se usa para reemplazar registros: el flujo nuevo solo agrega IDs ausentes.
+const APP_SYNC_CATALOG = [...new Map(
+  [...FOSS_CATALOG, ...APP_JSON_CATALOG].map(item => [item.appId, item])
+).values()];
 
 // ── SUPABASE ──────────────────────────────────────────────────
 const { createClient } = require('@supabase/supabase-js');
@@ -4387,17 +4393,67 @@ app.patch('/api/requests/:id', requireAdmin, async (req, res) => {
 app.get('/api/admin/apps/catalog-sync-preview', requireAdmin, async (_req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'DB no disponible' });
   try {
-    const ids = FOSS_CATALOG.map((item) => item.appId);
-    const current = await App.find({ source_repo: { $ne: null } }).select('appId nombre source_repo').lean();
+    const ids = APP_SYNC_CATALOG.map((item) => item.appId);
+    const current = await App.find({}).select('appId nombre source_repo').lean();
     const byId = new Map(current.map((item) => [item.appId, item]));
     res.json({
-      ok: true, source: 'backend/scripts/foss-catalog-seed.json', total: FOSS_CATALOG.length,
-      current: current.length,
-      create: FOSS_CATALOG.filter((item) => !byId.has(item.appId)),
-      update: FOSS_CATALOG.filter((item) => byId.has(item.appId)),
-      remove: current.filter((item) => !ids.includes(item.appId)),
+      ok: true, source: ['backend/scripts/foss-catalog-seed.json', 'opensource_seed.json'],
+      total: APP_SYNC_CATALOG.length, current: current.length,
+      create: APP_SYNC_CATALOG.filter((item) => !byId.has(item.appId)),
+      existing: APP_SYNC_CATALOG.filter((item) => byId.has(item.appId)).length,
+      update: [], remove: [],
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Sincronización incremental para Admin Hub: inserta únicamente apps nuevas.
+// No edita, elimina ni resetea campos de apps que ya existen en MongoDB.
+app.post('/api/admin/apps/sync-new-catalog', requireAdmin, async (req, res) => {
+  if (!dbConnected) return res.status(503).json({ error: 'DB no disponible' });
+  try {
+    if (!Array.isArray(APP_SYNC_CATALOG) || !APP_SYNC_CATALOG.length) {
+      return res.status(500).json({ error: 'Los catálogos locales están vacíos o no son válidos' });
+    }
+    const seen = new Set();
+    for (const item of APP_SYNC_CATALOG) {
+      if (!item || !/^[a-z0-9][a-z0-9-]*$/i.test(item.appId || '') || seen.has(item.appId) ||
+          !item.nombre || !/^[\w.-]+\/[\w.-]+$/.test(item.source_repo || '')) {
+        return res.status(500).json({ error: 'El catálogo local tiene IDs duplicados o datos inválidos' });
+      }
+      seen.add(item.appId);
+    }
+
+    const current = await App.find({ appId: { $in: [...seen] } }).select('appId').lean();
+    const present = new Set(current.map(item => item.appId));
+    const missing = APP_SYNC_CATALOG.filter(item => !present.has(item.appId));
+    if (!missing.length) {
+      return res.json({ ok: true, created: 0, existing: present.size, total: APP_SYNC_CATALOG.length });
+    }
+
+    const now = new Date();
+    const operations = missing.map(item => ({ updateOne: {
+      filter: { appId: item.appId },
+      update: { $setOnInsert: {
+        appId: item.appId, nombre: item.nombre, descripcion: item.descripcion || '',
+        categoria: item.categoria || '', source_repo: item.source_repo,
+        imagen: item.imagen || '', version: item.version || '', tag: item.tag || '🆕',
+        changelog: item.changelog || '', verified: item.verified !== false,
+        enlace: item.enlace || '#', plugin_enlace: item.plugin_enlace || null,
+        packageName: /^[A-Za-z0-9_.]+$/.test(item.packageName || '') ? item.packageName : null,
+        createdAt: now, updatedAt: now,
+      } },
+      upsert: true,
+    } }));
+    const result = await App.bulkWrite(operations, { ordered: false });
+    await cacheDel('apps:all');
+    broadcastAppsChanged();
+    const summary = { created: result.upsertedCount || 0, existing: present.size, total: APP_SYNC_CATALOG.length };
+    logAdmin(adminActorOf(req), 'catalog.sync-new', summary, 'ok');
+    res.json({ ok: true, ...summary });
+  } catch (e) {
+    logAdmin(adminActorOf(req), 'catalog.sync-new', { error: e.message }, 'error');
+    res.status(500).json({ error: e.message });
+  }
 });
 
 app.post('/api/admin/apps/replace-local-catalog', requireAdmin, async (req, res) => {
@@ -5697,7 +5753,7 @@ app.get('/api/admin/activity', requireAdmin, async (req, res) => {
 app.get('/api/admin/logos/missing', requireAdmin, async (_req, res) => {
   try {
     if (!dbConnected) return res.status(503).json({ error: 'DB no disponible' });
-    const NO_LOGO_RE = /opengraph\.githubassets\.com/i;
+    const NO_LOGO_RE = /opengraph\.githubassets\.com|placehold\.co|via\.placeholder\.com|dummyimage\.com/i;
     const hasOfficial = (img) => {
       if (!img) return false;
       const v = String(img).trim();

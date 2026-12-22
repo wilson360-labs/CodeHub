@@ -26,6 +26,12 @@ jobs:
     permissions:
       contents: write
 
+    # Evita que dos ejecuciones escriban el mismo logo y actualicen el mismo
+    # registro simultáneamente desde Admin Hub y Actions.
+    concurrency:
+      group: codehub-enrich-logos
+      cancel-in-progress: false
+
     steps:
       - name: 📥 Checkout repositorio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +49,6 @@ jobs:
         working-directory: ./backend
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
         run: node scripts/enrich-app-logos.js
