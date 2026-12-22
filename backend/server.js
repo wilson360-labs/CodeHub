@@ -5602,11 +5602,15 @@ app.post('/api/admin/extract-icon', requireAdmin, async (req, res) => {
 // Control total: se permite disparar CUALQUIER workflow existente en
 // la rama default (se valida contra GitHub en lugar de una allowlist).
 // GET /api/admin/github/workflows expone la lista real para el panel.
-async function ghWorkflowExists(file) {
-  try {
-    await octokit.rest.actions.getWorkflow({ owner: GITHUB_OWNER, repo: GITHUB_REPO, workflow_id: file });
-    return true;
-  } catch { return false; }
+async function ghFindWorkflow(file) {
+  const { data } = await octokit.rest.actions.listRepoWorkflows({
+    owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100,
+  });
+  const wanted = String(file).replace(/\\/g, '/').split('/').pop().toLowerCase();
+  return (data.workflows || []).find(workflow => {
+    const path = String(workflow.path || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
+    return path === wanted;
+  }) || null;
 }
 
 // POST /api/admin/github/dispatch — body: { workflow, inputs }
@@ -5619,13 +5623,31 @@ app.post('/api/admin/github/dispatch', requireAdmin, async (req, res) => {
     if (!octokit) {
       return res.status(503).json({ error: 'GITHUB_TOKEN no configurado en Render (se requiere con permiso workflow)' });
     }
-    if (!(await ghWorkflowExists(workflow))) {
-      return res.status(404).json({ error: 'Workflow no existe en la rama ' + GITHUB_BRANCH });
+    let targetWorkflow;
+    try {
+      targetWorkflow = await ghFindWorkflow(workflow);
+    } catch (lookupError) {
+      const status = lookupError?.status || 502;
+      const reason = status === 401 || status === 403
+        ? 'GitHub rechazó el acceso; revisa GITHUB_TOKEN y los permisos Actions del token.'
+        : status === 404
+          ? `GitHub no puede acceder al repositorio ${GITHUB_OWNER}/${GITHUB_REPO}; revisa GITHUB_OWNER/GITHUB_REPO y el acceso del token.`
+          : `GitHub no pudo listar los workflows (HTTP ${status}).`;
+      console.error('POST /api/admin/github/dispatch lookup error:', lookupError.message);
+      return res.status(status >= 400 && status < 600 ? status : 502).json({
+        error: reason, repo: `${GITHUB_OWNER}/${GITHUB_REPO}`, workflow,
+      });
+    }
+    if (!targetWorkflow) {
+      return res.status(404).json({
+        error: `GitHub no muestra ${workflow} entre los workflows de ${GITHUB_OWNER}/${GITHUB_REPO}. Revisa que el archivo esté en .github/workflows de la rama predeterminada y que Actions esté habilitado.`,
+        repo: `${GITHUB_OWNER}/${GITHUB_REPO}`, workflow,
+      });
     }
     await octokit.rest.actions.createWorkflowDispatch({
       owner: GITHUB_OWNER,
       repo:  GITHUB_REPO,
-      workflow_id: workflow,
+      workflow_id: targetWorkflow.id,
       ref:   GITHUB_BRANCH,
       inputs,
     });
