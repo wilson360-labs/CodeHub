@@ -262,7 +262,7 @@ public class CodeEngineFragment extends Fragment {
             // Bind AIDL off the main thread: the callback waits on MAIN_HANDLER.
             boolean connected = ok && ShizukuPlusUtils.startCodeSuService();
             String detail = ShizukuPlusUtils.getLastServiceError();
-            boolean transient = ShizukuPlusUtils.isLastBindTransient();
+            boolean transientFailure = ShizukuPlusUtils.isLastBindTransient();
             String result;
             if (connected) {
                 result = "Servidor CodeService recuperado y tareas enlazadas.";
@@ -270,7 +270,7 @@ public class CodeEngineFragment extends Fragment {
                 result = CodeSuWirelessAdb.isPaired(appContext)
                         ? "Conexión transitoria: activa WiFi + Depuración inalámbrica y toca Revivir servidor de nuevo."
                         : "No hay servidor guardado. Inicia con Root o empareja ADB una vez.";
-            } else if (transient) {
+            } else if (transientFailure) {
                 result = "Conexión transitoria: el Binder cayó al revivir. " + detail;
             } else {
                 result = "Servidor activo, pero el enlace AIDL no respondió: " + detail;
