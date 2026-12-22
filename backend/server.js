@@ -724,35 +724,75 @@ function adminActorOf(req) {
   return String(req?.headers?.['x-admin-user'] || req?.body?.adminUser || 'admin').slice(0, 40);
 }
 
-// Cache compartida de último run por workflow (GitHub Actions). El feed en
-// vivo la consulta con TTL para no golpear la API de GitHub 10 veces por
-// minuto; /api/admin/github/runs fuerza refresco.
-let _ghRunsCache = { at: 0, data: null };
-const GH_RUNS_TTL_MS = 60 * 1000;
+// GitHub Actions snapshots are shared by Admin Hub, activity and Telegram.
+// The UI polls frequently, so cache both API responses and collapse concurrent
+// refreshes into one request instead of listing every workflow's runs.
+let _ghWorkflowsCache = { at: 0, data: null, pending: null };
+let _ghRunsCache = { at: 0, data: null, pending: null };
+const GH_WORKFLOWS_TTL_MS = 5 * 60 * 1000;
+const GH_RUNS_TTL_MS = 5 * 60 * 1000;
 
-async function getGhRunsCached(force) {
+async function getGhWorkflowsCached(force = false) {
   const now = Date.now();
-  if (!force && _ghRunsCache.data && (now - _ghRunsCache.at) < GH_RUNS_TTL_MS) return _ghRunsCache.data;
+  if (!force && _ghWorkflowsCache.data && now - _ghWorkflowsCache.at < GH_WORKFLOWS_TTL_MS) return _ghWorkflowsCache.data;
+  if (_ghWorkflowsCache.pending) return _ghWorkflowsCache.pending;
   if (!octokit) throw new Error('GITHUB_TOKEN no configurado en Render');
-  const out = {};
-  const { data: wfs } = await octokit.rest.actions.listRepoWorkflows({ owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100 });
-  for (const wf of wfs.workflows) {
-    const file = wf.path.split('/').pop();
-    if (!isRealGitHubWorkflow(file)) continue;
+  _ghWorkflowsCache.pending = octokit.rest.actions.listRepoWorkflows({
+    owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100,
+  }).then(({ data }) => {
+    const workflows = data.workflows || [];
+    _ghWorkflowsCache = { at: Date.now(), data: workflows, pending: null };
+    return workflows;
+  }).catch(error => {
+    _ghWorkflowsCache.pending = null;
+    if (_ghWorkflowsCache.data) {
+      console.warn('GitHub workflow list refresh failed; serving cached list:', error.message);
+      return _ghWorkflowsCache.data;
+    }
+    throw error;
+  });
+  return _ghWorkflowsCache.pending;
+}
+
+async function getGhRunsCached(force = false) {
+  const now = Date.now();
+  if (!force && _ghRunsCache.data && now - _ghRunsCache.at < GH_RUNS_TTL_MS) return _ghRunsCache.data;
+  if (_ghRunsCache.pending) return _ghRunsCache.pending;
+  if (!octokit) throw new Error('GITHUB_TOKEN no configurado en Render');
+  _ghRunsCache.pending = (async () => {
     try {
-      const { data } = await octokit.rest.actions.listWorkflowRuns({
-        owner: GITHUB_OWNER, repo: GITHUB_REPO, workflow_id: file, per_page: 1,
+      const workflows = await getGhWorkflowsCached(false);
+      // One repository-level request replaces one request per workflow.
+      const { data } = await octokit.rest.actions.listWorkflowRunsForRepo({
+        owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100,
       });
-      const run = data.workflow_runs?.[0] || null;
-      out[file] = run ? {
-        status: run.status, conclusion: run.conclusion,
-        created_at: run.created_at, html_url: run.html_url,
-        display_title: run.display_title, run_id: run.id,
-      } : null;
-    } catch { _ghPhantomWorkflows.add(file); out[file] = null; }
-  }
-  _ghRunsCache = { at: now, data: out };
-  return out;
+      const latestById = new Map();
+      for (const run of data.workflow_runs || []) {
+        if (!latestById.has(run.workflow_id)) latestById.set(run.workflow_id, run);
+      }
+      const out = {};
+      for (const wf of workflows) {
+        const file = String(wf.path || '').split('/').pop();
+        if (!isRealGitHubWorkflow(file)) continue;
+        const run = latestById.get(wf.id) || null;
+        out[file] = run ? {
+          status: run.status, conclusion: run.conclusion,
+          created_at: run.created_at, html_url: run.html_url,
+          display_title: run.display_title, run_id: run.id,
+        } : null;
+      }
+      _ghRunsCache = { at: Date.now(), data: out, pending: null };
+      return out;
+    } catch (error) {
+      _ghRunsCache.pending = null;
+      if (_ghRunsCache.data) {
+        console.warn('GitHub workflow runs refresh failed; serving cached runs:', error.message);
+        return _ghRunsCache.data;
+      }
+      throw error;
+    }
+  })();
+  return _ghRunsCache.pending;
 }
 
 // ── JARVIS INTELLIGENCE CORE ─────────────────────────────────
@@ -5590,7 +5630,11 @@ app.post('/api/admin/extract-icon', requireAdmin, async (req, res) => {
   } catch (e) {
     console.error('POST /api/admin/extract-icon error:', e.message);
     logAdmin(adminActorOf(req), 'icon.extract', { source: String(req.body?.sourceUrl || '').slice(0, 80), error: e.message }, 'error');
-    res.status(500).json({ error: e.message });
+    const status = e?.status || 500;
+    const error = status === 403
+      ? 'GitHub rechazó la subida del icono. El GITHUB_TOKEN de Render necesita Contents: Read and write para el repo CodeHub.'
+      : e.message;
+    res.status(status).json({ error });
   }
 });
 
@@ -5603,14 +5647,18 @@ app.post('/api/admin/extract-icon', requireAdmin, async (req, res) => {
 // la rama default (se valida contra GitHub en lugar de una allowlist).
 // GET /api/admin/github/workflows expone la lista real para el panel.
 async function ghFindWorkflow(file) {
-  const { data } = await octokit.rest.actions.listRepoWorkflows({
-    owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100,
-  });
   const wanted = String(file).replace(/\\/g, '/').split('/').pop().toLowerCase();
-  return (data.workflows || []).find(workflow => {
+  let workflows = await getGhWorkflowsCached(false);
+  let match = workflows.find(workflow => {
     const path = String(workflow.path || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
     return path === wanted;
-  }) || null;
+  });
+  if (!match) {
+    workflows = await getGhWorkflowsCached(true);
+    match = workflows.find(workflow =>
+      String(workflow.path || '').replace(/\\/g, '/').split('/').pop().toLowerCase() === wanted);
+  }
+  return match || null;
 }
 
 // POST /api/admin/github/dispatch — body: { workflow, inputs }
@@ -5651,6 +5699,9 @@ app.post('/api/admin/github/dispatch', requireAdmin, async (req, res) => {
       ref:   GITHUB_BRANCH,
       inputs,
     });
+    // La UI verá pronto el nuevo run, pero las consultas concurrentes se
+    // agrupan en una sola lectura por el helper con TTL.
+    _ghRunsCache.at = 0;
     tgAlert('ghdispatch', () =>
       `🚀 <b>Workflow disparado</b>\n<code>${workflow}</code>\nRef: <code>${GITHUB_BRANCH}</code>\nIP: <code>${clientIp(req)}</code>`);
     logAdmin(adminActorOf(req), 'workflow.dispatch', {
@@ -5671,7 +5722,7 @@ app.post('/api/admin/github/dispatch', requireAdmin, async (req, res) => {
 // GET /api/admin/github/runs — estado del último run de cada workflow
 app.get('/api/admin/github/runs', requireAdmin, async (req, res) => {
   try {
-    const out = await getGhRunsCached(true);
+    const out = await getGhRunsCached(false);
     res.json({ ok: true, runs: out });
   } catch (e) {
     console.error('GET /api/admin/github/runs error:', e.message);
@@ -6174,9 +6225,9 @@ app.delete('/api/admin/github/contents', requireAdmin, async (req, res) => {
 // GET /api/admin/github/workflows — todos los workflows (sin allowlist)
 app.get('/api/admin/github/workflows', requireAdmin, async (req, res) => {
   try {
-    const gh = ghGuard();
-    const { data } = await gh.actions.listRepoWorkflows({ owner: GITHUB_OWNER, repo: GITHUB_REPO, per_page: 100 });
-    res.json({ ok: true, workflows: data.workflows.filter(w => isRealGitHubWorkflow(w.path)).map(w => ({ id: w.id, name: w.name, path: w.path.split('/').pop(), state: w.state, html_url: w.html_url })) });
+    ghGuard();
+    const workflows = await getGhWorkflowsCached(false);
+    res.json({ ok: true, workflows: workflows.filter(w => isRealGitHubWorkflow(w.path)).map(w => ({ id: w.id, name: w.name, path: w.path.split('/').pop(), state: w.state, html_url: w.html_url })) });
   } catch (e) {
     console.error('GET github/workflows error:', e.message);
     res.status(500).json({ error: e.message });
@@ -8572,7 +8623,7 @@ async function runAlertChecks() {
     // 2) Workflows fallidos
     if (a.github !== false && process.env.GITHUB_TOKEN) {
       try {
-        const runs = await getGhRunsCached(true);
+        const runs = await getGhRunsCached(false);
         for (const [wf, run] of Object.entries(runs || {})) {
           if (!run || !run.run_id) continue;
           if (run.status === 'completed' && run.conclusion === 'failure') {
