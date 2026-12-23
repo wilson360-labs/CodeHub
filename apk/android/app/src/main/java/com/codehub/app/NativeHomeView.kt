@@ -39,7 +39,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         fun onOpenMyApps()
         fun onOpenCodeBeat()
         fun onOpenCodeStream()
-        fun onOpenCopilot()
+        fun onOpenAssistant()
         fun onOpenProfile()
         fun onOpenWeather()
         fun onOpenCodeSu()
@@ -71,7 +71,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
     private lateinit var heroCard: View
     private lateinit var codeBeatCard: View
     private lateinit var codeStreamCard: View
-    private lateinit var copilotCard: View
+    private lateinit var assistantCard: View
     private lateinit var cvCard: View
     private lateinit var weatherCard: View
     private lateinit var toolsCard: View
@@ -132,10 +132,10 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         }
         addEntranceTarget(content, actionPair(codeBeatCard, codeStreamCard), LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        copilotCard = featureCard(R.drawable.ic_jarvis_core, "JARVIS", "Asistente personal de voz y texto", accent, tintIcon = false) {
-            listener.onOpenCopilot()
+        assistantCard = featureCard(R.drawable.ic_assistant, "Code Assistant", "Órdenes por voz y texto", accent, tintIcon = false) {
+            listener.onOpenAssistant()
         }
-        addEntranceTarget(content, copilotCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        addEntranceTarget(content, assistantCard, LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         cvCard = featureCard(R.drawable.ic_home_cv, "Crear mi CV", "Generador guiado con IA", accent) {
             listener.onOpenWebsite("/cv-generador")
@@ -210,7 +210,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         tourSteps += Triple(heroCard, "CodeHub y tu perfil", "Esta portada reúne tus accesos. El botón de la tarjeta abre tu perfil web y tus proyectos.")
         tourSteps += Triple(codeBeatCard, "CodeBeat", "Música y extensiones para tu flujo de trabajo.")
         tourSteps += Triple(codeStreamCard, "CodeStream", "Videos, música y Shorts dentro de la app.")
-        tourSteps += Triple(copilotCard, "JARVIS", "Tu asistente personal de voz y texto para depurar, revisar código y trabajar con documentos.")
+        tourSteps += Triple(assistantCard, "Code Assistant", "Abre el asistente del sistema para ejecutar órdenes por voz o texto.")
         tourSteps += Triple(cvCard, "Crear mi CV", "Abre el generador guiado con IA para construir y mejorar tu currículum.")
         tourSteps += Triple(weatherCard, "Clima", "Pronóstico y alertas para tu ubicación.")
         tourSteps += Triple(toolsCard, "Herramientas", "Utilidades y servicios de CodeHub.")

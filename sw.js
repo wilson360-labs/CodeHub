@@ -77,7 +77,6 @@ const PRECACHE = [
   '/js/live-update-check.js',
   '/js/remote-config.js',
   '/js/bug-reporter.js',
-  '/js/jarvis-voice.js',
   '/js/ux-animations.js',
   '/js/vendor/anime.min.js',
   '/js/emailjs.min.js',
@@ -654,7 +653,7 @@ self.addEventListener('sync', e => {
   if (e.tag === SYNC_TAG) {
     e.waitUntil(Promise.allSettled([syncCheckReleases(), syncCheckWeather()]));
     // Avisar a las páginas abiertas para que vacíen la cola de escrituras
-    // offline (ratings, memoria de JARVIS) recién recuperada la conexión.
+    // offline (ratings, memoria de Code Assistant) recién recuperada la conexión.
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
       clients.forEach(c => c.postMessage({ type: 'CH_QUEUE_FLUSH' }));
     }).catch(() => {});

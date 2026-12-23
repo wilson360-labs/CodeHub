@@ -57,7 +57,7 @@
         android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/quick_cell_wile"
+            android:id="@+id/quick_cell_assistant"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -70,21 +70,21 @@
             android:focusable="true">
 
             <ImageView
-                android:id="@+id/quick_icon_wile"
+                android:id="@+id/quick_icon_assistant"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:src="@drawable/ic_shortcut_chat"
+                android:src="@drawable/ic_assistant"
                 android:scaleType="fitCenter"
                 android:importantForAccessibility="no"
                 android:contentDescription="@null" />
 
             <TextView
                 android:includeFontPadding="false"
-                android:id="@+id/quick_label_wile"
+                android:id="@+id/quick_label_assistant"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="JARVIS"
+                android:text="Assistant"
                 android:textColor="#F4ECE1"
                 android:textSize="12sp"
                 android:gravity="center"

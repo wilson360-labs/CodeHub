@@ -28,7 +28,6 @@
   var SESSION_KEY = 'ch_auth_session';
   var DEVICE_KEY  = 'ch_device_id';
   var DIRECT_KEY  = 'ch_direct_account';
-  var USAGE_KEY   = 'ch_usage';
 
   // ── Identificador de dispositivo (invitado) ──────────────────────
   function deviceId() {
@@ -135,49 +134,8 @@
     }
   }
 
-  // ── Límites de uso (JARVIS y funciones premium) ──────────────────────
-  // Invitado: cuota diaria por dispositivo.
-  // Registrado: sin límite (backend verificará con user_id).
-  var LIMITS = {
-    emi_daily: { guest: 10, registered: Infinity }
-  };
-
-  function today() { return new Date().toISOString().slice(0, 10); }
-
-  function getUsage() {
-    try {
-      var raw = localStorage.getItem(USAGE_KEY);
-      var obj = raw ? JSON.parse(raw) : {};
-      if (obj.date !== today()) obj = { date: today(), items: {} };
-      return obj;
-    } catch (e) { return { date: today(), items: {} }; }
-  }
-  function setUsage(u) {
-    try { localStorage.setItem(USAGE_KEY, JSON.stringify(u)); } catch (e) {}
-  }
-
-  function scopeKey(scope) {
-    return (session ? 'u:' + session.id : 'd:' + deviceId()) + ':' + scope;
-  }
-
-  function checkLimit(scope) {
-    var cfg = LIMITS[scope];
-    if (!cfg) return { allowed: true, remaining: Infinity, limit: Infinity };
-    var max = session ? cfg.registered : cfg.guest;
-    var u = getUsage();
-    var used = u.items[scopeKey(scope)] || 0;
-    return { allowed: used < max, remaining: Math.max(0, max - used), limit: max, used: used };
-  }
-
-  function consumeLimit(scope) {
-    var cfg = LIMITS[scope];
-    if (!cfg) return;
-    if (session) return; // registrado: sin límite local
-    var u = getUsage();
-    var k = scopeKey(scope);
-    u.items[k] = (u.items[k] || 0) + 1;
-    setUsage(u);
-  }
+  // Se descarta el contador local de la experiencia de IA anterior.
+  try { localStorage.removeItem('ch_usage'); } catch (e) {}
 
   // ── Capa backend (Supabase Auth vía servidor) ────────────────────
   function _api(path, payload) {
@@ -356,7 +314,7 @@
     if (toggle && show) toggle.textContent = 'Ver';
   }
 
-  // Carga las métricas reales del perfil (favoritos + uso diario de JARVIS).
+  // Carga el perfil de cuenta y las herramientas guardadas.
   function loadDashboard(p) {
     if (!session || !session.token) return;
     var token = session.token;
@@ -372,15 +330,7 @@
           if (nameEl) nameEl.textContent = pr.name;
           if (session.user) session.user.name = pr.name;
         }
-        var used = Math.max(0, Number(pr.aiMessagesToday) || 0);
-        var limit = Math.max(1, Number(pr.aiDailyLimit) || 1);
         setText(p, '#auth-stat-tools', String(Math.max(0, Number(pr.savedTools) || 0)));
-        setText(p, '#auth-stat-ai', used + '/' + limit);
-        var meter = p.querySelector('#auth-acc-meter');
-        if (meter) meter.style.display = '';
-        setText(p, '#auth-acc-meter-label', used + ' / ' + limit);
-        var fill = p.querySelector('#auth-acc-meter-fill');
-        if (fill) fill.style.width = Math.min(100, Math.round((used / limit) * 100)) + '%';
         var meta = p.querySelector('#auth-acc-meta');
         if (meta) {
           var since = String(pr.createdAt || '').slice(0, 10);
@@ -892,8 +842,6 @@
     createDirectAccount: createDirectAccount,
     resumeDirectAccount: resumeDirectAccount,
     logout: logout,
-    checkLimit: checkLimit,
-    consumeLimit: consumeLimit,
     on: function (cb) { if (typeof cb === 'function') listeners.push(cb); }
   };
 

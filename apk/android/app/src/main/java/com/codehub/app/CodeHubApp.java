@@ -28,6 +28,13 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (isCodeAssistantSessionProcess()) {
+            // VoiceInteractionSession lives in an isolated, light process; do
+            // not boot Echo, WorkManager, WebView/VPN or CodeSu there.
+            initializeFirebaseAppCheck();
+            Log.i("CodeHub", "Assistant session process: initialized App Check only");
+            return;
+        }
         // Shizuku UserServices load the host Application in their privileged
         // app_process. Do not start Firebase, Echo, WorkManager, Web/VPN or
         // CodeSu's foreground helpers in that separate shell process.
@@ -35,20 +42,15 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
             Log.i("CodeHub", "Privileged CodeSu UserService process: skipping host app startup");
             return;
         }
+        try { LegacyAssistantCleanup.run(this); } catch (Throwable t) {
+            Log.w("CodeHub", "No se pudieron limpiar todos los datos privados del asistente anterior", t);
+        }
         // Animaciones de CodeHub a 1x, sin depender de la escala del dispositivo.
         try { MotionFix.INSTANCE.install(this); } catch (Throwable ignored) {}
         // Se instala antes de que CodeHub use Firebase o consulte la política
         // de versión. La distribución es por APK externo, por lo que Firebase
         // debe estar configurado sin exigir PLAY_RECOGNIZED/LICENSED.
-        try {
-            FirebaseApp firebase = FirebaseApp.initializeApp(this);
-            if (firebase != null) {
-                FirebaseAppCheck.getInstance(firebase).installAppCheckProviderFactory(
-                    PlayIntegrityAppCheckProviderFactory.getInstance());
-            }
-        } catch (Throwable t) {
-            Log.w("CodeHub", "App Check no disponible; el backend mantiene el modo compatible", t);
-        }
+        initializeFirebaseAppCheck();
         crashDir = getFilesDir();
         Thread.setDefaultUncaughtExceptionHandler(new CrashHandler(this));
         // Si quedó un crash.log de una sesión anterior que no pudo enviarse
@@ -102,6 +104,37 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
         }
         if (processName == null) return false;
         return processName.endsWith(":codesu") || processName.endsWith(":apk-installer");
+    }
+
+    private boolean isCodeAssistantSessionProcess() {
+        String processName = null;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            try { processName = Application.getProcessName(); } catch (Throwable ignored) { }
+        }
+        if (processName == null) {
+            try (InputStream input = new FileInputStream("/proc/self/cmdline")) {
+                byte[] bytes = new byte[256];
+                int count = input.read(bytes);
+                if (count > 0) {
+                    int end = 0;
+                    while (end < count && bytes[end] != 0) end++;
+                    processName = new String(bytes, 0, end, java.nio.charset.StandardCharsets.UTF_8);
+                }
+            } catch (Exception ignored) { }
+        }
+        return processName != null && processName.endsWith(":code_assistant_session");
+    }
+
+    private void initializeFirebaseAppCheck() {
+        try {
+            FirebaseApp firebase = FirebaseApp.initializeApp(this);
+            if (firebase != null) {
+                FirebaseAppCheck.getInstance(firebase).installAppCheckProviderFactory(
+                    PlayIntegrityAppCheckProviderFactory.getInstance());
+            }
+        } catch (Throwable t) {
+            Log.w("CodeHub", "App Check no disponible; el backend mantiene el modo compatible", t);
+        }
     }
 
     private static final class CrashHandler implements Thread.UncaughtExceptionHandler {

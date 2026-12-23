@@ -1,5 +1,9 @@
 package com.codehub.assistant
 
+import android.graphics.Bitmap
+import android.graphics.RectF
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,8 +17,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -25,6 +32,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.asImageBitmap
 
 @Composable
 internal fun CodeAssistantTheme(content: @Composable () -> Unit) {
@@ -59,6 +73,15 @@ internal fun AssistantPanel(
     onListen: () -> Unit,
     onRun: () -> Unit,
     onSpeak: () -> Unit,
+    routines: List<AssistantRoutine> = emptyList(),
+    onSaveRoutine: (String) -> Unit = {},
+    onRunRoutine: (String) -> Unit = {},
+    onDeleteRoutine: (Long) -> Unit = {},
+    onEditRoutine: (AssistantRoutine) -> Unit = {},
+    onConfigureAssistant: () -> Unit = {},
+    screenshot: Bitmap? = null,
+    onUseScreenCrop: (RectF) -> Unit = {},
+    onUseCloud: () -> Unit = {},
 ) {
     var input by remember(transcript) { mutableStateOf(transcript) }
     val accent = Color(0xFF73D6A1)
@@ -68,6 +91,10 @@ internal fun AssistantPanel(
         animationSpec = infiniteRepeatable(tween(720), RepeatMode.Reverse),
         label = "assistant-pulse-scale",
     )
+    var cropStart by remember(screenshot) { mutableStateOf<Offset?>(null) }
+    var cropEnd by remember(screenshot) { mutableStateOf<Offset?>(null) }
+    var cropSize by remember(screenshot) { mutableStateOf(IntSize.Zero) }
+    var editingRoutine by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -76,7 +103,8 @@ internal fun AssistantPanel(
         shadowElevation = 18.dp,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 26.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState())
+                .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 4.dp).background(Color.Gray.copy(alpha = .45f), CircleShape))
@@ -113,6 +141,45 @@ internal fun AssistantPanel(
             if (message.isNotBlank()) {
                 Text(message, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .4f), RoundedCornerShape(14.dp)).padding(14.dp), fontSize = 14.sp)
             }
+            if (phase == AssistantPhase.ERROR) {
+                OutlinedButton(onClick = onUseCloud, modifier = Modifier.fillMaxWidth()) {
+                    Text("Enviar petición a la nube de CodeHub")
+                }
+                Text("Solo se envía al tocar el botón. Si hay una captura, se envía el recorte seleccionado a CodeHub y Gemini; no se guarda en el teléfono.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            if (screenshot != null) {
+                Text("Captura temporal · arrastra para elegir un área", color = accent, fontSize = 13.sp)
+                Box(Modifier.fillMaxWidth().height(190.dp).onSizeChanged { cropSize = it }
+                    .pointerInput(screenshot) {
+                        detectDragGestures(
+                            onDragStart = { cropStart = it; cropEnd = it },
+                            onDrag = { change, _ -> cropEnd = change.position; change.consume() },
+                        )
+                    }) {
+                    Image(bitmap = screenshot.asImageBitmap(), contentDescription = "Captura temporal para seleccionar un área", modifier = Modifier.fillMaxWidth().height(190.dp), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                    val start = cropStart
+                    val end = cropEnd
+                    if (start != null && end != null) Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                        val left = minOf(start.x, end.x).coerceIn(0f, size.width)
+                        val top = minOf(start.y, end.y).coerceIn(0f, size.height)
+                        drawRect(Color(0x5573D6A1), topLeft = Offset(left, top), size = androidx.compose.ui.geometry.Size(kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y)))
+                        drawRect(Color(0xFF73D6A1), topLeft = Offset(left, top), size = androidx.compose.ui.geometry.Size(kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y)), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+                    }
+                }
+                OutlinedButton(onClick = {
+                    if (cropSize.width > 0 && cropSize.height > 0) {
+                        val start = cropStart ?: Offset.Zero
+                        val end = cropEnd ?: Offset(cropSize.width.toFloat(), cropSize.height.toFloat())
+                        onUseScreenCrop(RectF(
+                            minOf(start.x, end.x) / cropSize.width,
+                            minOf(start.y, end.y) / cropSize.height,
+                            maxOf(start.x, end.x) / cropSize.width,
+                            maxOf(start.y, end.y) / cropSize.height,
+                        ))
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Preguntar sobre el área seleccionada") }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -121,8 +188,29 @@ internal fun AssistantPanel(
                     enabled = input.isNotBlank() && phase != AssistantPhase.LISTENING && phase != AssistantPhase.EXECUTING,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF102219)),
-                ) { Text("Ejecutar orden", fontWeight = FontWeight.SemiBold) }
+                ) { Text(if (phase == AssistantPhase.CONFIRMING && message.contains("CONFIRMAR LLAMADA:")) "Confirmar" else "Ejecutar orden", fontWeight = FontWeight.SemiBold) }
                 TextButtonSimple("🔊", onSpeak, enabled = message.isNotBlank())
+            }
+            OutlinedButton(onClick = onConfigureAssistant, modifier = Modifier.fillMaxWidth()) {
+                Text("Configurar como asistente predeterminado")
+            }
+            if (transcript.isNotBlank()) {
+                Text("Para varios pasos, sepáralos con punto y coma o saltos de línea.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { onSaveRoutine(transcript); editingRoutine = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (editingRoutine) "Guardar cambios de rutina" else "Guardar esta orden como rutina")
+                }
+            }
+            if (routines.isNotEmpty()) {
+                Text("Mis rutinas", fontWeight = FontWeight.SemiBold, color = accent)
+                routines.take(8).forEach { routine ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { onRunRoutine(routine.command) }, modifier = Modifier.weight(1f)) {
+                            Text(routine.name, maxLines = 1)
+                        }
+                        androidx.compose.material3.TextButton(onClick = { onEditRoutine(routine); editingRoutine = true }) { Text("Editar") }
+                        androidx.compose.material3.TextButton(onClick = { onDeleteRoutine(routine.id) }) { Text("Borrar") }
+                    }
+                }
             }
         }
     }

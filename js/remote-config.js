@@ -36,8 +36,6 @@
       easterEgg: false,
     },
     limits: {
-      emiDailyGuest: 10,
-      emiDailyRegistered: 50,
       chatRateLimit: 50,
       imageRateLimit: 20,
       imageCacheTTL: 3600,

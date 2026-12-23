@@ -73,12 +73,10 @@ public class MainActivity extends Activity {
     static final int BACKUP_IMPORT_REQUEST  = 101;
     private static final int NATIVE_STORE_REQUEST = 102;
     private static final int NATIVE_MY_APPS_REQUEST = 103;
-    private static final int NATIVE_COPILOT_REQUEST = 104;
     private static final int NATIVE_PROFILE_REQUEST = 105;
     private static final int NATIVE_AUTH_REQUEST = 106;
     private static final int PERMISSION_REQUEST_CODE = 200;
     private static final int WEB_PERMISSION_REQUEST_CODE = 201;
-    static final int MICROPHONE_PERMISSION_REQUEST_CODE = 401;
     private static final int UPDATE_NOTIFICATION_PERMISSION_REQUEST_CODE = 402;
     public static final String EXTRA_OPEN_SELF_UPDATE_INSTALLER = "com.codehub.app.EXTRA_OPEN_SELF_UPDATE_INSTALLER";
 
@@ -165,7 +163,7 @@ public class MainActivity extends Activity {
             @Override public void onOpenMyApps() { openNativeMyApps(); }
             @Override public void onOpenCodeBeat() { openNativeCodeBeat(); }
             @Override public void onOpenCodeStream() { openNativeCodeStream(); }
-            @Override public void onOpenCopilot() { openNativeCopilot(); }
+            @Override public void onOpenAssistant() { openCodeAssistant(); }
             @Override public void onOpenProfile() { openNativeProfile(); }
             @Override public void onOpenWeather() { openNativeWeather(); }
             @Override public void onOpenCodeSu() { openNativeCodeSu(); }
@@ -930,12 +928,6 @@ public class MainActivity extends Activity {
                 if (bridge != null) bridge.onLocationPermissionResult(granted);
             } catch (Exception ignored) {}
         }
-        if (requestCode == MICROPHONE_PERMISSION_REQUEST_CODE) {
-            boolean granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-            try {
-                if (bridge != null) bridge.onMicrophonePermissionResult(granted);
-            } catch (Exception ignored) {}
-        }
         injectNativeFlags(webView);
     }
 
@@ -1425,7 +1417,7 @@ public class MainActivity extends Activity {
         if (nativeTarget != null) {
             intent.removeExtra("open_native");
             switch (nativeTarget) {
-                case "jarvis": openNativeCopilot(); break;
+                case "assistant": openCodeAssistant(); break;
                 case "weather": openNativeWeather(); break;
                 case "myapps": openNativeMyApps(); break;
                 case "store": openNativeStore(); break;
@@ -1607,9 +1599,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Open the Kotlin JARVIS screen and reuse the current WebView auth session when present. */
-    private void openNativeCopilot() {
-        launchNativeWithAccountSession(NativeAiChatActivity.class, NATIVE_COPILOT_REQUEST);
+    /** Opens the local assistant without attaching an account session. */
+    private void openCodeAssistant() {
+        try {
+            startActivity(new Intent(this, com.codehub.assistant.CodeAssistantAssistActivity.class));
+        } catch (Exception error) {
+            android.util.Log.e("CodeHub", "No se pudo abrir Code Assistant", error);
+            Toast.makeText(this, "Code Assistant no pudo iniciarse.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void openNativeProfile() {
@@ -1916,10 +1913,10 @@ public class MainActivity extends Activity {
         NativeAuthSessionStore.refreshIfNeeded(this, token -> runOnUiThread(() -> {
             if (token != null && !token.isEmpty()) {
                 Intent intent = new Intent(this, activityClass);
-                intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN, token);
+                intent.putExtra(NativeProfileActivity.EXTRA_AUTH_TOKEN, token);
                 String accountId = NativeAuthSessionStore.accountId(this);
                 if (accountId.isEmpty()) accountId = NativeAuthSessionStore.accountIdForToken(token);
-                if (!accountId.isEmpty()) intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_ACCOUNT_ID, accountId);
+                if (!accountId.isEmpty()) intent.putExtra(NativeProfileActivity.EXTRA_AUTH_ACCOUNT_ID, accountId);
                 startActivityForResult(intent, requestCode);
             } else launchNativeWithWebSession(activityClass, requestCode);
         }));
@@ -1952,8 +1949,8 @@ public class MainActivity extends Activity {
             if (accountId.isEmpty()) accountId = NativeAuthSessionStore.accountId(this);
             if (accountId.isEmpty()) accountId = NativeAuthSessionStore.accountIdForToken(token);
             Intent intent = new Intent(this, activityClass);
-            if (!token.isEmpty()) intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN, token);
-            if (!accountId.isEmpty()) intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_ACCOUNT_ID, accountId);
+            if (!token.isEmpty()) intent.putExtra(NativeProfileActivity.EXTRA_AUTH_TOKEN, token);
+            if (!accountId.isEmpty()) intent.putExtra(NativeProfileActivity.EXTRA_AUTH_ACCOUNT_ID, accountId);
             startActivityForResult(intent, requestCode);
         });
     }

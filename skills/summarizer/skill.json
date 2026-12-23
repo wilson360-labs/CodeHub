@@ -17,7 +17,7 @@
   ],
   "ui": {
     "placeholder": "Pega el texto o URL a resumir…",
-    "hint": "Pega un artículo, documento o conversación y JARVIS lo resume.",
+    "hint": "Pega un artículo, documento o conversación y asistente de IA de CodeHub lo resume.",
     "cta": "Resumir contenido"
   }
 }

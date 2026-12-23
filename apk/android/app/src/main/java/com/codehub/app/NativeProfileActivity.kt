@@ -29,11 +29,13 @@ class NativeProfileActivity : Activity() {
     companion object {
         private const val LOGIN_REQUESTED = Activity.RESULT_FIRST_USER
         const val RESULT_LOGGED_OUT = Activity.RESULT_FIRST_USER + 1
+        const val EXTRA_AUTH_TOKEN = "codehub_profile_auth_token"
+        const val EXTRA_AUTH_ACCOUNT_ID = "codehub_profile_auth_account_id"
     }
 
     private val token: String
         get() = NativeAuthSessionStore.accessToken(this)
-            .ifBlank { intent.getStringExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN).orEmpty() }
+            .ifBlank { intent.getStringExtra(EXTRA_AUTH_TOKEN).orEmpty() }
     private val repository: CodeHubApiRepository
         get() = CodeHubApiRepository(token)
     private val directPrefs by lazy { getSharedPreferences("codehub_direct_account", Context.MODE_PRIVATE) }
@@ -109,7 +111,7 @@ class NativeProfileActivity : Activity() {
                     // en "Reintentar"; ofrecer volver a entrar o crear perfil.
                     if (message.contains("sesión", ignoreCase = true) || message.contains("sesion", ignoreCase = true)) {
                         NativeAuthSessionStore.clear(this)
-                        intent.removeExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN)
+                        intent.removeExtra(EXTRA_AUTH_TOKEN)
                         // Avisar a MainActivity para que el WebView no siga
                         // mostrando el dashboard de una sesión ya inválida.
                         setResult(RESULT_LOGGED_OUT)
@@ -174,30 +176,8 @@ class NativeProfileActivity : Activity() {
             content.addView(recoveryCard(recoverySecret), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
 
-        content.addView(sectionTitle("Tu progreso", if (isDirect) "Actividad ligada a tu ID permanente" else "Actividad vinculada a tu cuenta"),
+        content.addView(sectionTitle("Tu actividad", if (isDirect) "Actividad ligada a tu ID permanente" else "Actividad vinculada a tu cuenta"),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
-        val used = profile.optInt("aiMessagesToday").coerceAtLeast(0)
-        val limit = profile.optInt("aiDailyLimit").coerceAtLeast(1)
-        val usage = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(0xFF151B29.toInt(), dp(18), 0xFF303A50.toInt())
-        }
-        val usageHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        usageHeader.addView(text("✦", 23f, indigo, true), LinearLayout.LayoutParams(dp(38), -2))
-        usageHeader.addView(text("JARVIS hoy", 14f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-        usageHeader.addView(text("$used / $limit", 13f, cyan, true))
-        usage.addView(usageHeader)
-        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = limit
-            progress = used.coerceAtMost(limit)
-            progressTintList = android.content.res.ColorStateList.valueOf(cyan)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF30384A.toInt())
-        }
-        usage.addView(bar, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(12) })
-        usage.addView(text("Consultas usadas de tu límite diario", 11f, muted),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
-        content.addView(usage, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         val toolsCount = profile.optInt("savedTools").coerceAtLeast(0)
         content.addView(statCard("⌘", "Herramientas guardadas", toolsCount.toString(),
@@ -210,12 +190,6 @@ class NativeProfileActivity : Activity() {
         content.addView(statCard("◈", "Acceso", if (isDirect) "DIRECTO" else "VERIFICADO",
             if (isDirect) "Token propio de larga duración" else "Sesión verificada de Google o correo"),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        content.addView(text("Las métricas de JARVIS se reinician cada día. Tus datos pertenecen a esta cuenta y no se comparten con otros usuarios.", 11f, muted).apply {
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
-
-        content.addView(action("Continuar con JARVIS") { openJarvisChat() },
-            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(20) })
         if (isDirect && recoverySecret.isNotBlank()) {
             content.addView(actionSecondary("Cambiar nombre del perfil") { showRenameDialog(recoverySecret) },
                 LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
@@ -224,11 +198,8 @@ class NativeProfileActivity : Activity() {
             activeCall = repository.post("${CodeHubApiRepository.BASE_URL}/api/auth/logout", JSONObject()) { _, _ ->
                 runOnUiThread {
                     activeCall = null
-                    if (!isDirect) {
-                        NativeAiChatActivity.clearHistoryForAccount(this, NativeAuthSessionStore.accountId(this))
-                    }
                     NativeAuthSessionStore.clear(this)
-                    intent.removeExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN)
+                    intent.removeExtra(EXTRA_AUTH_TOKEN)
                     setResult(RESULT_LOGGED_OUT)
                     showSignedOut()
                 }
@@ -376,18 +347,6 @@ class NativeProfileActivity : Activity() {
                 }
             }
         }
-    }
-
-    /** Abre el chat nativo de JARVIS con la misma cuenta (historial ligado al ID). */
-    private fun openJarvisChat() {
-        val current = token
-        if (current.isBlank()) { showSignedOut(); return }
-        val accountId = NativeAuthSessionStore.accountId(this)
-            .ifBlank { NativeAuthSessionStore.accountIdForToken(current) }
-        val intent = Intent(this, NativeAiChatActivity::class.java)
-        intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_TOKEN, current)
-        if (accountId.isNotBlank()) intent.putExtra(NativeAiChatActivity.EXTRA_AUTH_ACCOUNT_ID, accountId)
-        startActivity(intent)
     }
 
     /** Renombrar el perfil directo: el nombre vive en el ID permanente. */

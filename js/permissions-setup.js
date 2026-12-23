@@ -64,7 +64,7 @@ const PermissionsSetup = (() => {
       id: 'microphone',
       name: 'Micrófono',
       icon: '🎤',
-      desc: 'Comandos de voz con JARVIS (asistente IA)',
+      desc: 'Comandos de voz con Code Assistant (asistente IA)',
       nativeCheck: async () => {
         if (!navigator.mediaDevices?.getUserMedia) return 'unsupported';
         // Verificar si ya tenemos permiso accediendo al micrófono

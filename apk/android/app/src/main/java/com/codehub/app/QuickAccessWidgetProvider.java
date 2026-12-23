@@ -19,17 +19,17 @@ import java.util.List;
 public class QuickAccessWidgetProvider extends AppWidgetProvider {
 
     private static final int[] CELLS = {
-        R.id.quick_cell_wile, R.id.quick_cell_weather, R.id.quick_cell_apps,
+        R.id.quick_cell_assistant, R.id.quick_cell_weather, R.id.quick_cell_apps,
         R.id.quick_cell_catalog, R.id.quick_cell_tools, R.id.quick_cell_codebeat,
         R.id.quick_cell_codestream, R.id.quick_cell_codesu, R.id.quick_cell_profile
     };
     private static final int[] ICONS = {
-        R.id.quick_icon_wile, R.id.quick_icon_weather, R.id.quick_icon_apps,
+        R.id.quick_icon_assistant, R.id.quick_icon_weather, R.id.quick_icon_apps,
         R.id.quick_icon_catalog, R.id.quick_icon_tools, R.id.quick_icon_codebeat,
         R.id.quick_icon_codestream, R.id.quick_icon_codesu, R.id.quick_icon_profile
     };
     private static final int[] LABELS = {
-        R.id.quick_label_wile, R.id.quick_label_weather, R.id.quick_label_apps,
+        R.id.quick_label_assistant, R.id.quick_label_weather, R.id.quick_label_apps,
         R.id.quick_label_catalog, R.id.quick_label_tools, R.id.quick_label_codebeat,
         R.id.quick_label_codestream, R.id.quick_label_codesu, R.id.quick_label_profile
     };

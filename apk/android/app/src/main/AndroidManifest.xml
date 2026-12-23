@@ -137,15 +137,6 @@
             android:windowSoftInputMode="adjustResize">
         </activity>
 
-        <!-- Asistente JARVIS nativo: chat SSE, adjuntos, voz y herramientas del backend. -->
-        <activity
-            android:name=".NativeAiChatActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
-            android:screenOrientation="unspecified"
-            android:windowSoftInputMode="adjustResize">
-        </activity>
-
         <activity
             android:name=".NativeProfileActivity"
             android:exported="false"

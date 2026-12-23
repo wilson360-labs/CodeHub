@@ -123,7 +123,7 @@ struct HomeView: View {
                 destinationRow(icon: "square.grid.2x2.fill", title: "Tienda CodeHub", subtitle: "Aplicaciones y proyectos open source", color: CodeHubStyle.accent)
             }
             Link(destination: siteURL) {
-                destinationRow(icon: "sparkles", title: "JARVIS", subtitle: "Asistente de CodeHub", color: Color(red: 0.67, green: 0.72, blue: 1))
+                destinationRow(icon: "sparkles", title: "Code Assistant", subtitle: "Asistente de CodeHub", color: Color(red: 0.67, green: 0.72, blue: 1))
             }
             Link(destination: siteURL) {
                 destinationRow(icon: "cloud.sun.fill", title: "Clima y alertas", subtitle: "Información y avisos en línea", color: Color(red: 0.98, green: 0.72, blue: 0.39))

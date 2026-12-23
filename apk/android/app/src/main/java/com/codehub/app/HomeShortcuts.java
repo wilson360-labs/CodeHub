@@ -20,7 +20,7 @@ public final class HomeShortcuts {
     public static final int MAX = 4;
     private static final String PREFS = "codehub_store";
     private static final String KEY = "dynamic_shortcut_ids";
-    private static final String DEFAULT_IDS = "wile,clima,catalogo,herramientas";
+    private static final String DEFAULT_IDS = "assistant,clima,catalogo,herramientas";
     private static final String BASE_URL = "https://wilson360-labs.vercel.app";
 
     private HomeShortcuts() {}
@@ -46,8 +46,8 @@ public final class HomeShortcuts {
 
     public static List<Option> options() {
         return Arrays.asList(
-            new Option("wile", "JARVIS", "Hablar con JARVIS",
-                R.drawable.ic_shortcut_chat, null, "jarvis"),
+            new Option("assistant", "Assistant", "Code Assistant por voz o texto",
+                R.drawable.ic_assistant, null, "assistant"),
             new Option("clima", "Clima", "Ver el clima y el mapa",
                 R.drawable.ic_shortcut_weather, null, "weather"),
             new Option("apps", "Mis apps", "Instaladas y actualizaciones",
@@ -70,7 +70,7 @@ public final class HomeShortcuts {
     public static List<Option> selected(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(KEY, DEFAULT_IDS);
-        Set<String> ids = new LinkedHashSet<>(Arrays.asList(raw.split(",")));
+        Set<String> ids = new LinkedHashSet<>(Arrays.asList(raw.replace("wile", "assistant").split(",")));
         List<Option> result = new ArrayList<>();
         for (Option option : options()) {
             if (ids.contains(option.id)) result.add(option);

@@ -11,6 +11,12 @@
 (function () {
   'use strict';
 
+  // Retira una sola vez los ajustes locales del asistente de voz antiguo.
+  try {
+    ['jarvis_auto_speak', 'emi_auto_speak', 'jarvis_e2e_voice', 'emi_e2e_voice', 'jarvis_voice_enabled', 'emi_jarvis_voice']
+      .forEach(function (key) { localStorage.removeItem(key); });
+  } catch (e) {}
+
   // 'anim' es la única que vive como '1'/'0' (no 'on'/'off'): reutiliza la
   // llave cfg_anim preexistente, que también sincroniza remote-config.
   var KEYS = ['accent', 'radius', 'density', 'contrast', 'bg', 'wf', 'wh', 'ws', 'wk', 'anim'];
