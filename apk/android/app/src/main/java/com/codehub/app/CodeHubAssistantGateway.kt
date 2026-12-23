@@ -56,7 +56,7 @@ internal class CodeHubAssistantGateway(private val context: Context) : Assistant
             "Abrí los controles de Wi-Fi de Android.",
         )
         "open_bluetooth_panel" -> open(
-            Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_BLUETOOTH else Settings.ACTION_BLUETOOTH_SETTINGS),
+            Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
             "Abrí los controles de Bluetooth de Android.",
         )
         else -> AssistantExecutionResult(false, "CodeSu no ofrece esta operación como una acción autorizada.")
