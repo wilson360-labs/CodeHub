@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v8.06';
+const VERSION = 'codehub-v8.07';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -111,9 +111,9 @@ const PRECACHE = [
   // dist/ (esbuild Fase 0.1 - bundles hasheados que index.html carga)
   '/dist/assets/js/apk-arch.9d3c873741.min.js',
   '/dist/assets/js/apk-download.7d551de7ad.min.js',
-  '/dist/assets/js/auth.3ab8bcaa55.min.js',
+  '/dist/assets/js/auth.5897aab9ad.min.js',
   '/dist/assets/js/bug-reporter.9570ed6f8a.min.js',
-  '/dist/assets/js/codehub-product.b3ec875d7a.min.js',
+  '/dist/assets/js/codehub-product.b928f86a86.min.js',
   '/dist/assets/js/connection-alert.93f5557731.min.js',
   '/dist/assets/js/consent-banner.20bb2aedd1.min.js',
   '/dist/assets/js/device-detect.4bdd073619.min.js',
@@ -123,11 +123,11 @@ const PRECACHE = [
   '/dist/assets/js/morphicons-init.a38de871fc.min.js',
   '/dist/assets/js/native-music.fc771f3b3d.min.js',
   '/dist/assets/js/notifications.a3ea3b08b9.min.js',
-  '/dist/assets/js/office-generator.ba0cda1e45.min.js',
+  '/dist/assets/js/office-generator.2e5b7ecd3a.min.js',
   '/dist/assets/js/offline-queue.77724d90e0.min.js',
-  '/dist/assets/js/prefs.c6bfc4e165.min.js',
+  '/dist/assets/js/prefs.b9552b4bfb.min.js',
   '/dist/assets/js/product-motion.fb499c6a5d.min.js',
-  '/dist/assets/js/remote-config.45cfc79a3f.min.js',
+  '/dist/assets/js/remote-config.f19467594d.min.js',
   '/dist/assets/js/rewarded-ad.24a00c4021.min.js',
   '/dist/assets/js/script.40e4e0e08a.min.js',
   '/dist/assets/js/security-scan.5a8b5156fe.min.js',
