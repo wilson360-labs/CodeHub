@@ -2,6 +2,7 @@ package com.codehub.assistant
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.ImagePart
@@ -10,6 +11,7 @@ import com.google.mlkit.genai.prompt.generateContentRequest
 
 /** Local Gemini Nano only. This class has no network fallback and never uploads input. */
 internal object OnDeviceAssistant {
+    @RequiresApi(26)
     suspend fun answer(prompt: String, image: Bitmap? = null): String? {
         if (Build.VERSION.SDK_INT < 26) return null
         val model = runCatching { Generation.getClient() }.getOrNull() ?: return null

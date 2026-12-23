@@ -30,7 +30,7 @@ Módulo Android local `:assistant`. No contiene autenticación ni historial de c
 
 ## Versiones y límites
 
-El módulo conserva minSdk 24. ML Kit GenAI Prompt 1.0.0 requiere API 26+ y Kotlin 2.0+; Gemini Nano depende del hardware/AICore y no es compatible con bootloader desbloqueado. La generación multimodal principal es GA; function calling, caché de prefijo y salida estructurada de ML Kit son experimentales. El endpoint del servidor usa function calling de Gemini y valida sus nombres; la app vuelve a validar todos los argumentos.
+El módulo conserva minSdk 24. ML Kit GenAI Prompt 1.0.0 declara API 26+, así que el manifiesto permite esa biblioteca opcional y el código verifica API 26 antes de invocarla; en Android 24–25 las órdenes locales y la voz siguen disponibles y Gemini Nano se omite. ML Kit requiere Kotlin 2.0+; Gemini Nano depende del hardware/AICore y no es compatible con bootloader desbloqueado. La generación multimodal principal es GA; function calling, caché de prefijo y salida estructurada de ML Kit son experimentales. El endpoint del servidor usa function calling de Gemini y valida sus nombres; la app vuelve a validar todos los argumentos.
 
 Jetpack AppFunctions se evaluó como integración opcional, pero permanece fuera del flujo: su disponibilidad está ligada a Android 16+ y el acceso a herramientas por GenAI está en evolución. El asistente no depende de ella.
 
