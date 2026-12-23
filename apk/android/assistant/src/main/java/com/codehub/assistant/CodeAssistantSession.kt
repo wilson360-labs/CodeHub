@@ -54,6 +54,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private val conversation = AssistantConversationMemory(6)
     private var pendingFollowUpListen = false
     private var handsFreeActive = false
+    private var sessionVisible = false
     private var speechRetryCount = 0
     private var selectedScreenshot: Bitmap? = null
 
@@ -134,7 +135,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                             if (utteranceId != "code-assistant-auto-response" || !pendingFollowUpListen) return
                             pendingFollowUpListen = false
                             Handler(Looper.getMainLooper()).post {
-                                if (isWindowShowing) startListening()
+                                if (sessionVisible) startListening()
                             }
                         }
                     })
@@ -146,6 +147,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        sessionVisible = true
         handsFreeActive = true
         speechRetryCount = 0
         systemStatus.value = AssistantSystemStatus.inspect(context)
@@ -153,6 +155,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     override fun onHide() {
+        sessionVisible = false
         speechInput?.stop()
         speechInput = null
         micLevel.floatValue = 0f
@@ -273,11 +276,11 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             override fun onError(code: Int, explanation: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
-                if (handsFreeActive && isWindowShowing && code in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && speechRetryCount < 2) {
+                if (handsFreeActive && sessionVisible && code in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && speechRetryCount < 2) {
                     speechRetryCount++
                     phase.value = AssistantPhase.LISTENING
                     message.value = "No alcancé a oírlo. Te escucho de nuevo (${speechRetryCount}/2)."
-                    Handler(Looper.getMainLooper()).postDelayed({ if (handsFreeActive && isWindowShowing) startListening() }, 500L)
+                    Handler(Looper.getMainLooper()).postDelayed({ if (handsFreeActive && sessionVisible) startListening() }, 500L)
                     return
                 }
                 if (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDevice) {
@@ -664,7 +667,9 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 message.value = "No encontré una app instalada llamada “$requestedName”."
             }
             1 -> {
-                val (label, _, launchIntent) = candidates.single()
+                val app = candidates.single()
+                val label = app.label
+                val launchIntent = app.launchIntent
                 phase.value = AssistantPhase.EXECUTING
                 runCatching { startVoiceActivity(launchIntent) }
                     .onSuccess {
@@ -678,7 +683,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             }
             else -> {
                 phase.value = AssistantPhase.CONFIRMING
-                message.value = "Encontré varias coincidencias: ${candidates.joinToString { it.first }}. Escribe el nombre exacto."
+                message.value = "Encontré varias coincidencias: ${candidates.joinToString { it.label }}. Escribe el nombre exacto."
             }
         }
     }

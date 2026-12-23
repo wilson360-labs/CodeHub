@@ -209,7 +209,11 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                 message.value = "Volumen multimedia ${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max}% verificado."
             }
             is AssistantCommand.SetBrightness -> runExternal(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS), "Abrí pantalla y brillo; este acceso directo no tiene CodeService conectado.")
-            is AssistantCommand.SearchCodeStream -> runExternal(Intent(this, com.tensei.ytxtube.MainActivity::class.java).putExtra(Intent.EXTRA_TEXT, command.query), "Abrí CodeStream. Comprueba la consulta en la app.")
+            is AssistantCommand.SearchCodeStream -> runExternal(
+                Intent().setClassName(this, "com.tensei.ytxtube.MainActivity")
+                    .putExtra(Intent.EXTRA_TEXT, command.query),
+                "Abrí CodeStream. Comprueba la consulta en la app."
+            )
             is AssistantCommand.UiClick, is AssistantCommand.UiSetText, is AssistantCommand.UiScroll, AssistantCommand.UiBack, AssistantCommand.UiHome -> {
                 phase.value = AssistantPhase.ERROR
                 message.value = "La automatización de pantalla se ejecuta desde la sesión de VoiceInteraction. Invoca Code Assistant desde el gesto del sistema para usarla."

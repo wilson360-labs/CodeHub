@@ -41,7 +41,6 @@ data class AssistantSystemStatus(
             val selected = runCatching {
                 (VoiceInteractionService.isActiveService(app, component)) ||
                     (Build.VERSION.SDK_INT >= 29 && app.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)) ||
-                    Settings.Secure.getString(app.contentResolver, Settings.Secure.ASSISTANT) == component.flattenToString() ||
                     Settings.Secure.getString(app.contentResolver, "voice_interaction_service") == component.flattenToString()
             }.getOrDefault(false)
             val enabled = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
