@@ -31,7 +31,7 @@ class CodeAssistantRecognitionService : RecognitionService() {
             override fun onError(error: Int) { callback.error(error); release(callback) }
             override fun onResults(results: Bundle?) { callback.results(results); release(callback) }
             override fun onPartialResults(partialResults: Bundle?) = callback.partialResults(partialResults)
-            override fun onEvent(eventType: Int, params: Bundle?) = callback.event(eventType, params)
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         speechRecognizer.startListening(recognizerIntent ?: Intent())
     }

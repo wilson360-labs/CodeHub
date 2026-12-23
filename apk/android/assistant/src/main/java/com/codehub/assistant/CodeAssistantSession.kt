@@ -7,6 +7,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.service.voice.VoiceInteractionSession
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -40,7 +41,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 }
             }
         }
-        window?.let { panelWindow ->
+        window?.window?.let { panelWindow ->
             panelWindow.setGravity(Gravity.BOTTOM)
             panelWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
             panelWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
