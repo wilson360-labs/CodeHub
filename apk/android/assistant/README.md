@@ -5,7 +5,7 @@ Módulo Android local `:assistant`. No contiene autenticación. Las órdenes cor
 ## Arquitectura
 
 - `VoiceInteractionService`, `VoiceInteractionSessionService` y `VoiceInteractionSession` entregan el panel inferior del asistente de Android.
-- `RecognitionService` delega en un recognizer del sistema. El micrófono se abre únicamente al tocar el botón. El reconocimiento en dispositivo se prefiere; el reconocimiento del sistema puede procesar audio fuera del teléfono y se muestra un aviso antes de usarlo.
+- `RecognitionService` delega en un recognizer del sistema. Al invocar el asistente se abre el micrófono; después de tareas o preguntas, TTS puede reactivar la escucha mientras el panel siga visible. Se configuran resultados parciales, 3.5 s de silencio final y 5 s mínimos. El recognizer local se prefiere y cualquier proveedor que pueda transmitir requiere aceptación explícita.
 - Jetpack Compose implementa el panel, fases visuales y estados de error. El modo claro/oscuro sigue al sistema.
 - Room guarda comandos y rutinas en `code_assistant.db` dentro del almacenamiento privado. No se sincronizan con una cuenta.
 - `AssistantCommandParser` y `safeCloudCommand` son la lista cerrada de acciones Android. El modelo nunca genera shell ni ejecuta efectos directamente.
@@ -13,7 +13,7 @@ Módulo Android local `:assistant`. No contiene autenticación. Las órdenes cor
 
 ## Permisos
 
-`RECORD_AUDIO` se pide al iniciar voz. `READ_CONTACTS` solo se pide al resolver un contacto; se permite usar un número en su lugar. `CALL_PHONE` solo se pide tras pulsar “Sí, llamar”; emergencias o permiso denegado abren el marcador. `CAMERA` solo se solicita para la linterna. SMS usa `ACTION_SENDTO` y nunca envía el texto. Calendario, alarmas, navegación, cámara y paneles Bluetooth/Wi-Fi abren las apps de sistema con los datos preparados.
+`RECORD_AUDIO` se pide al iniciar voz. `READ_CONTACTS` y `CALL_PHONE` solo se usan al resolver o llamar; una llamada por voz solicita “sí” antes de marcar. Un permiso de llamada denegado y los números de emergencia abren el marcador. La orden “envía SMS” también pide “sí” por voz; si `SEND_SMS` está concedido, Android acepta el envío directo y la entrega queda a cargo de la red; si falla, se abre el borrador. WhatsApp no se automatiza aún. `CAMERA` se solicita solo para controlar la linterna. Android gestiona las restricciones de Wi-Fi/Bluetooth desde paneles de sistema; CodeService no recibe comandos shell libres.
 
 ## Prueba manual en teléfono
 
@@ -21,8 +21,8 @@ Módulo Android local `:assistant`. No contiene autenticación. Las órdenes cor
 2. Prueba dictado en español, transcripción parcial, escribir una orden y lectura TTS.
 3. En Ajustes del teléfono, elige Code Assistant como asistente. Prueba el gesto o botón asignado por el fabricante y confirma que aparece como panel inferior.
 4. Prueba `abre YouTube`, temporizador, alarma, evento, navegación, ajustes Wi-Fi/Bluetooth, cámara, volumen y multimedia.
-5. Prueba llamada a número y contacto con varios teléfonos; confirma que siempre pide una acción deliberada. Deniega permisos y verifica que ofrece marcador o explica la limitación.
-6. Prepara un SMS y comprueba que solo abre el compositor. Activa y apaga la linterna; cierra el panel y verifica que se apaga.
+5. Di “llama a…” y confirma o cancela por voz. Prueba contactos con varios números; el asistente pide una opción y solo llama después de confirmar.
+6. Di “envía un mensaje a… diciendo…” y confirma por voz. Revoca `SEND_SMS` para comprobar que abre un borrador. Activa y apaga la linterna con voz.
 7. Guarda, edita, repite y borra una rutina; fuerza cierre y verifica que se conserva localmente.
 8. Invoca contexto de pantalla en una app normal y en una pantalla `FLAG_SECURE`. Comprueba que la segunda no entrega texto ni captura.
 9. Prueba resumen y extracción de números con datos e internet apagados. Traducción generativa local queda pendiente de conectar un runtime LLM compatible; la nube solo se usa tras pulsar su botón.

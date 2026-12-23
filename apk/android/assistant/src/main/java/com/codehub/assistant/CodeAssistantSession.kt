@@ -37,11 +37,15 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
     private val cloudFallbackAvailable = androidx.compose.runtime.mutableStateOf(false)
     private val voiceSetupAvailable = androidx.compose.runtime.mutableStateOf(false)
+    private val systemStatus = androidx.compose.runtime.mutableStateOf<AssistantSystemStatus?>(null)
     private val routines = androidx.compose.runtime.mutableStateOf<List<AssistantRoutine>>(emptyList())
     private val screenshotState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val routineDao by lazy { AssistantDatabase.get(context).routines() }
     private var pendingCallTarget: String? = null
+    private var pendingCallSpeaker = false
+    private var pendingSmsTarget: String? = null
+    private var pendingSmsBody: String? = null
     private var routineSteps: List<String> = emptyList()
     private var routineIndex = 0
     private var editingRoutineId: Long? = null
@@ -49,10 +53,13 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private var screenContext: AssistantScreenContext = AssistantScreenContext()
     private val conversation = AssistantConversationMemory(6)
     private var pendingFollowUpListen = false
+    private var handsFreeActive = false
+    private var speechRetryCount = 0
     private var selectedScreenshot: Bitmap? = null
 
     override fun onCreate() {
         super.onCreate()
+        systemStatus.value = AssistantSystemStatus.inspect(context)
         ioScope.launch { routineDao.observeAll().collectLatest { routines.value = it } }
     }
 
@@ -66,6 +73,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                         inputLevel = micLevel.floatValue,
                         showCloudAction = cloudFallbackAvailable.value,
                         showVoiceSetupAction = voiceSetupAvailable.value,
+                        systemStatus = systemStatus.value,
                         transcript = transcript.value,
                         message = message.value,
                         onTranscriptChange = { transcript.value = it },
@@ -115,6 +123,9 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                     if (localSpanish != null) {
                         tts?.voice = localSpanish
                         ttsOfflineReady = true
+                    } else {
+                        voiceSetupAvailable.value = true
+                        message.value = "No hay una voz española local instalada. La escucha seguirá; para respuestas habladas instala Español sin conexión en Ajustes de voz."
                     }
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = Unit
@@ -135,6 +146,9 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        handsFreeActive = true
+        speechRetryCount = 0
+        systemStatus.value = AssistantSystemStatus.inspect(context)
         if (phase.value != AssistantPhase.LISTENING) startListening()
     }
 
@@ -151,6 +165,12 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         screenContext = AssistantScreenContext()
         conversation.clear()
         pendingFollowUpListen = false
+        handsFreeActive = false
+        speechRetryCount = 0
+        pendingCallTarget = null
+        pendingCallSpeaker = false
+        pendingSmsTarget = null
+        pendingSmsBody = null
         super.onHide()
     }
 
@@ -190,6 +210,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
     private fun startListening() {
         if (phase.value == AssistantPhase.LISTENING) {
+            handsFreeActive = false
             speechInput?.stop()
             speechInput = null
             micLevel.floatValue = 0f
@@ -197,6 +218,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             message.value = "Escucha detenida. Puedes revisar o editar la orden."
             return
         }
+        if (phase.value != AssistantPhase.LISTENING) speechRetryCount = 0
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -225,6 +247,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
         forceRemoteRecognition = false
         voiceSetupAvailable.value = false
+        handsFreeActive = true
         phase.value = AssistantPhase.LISTENING
         message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz elegido en Android."
         speechInput = AssistantSpeechInput(context, object : AssistantSpeechInput.Listener {
@@ -237,6 +260,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             override fun onResult(text: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
+                speechRetryCount = 0
                 transcript.value = text
                 if (text.isNotBlank()) {
                     phase.value = AssistantPhase.THINKING
@@ -249,6 +273,13 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             override fun onError(code: Int, explanation: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
+                if (handsFreeActive && isWindowShowing && code in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && speechRetryCount < 2) {
+                    speechRetryCount++
+                    phase.value = AssistantPhase.LISTENING
+                    message.value = "No alcancé a oírlo. Te escucho de nuevo (${speechRetryCount}/2)."
+                    Handler(Looper.getMainLooper()).postDelayed({ if (handsFreeActive && isWindowShowing) startListening() }, 500L)
+                    return
+                }
                 if (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDevice) {
                     forceRemoteRecognition = true
                     remoteRecognitionAllowed = false
@@ -268,14 +299,82 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         val raw = transcript.value.trim()
         if (raw.isBlank()) return
         pendingCallTarget?.let { target ->
-            pendingCallTarget = null
-            startExternal(Intent(context, CodeAssistantCallActivity::class.java).putExtra(CodeAssistantCallActivity.EXTRA_TARGET, target), "Abrí la confirmación de llamada para $target.")
-            advanceRoutine()
+            val answer = raw.lowercase().trim().trimEnd('.', '!', '?')
+            if (target.isBlank()) {
+                if (answer in setOf("no", "cancelar", "cancela", "detente")) {
+                    pendingCallTarget = null
+                    phase.value = AssistantPhase.READY
+                    message.value = "Llamada cancelada."
+                    speakResponse(message.value, continueListening = handsFreeActive)
+                } else {
+                    pendingCallTarget = raw
+                    message.value = "¿Confirmas que llame a $raw? Di sí para llamar o no para cancelar."
+                    phase.value = AssistantPhase.CONFIRMING
+                    speakResponse(message.value, continueListening = true)
+                }
+            } else if (answer in setOf("sí", "si", "confirmo", "llama", "hazlo", "de acuerdo")) {
+                pendingCallTarget = null
+                startExternal(Intent(context, CodeAssistantCallActivity::class.java)
+                    .putExtra(CodeAssistantCallActivity.EXTRA_TARGET, target)
+                    .putExtra(CodeAssistantCallActivity.EXTRA_HANDS_FREE, true)
+                    .putExtra(CodeAssistantCallActivity.EXTRA_SPEAKERPHONE, pendingCallSpeaker), "Inicié la solicitud de llamada para $target.")
+                speakResponse(message.value)
+                pendingCallSpeaker = false
+                advanceRoutine()
+            } else if (answer in setOf("no", "cancelar", "cancela", "detente")) {
+                pendingCallTarget = null
+                phase.value = AssistantPhase.READY
+                message.value = "Llamada cancelada."
+                speakResponse(message.value, continueListening = handsFreeActive)
+            } else {
+                message.value = "Responde sí para llamar a $target o no para cancelar."
+                phase.value = AssistantPhase.CONFIRMING
+                speakResponse(message.value, continueListening = true)
+            }
             return
         }
-        runCommand(AssistantCommandParser.parse(raw))
+        pendingSmsTarget?.let { target ->
+            val answer = raw.lowercase().trim().trimEnd('.', '!', '?')
+            when (answer) {
+                "sí", "si", "confirmo", "envía", "envia", "mándalo", "mandalo", "de acuerdo" -> {
+                    val body = pendingSmsBody.orEmpty()
+                    pendingSmsTarget = null; pendingSmsBody = null
+                    startExternal(Intent(context, CodeAssistantMessageActivity::class.java)
+                        .putExtra(CodeAssistantMessageActivity.EXTRA_TARGET, target)
+                        .putExtra(CodeAssistantMessageActivity.EXTRA_BODY, body)
+                        .putExtra(CodeAssistantMessageActivity.EXTRA_HANDS_FREE, true), "Preparé el envío de SMS para Android.")
+                    speakResponse("Voy a enviar el mensaje a $target.")
+                }
+                "no", "cancelar", "cancela", "detente" -> {
+                    pendingSmsTarget = null; pendingSmsBody = null
+                    phase.value = AssistantPhase.READY
+                    message.value = "Envío cancelado."
+                    speakResponse(message.value, continueListening = handsFreeActive)
+                }
+                else -> {
+                    message.value = "Responde sí para enviar el SMS a $target o no para cancelar."
+                    phase.value = AssistantPhase.CONFIRMING
+                    speakResponse(message.value, continueListening = true)
+                }
+            }
+            return
+        }
+        val command = AssistantCommandParser.parse(raw)
+        runCommand(command)
         if (message.value.isNotBlank()) conversation.add(raw, message.value)
-        if (pendingCallTarget == null && routineSteps.isNotEmpty()) advanceRoutine()
+        if (command !is AssistantCommand.Dial && command !is AssistantCommand.SendSms &&
+            command !is AssistantCommand.WifiSettings &&
+            command !is AssistantCommand.BluetoothSettings &&
+            command !is AssistantCommand.SetVolume &&
+            command !is AssistantCommand.SetBrightness &&
+            command !is AssistantCommand.SearchCodeStream &&
+            command !is AssistantCommand.UiClick &&
+            command !is AssistantCommand.UiSetText &&
+            command !is AssistantCommand.UiScroll &&
+            command != AssistantCommand.UiBack &&
+            command != AssistantCommand.UiHome
+        ) speakResponse(message.value, continueListening = handsFreeActive)
+        if (pendingCallTarget == null && pendingSmsTarget == null && routineSteps.isNotEmpty()) advanceRoutine()
     }
 
     private fun runCommand(command: AssistantCommand) {
@@ -287,6 +386,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             is AssistantCommand.PrepareMessage -> startExternal(Intent(context, CodeAssistantMessageActivity::class.java)
                 .putExtra(CodeAssistantMessageActivity.EXTRA_TARGET, command.target)
                 .putExtra(CodeAssistantMessageActivity.EXTRA_BODY, command.body), "Abrí un borrador. Revisa y envía desde tu app de mensajes.")
+            is AssistantCommand.SendSms -> prepareSmsSend(command.target, command.body)
             is AssistantCommand.SetTimer -> startExternal(AssistantIntentFactory.timer(command.seconds, command.label), "Abrí el temporizador. Comprueba sus datos y confirma en Reloj.")
             is AssistantCommand.SetAlarm -> startExternal(AssistantIntentFactory.alarm(command.hour, command.minute, command.label), "Abrí la alarma con la hora solicitada; confirma en Reloj.")
             is AssistantCommand.Navigate -> startExternal(AssistantIntentFactory.navigate(command.destination), "Abrí la solicitud de navegación. La app de mapas puede pedir que confirmes el destino.")
@@ -300,7 +400,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 }
                 phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
                 message.value = result.message
-                speakResponse(result.message)
+                speakResponse(result.message, continueListening = handsFreeActive)
             }
             AssistantCommand.BluetoothSettings -> ioScope.launch {
                 val result = AssistantToolExecutor.cascade(AssistantToolCall("open_bluetooth_panel", org.json.JSONObject())) {
@@ -310,10 +410,19 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 }
                 phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
                 message.value = result.message
-                speakResponse(result.message)
+                speakResponse(result.message, continueListening = handsFreeActive)
             }
             AssistantCommand.FlashlightSettings -> {
                 startExternal(Intent(context, CodeAssistantTorchActivity::class.java), "Abrí el control de linterna; revisa el estado que muestra.")
+            }
+            is AssistantCommand.SetTorch -> {
+                val result = AssistantTorchController.set(context, command.enabled)
+                if (!result.success && result.message.startsWith("Falta permiso")) {
+                    startExternal(Intent(context, CodeAssistantTorchActivity::class.java).putExtra(CodeAssistantTorchActivity.EXTRA_AUTO_TORCH, command.enabled), "Android necesita permiso de cámara para cambiar la linterna.")
+                } else {
+                    phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+                    message.value = result.message
+                }
             }
             AssistantCommand.VolumeUp -> adjustVolume(true)
             AssistantCommand.VolumeDown -> adjustVolume(false)
@@ -328,6 +437,8 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             AssistantCommand.PlayPause -> {
                 dispatchMediaToggle()
             }
+            AssistantCommand.MediaNext -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Envié siguiente pista al control multimedia activo.")
+            AssistantCommand.MediaPrevious -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Envié pista anterior al control multimedia activo.")
             AssistantCommand.ScreenHelp -> explainScreen(transcript.value.trim())
             is AssistantCommand.Unknown -> {
                 cloudFallbackAvailable.value = false
@@ -412,9 +523,19 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     private fun prepareCall(target: String) {
-        pendingCallTarget = target
+        pendingCallSpeaker = target.contains("en altavoz", ignoreCase = true)
+        pendingCallTarget = target.replace(Regex("\\s+en altavoz\\s*", RegexOption.IGNORE_CASE), "").trim()
         phase.value = AssistantPhase.CONFIRMING
-        message.value = "CONFIRMAR LLAMADA: revisa el contacto o número. Code Assistant pedirá permiso antes de llamar; emergencias y permisos denegados se abren en el marcador."
+        message.value = if (pendingCallTarget.isNullOrBlank()) "¿A quién deseas llamar? Di el nombre o número." else "¿Confirmas que llame a ${pendingCallTarget}? Di sí para llamar o no para cancelar. Las emergencias y llamadas sin permiso se abren en el marcador."
+        speakResponse(message.value, continueListening = true)
+    }
+
+    private fun prepareSmsSend(target: String, body: String) {
+        pendingSmsTarget = target.trim()
+        pendingSmsBody = body.trim().take(1000)
+        phase.value = AssistantPhase.CONFIRMING
+        message.value = "¿Confirmas que envíe este SMS a ${pendingSmsTarget}? Di sí para enviar o no para cancelar: ${pendingSmsBody}."
+        speakResponse(message.value, continueListening = true)
     }
 
     private fun startExternal(intent: Intent, success: String) {
@@ -444,6 +565,16 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         runCatching { audio.dispatchMediaKeyEvent(down); audio.dispatchMediaKeyEvent(up) }
             .onSuccess { phase.value = AssistantPhase.READY; message.value = "Envié la orden de reproducir o pausar al control multimedia activo; Android no confirmó el cambio de estado." }
             .onFailure { phase.value = AssistantPhase.ERROR; message.value = "Android no permitió enviar la orden multimedia." }
+    }
+
+    private fun dispatchMediaKey(keyCode: Int, successText: String) {
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        val now = android.os.SystemClock.uptimeMillis()
+        runCatching {
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0))
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, keyCode, 0))
+        }.onSuccess { phase.value = AssistantPhase.READY; message.value = "$successText Android no confirmó el estado final." }
+            .onFailure { phase.value = AssistantPhase.ERROR; message.value = "Android no permitió enviar el control multimedia." }
     }
 
     private fun explainScreen(question: String) {
@@ -525,16 +656,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             else -> null
         }
         if (ecosystemCall != null) { executeTool(ecosystemCall); return }
-        val candidates = context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .mapNotNull { app ->
-                val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName) ?: return@mapNotNull null
-                val label = context.packageManager.getApplicationLabel(app).toString()
-                Triple(label, app.packageName, launchIntent)
-            }
-            .filter { (label, packageName, _) ->
-                label.equals(requestedName, ignoreCase = true) || label.contains(requestedName, ignoreCase = true) ||
-                    packageName.equals(requestedName, ignoreCase = true) || packageName.startsWith(requestedName, ignoreCase = true)
-            }
+        val candidates = AssistantAppIndex.find(context, requestedName)
 
         when (candidates.size) {
             0 -> {
@@ -569,10 +691,16 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         }
     }
 
-    private fun speakResponse(text: String) {
-        if (!ttsReady || !ttsOfflineReady || text.isBlank()) return
+    private fun speakResponse(text: String, continueListening: Boolean = false) {
+        if (text.isBlank()) return
+        if (!ttsReady || !ttsOfflineReady) {
+            voiceSetupAvailable.value = true
+            message.value = "No hay una voz española local instalada. Puedes instalar Español sin conexión desde Ajustes de voz."
+            pendingFollowUpListen = false
+            return
+        }
         val asksQuestion = text.trimEnd().endsWith("?") || text.trimEnd().endsWith("¿")
-        pendingFollowUpListen = asksQuestion
+        pendingFollowUpListen = continueListening || asksQuestion
         tts?.speak(text.take(1800), TextToSpeech.QUEUE_FLUSH, null, "code-assistant-auto-response")
         if (asksQuestion) phase.value = AssistantPhase.CONFIRMING
     }
@@ -585,7 +713,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             phase.value = if (result.needsFollowUp) AssistantPhase.CONFIRMING else if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
             message.value = result.message
             conversation.add(transcript.value.trim(), result.message)
-            speakResponse(result.message)
+            speakResponse(result.message, continueListening = handsFreeActive)
         }
     }
 }

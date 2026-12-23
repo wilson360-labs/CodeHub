@@ -7,7 +7,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
-/** One-shot Spanish dictation with in-process language fallbacks and explicit network consent. */
+/** Spanish dictation with local preference, longer silence tolerance and explicit network consent. */
 internal class AssistantSpeechInput(
     context: Context,
     private val listener: Listener,
@@ -84,8 +84,11 @@ internal class AssistantSpeechInput(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languages[languageIndex])
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDevice)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_500L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3_000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5_000L)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         runCatching { speech.startListening(intent) }
             .onFailure { release(speech); listener.onError(SpeechRecognizer.ERROR_CLIENT, it.message ?: "Android no pudo abrir el micrófono.") }

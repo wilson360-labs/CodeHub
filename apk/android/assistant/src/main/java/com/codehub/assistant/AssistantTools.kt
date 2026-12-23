@@ -23,6 +23,7 @@ data class AssistantTool(
 interface AssistantActionGateway {
     suspend fun executeSystem(call: AssistantToolCall): AssistantExecutionResult
     suspend fun executeEcosystem(call: AssistantToolCall): AssistantExecutionResult
+    fun isCodeSuAuthorized(): Boolean = false
 }
 
 data class AssistantExecutionResult(val success: Boolean, val message: String, val needsFollowUp: Boolean = false)

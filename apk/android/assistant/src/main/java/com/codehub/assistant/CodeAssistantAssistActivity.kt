@@ -176,6 +176,9 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             is AssistantCommand.PrepareMessage -> runExternal(Intent(this, CodeAssistantMessageActivity::class.java)
                 .putExtra(CodeAssistantMessageActivity.EXTRA_TARGET, command.target)
                 .putExtra(CodeAssistantMessageActivity.EXTRA_BODY, command.body), "Revisa y envía el mensaje desde tu app.")
+            is AssistantCommand.SendSms -> runExternal(Intent(this, CodeAssistantMessageActivity::class.java)
+                .putExtra(CodeAssistantMessageActivity.EXTRA_TARGET, command.target)
+                .putExtra(CodeAssistantMessageActivity.EXTRA_BODY, command.body), "Para enviar, revisa el destinatario y confirma en Mensajes.")
             is AssistantCommand.SetTimer -> runExternal(AssistantIntentFactory.timer(command.seconds, command.label), "Confirma el temporizador en Reloj.")
             is AssistantCommand.SetAlarm -> runExternal(AssistantIntentFactory.alarm(command.hour, command.minute, command.label), "Confirma la alarma en Reloj.")
             is AssistantCommand.Navigate -> runExternal(AssistantIntentFactory.navigate(command.destination), "Revisa el destino en la app de mapas.")
@@ -184,6 +187,11 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             AssistantCommand.WifiSettings -> runExternal(AssistantIntentFactory.wifiSettings(), "Android controla el cambio de red desde Ajustes.")
             AssistantCommand.BluetoothSettings -> runExternal(AssistantIntentFactory.bluetoothSettings(), "Android controla Bluetooth desde Ajustes.")
             AssistantCommand.FlashlightSettings -> runExternal(Intent(this, CodeAssistantTorchActivity::class.java), "Revisa el estado de la linterna.")
+            is AssistantCommand.SetTorch -> {
+                val result = AssistantTorchController.set(this, command.enabled)
+                if (result.success) { phase.value = AssistantPhase.READY; message.value = result.message }
+                else runExternal(Intent(this, CodeAssistantTorchActivity::class.java).putExtra(CodeAssistantTorchActivity.EXTRA_AUTO_TORCH, command.enabled), result.message)
+            }
             AssistantCommand.VolumeUp, AssistantCommand.VolumeDown -> {
                 val audio = getSystemService(android.media.AudioManager::class.java)
                 val delta = if (command == AssistantCommand.VolumeUp) 1 else -1
@@ -213,6 +221,15 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                 audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0))
                 phase.value = AssistantPhase.READY
                 message.value = "Envié la orden multimedia; Android no confirmó el cambio de estado del reproductor."
+            }
+            AssistantCommand.MediaNext, AssistantCommand.MediaPrevious -> {
+                val audio = getSystemService(android.media.AudioManager::class.java)
+                val now = android.os.SystemClock.uptimeMillis()
+                val key = if (command == AssistantCommand.MediaNext) android.view.KeyEvent.KEYCODE_MEDIA_NEXT else android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, key, 0))
+                audio.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, key, 0))
+                phase.value = AssistantPhase.READY
+                message.value = "Envié el control multimedia; Android no confirmó el cambio final."
             }
             AssistantCommand.ScreenHelp -> { phase.value = AssistantPhase.ERROR; message.value = "Para leer la pantalla, invoca Code Assistant desde el gesto de asistente con el contexto de pantalla permitido." }
         }

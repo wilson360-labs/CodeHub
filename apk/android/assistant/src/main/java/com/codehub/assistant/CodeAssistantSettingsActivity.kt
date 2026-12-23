@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 class CodeAssistantSettingsActivity : ComponentActivity() {
     private val status = mutableStateOf("")
     private val offlineVoiceStatus = mutableStateOf("Comprueba qué paquetes locales de español anuncia Android.")
+    private val systemStatus = mutableStateOf<AssistantSystemStatus?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,9 +42,12 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
                     SettingsContent(
                         status = status.value,
                         offlineVoiceStatus = offlineVoiceStatus.value,
+                        systemStatus = systemStatus.value,
                         onChoose = ::chooseAssistant,
                         onVoiceSettings = { openSettings(Settings.ACTION_VOICE_INPUT_SETTINGS) },
                         onAccessibilitySettings = { openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+                        onAppSettings = ::openAppSettings,
+                        onWriteSettings = ::openWriteSettings,
                         onPrepareOfflineVoice = ::prepareOfflineVoice,
                     )
                 }
@@ -54,7 +58,8 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        status.value = if (isAssistantSelected()) {
+        systemStatus.value = AssistantSystemStatus.inspect(this)
+        status.value = if (systemStatus.value?.selectedAsAssistant == true) {
             "Code Assistant está seleccionado. La pulsación del botón depende del ajuste de gestos del teléfono."
         } else {
             "Primero selecciona Code Assistant como asistente predeterminado."
@@ -99,6 +104,17 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
             .onFailure { status.value = "No pude abrir esa pantalla de Ajustes en este dispositivo." }
     }
 
+    private fun openAppSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
+            .onFailure { status.value = "No pude abrir los permisos de CodeHub." }
+    }
+
+    private fun openWriteSettings() {
+        if (Build.VERSION.SDK_INT < 23) return
+        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+            .onFailure { status.value = "No pude abrir el permiso especial para modificar ajustes." }
+    }
+
     companion object {
         const val EXTRA_PREPARE_OFFLINE_VOICE = "com.codehub.assistant.PREPARE_OFFLINE_VOICE"
         private const val REQUEST_ASSISTANT_ROLE = 41
@@ -112,10 +128,22 @@ private fun SettingsContent(
     onChoose: () -> Unit,
     onVoiceSettings: () -> Unit,
     onAccessibilitySettings: () -> Unit,
+    onAppSettings: () -> Unit,
+    onWriteSettings: () -> Unit,
     onPrepareOfflineVoice: () -> Unit,
+    systemStatus: AssistantSystemStatus?,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Code Assistant", style = MaterialTheme.typography.headlineMedium)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Estado del sistema", style = MaterialTheme.typography.titleMedium)
+                Text(systemStatus?.summary ?: "Consultando permisos…", style = MaterialTheme.typography.bodyMedium)
+                Text("Las llamadas, SMS y cámara pedirán permiso al usarse. Accesibilidad solo se activa si tú la habilitas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onAppSettings, modifier = Modifier.fillMaxWidth()) { Text("Abrir permisos de CodeHub") }
+                if (systemStatus?.writeSettings == false) OutlinedButton(onClick = onWriteSettings, modifier = Modifier.fillMaxWidth()) { Text("Permitir ajustes del sistema") }
+            }
+        }
         Text("Invócalo desde los gestos del teléfono. Al abrirse, empezará a escuchar después de que concedas el micrófono.")
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

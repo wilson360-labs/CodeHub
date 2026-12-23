@@ -11,12 +11,14 @@ internal sealed interface AssistantCommand {
     data class OpenApp(val requestedName: String) : AssistantCommand
     data class Dial(val target: String) : AssistantCommand
     data class PrepareMessage(val target: String, val body: String) : AssistantCommand
+    data class SendSms(val target: String, val body: String) : AssistantCommand
     data class SetTimer(val seconds: Int, val label: String) : AssistantCommand
     data class SetAlarm(val hour: Int, val minute: Int, val label: String) : AssistantCommand
     data class Navigate(val destination: String) : AssistantCommand
     data class CalendarEvent(val title: String) : AssistantCommand
     data object Camera : AssistantCommand
     data object FlashlightSettings : AssistantCommand
+    data class SetTorch(val enabled: Boolean) : AssistantCommand
     data object WifiSettings : AssistantCommand
     data object BluetoothSettings : AssistantCommand
     data object VolumeUp : AssistantCommand
@@ -30,14 +32,17 @@ internal sealed interface AssistantCommand {
     data object UiBack : AssistantCommand
     data object UiHome : AssistantCommand
     data object PlayPause : AssistantCommand
+    data object MediaNext : AssistantCommand
+    data object MediaPrevious : AssistantCommand
     data object ScreenHelp : AssistantCommand
     data class Unknown(val original: String) : AssistantCommand
 }
 
 internal object AssistantCommandParser {
     private val openAppPattern = Regex("^(?:por favor\\s+)?(?:abre|abrir|inicia|iniciar|lanza|ejecuta|open|launch)\\s+(?:(?:la|el)\\s+)?(?:(?:app|aplicación|aplicacion)(?:\\s+de)?\\s+)?(.+)$", RegexOption.IGNORE_CASE)
-    private val dialPattern = Regex("^(?:por favor\\s+)?(?:llama|llamar|marca|marcar|telefonea|telefonear)\\s+(?:(?:a|al)\\s+)?(.+)$", RegexOption.IGNORE_CASE)
+    private val dialPattern = Regex("^(?:por favor\\s+)?(?:llama|llamar|marca|marcar|telefonea|telefonear)(?:\\s+(?:(?:a|al)\\s+)?(.+))?$", RegexOption.IGNORE_CASE)
     private val smsPattern = Regex("^(?:prepara|escribe|redacta)\\s+(?:un\\s+)?(?:sms|mensaje)\\s+(?:a\\s+)?(.+?)\\s+(?:diciendo|que diga)\\s+(.+)$", RegexOption.IGNORE_CASE)
+    private val sendSmsPattern = Regex("^(?:envía|envia|manda)\\s+(?:un\\s+)?(?:sms|mensaje)\\s+(?:a\\s+)?(.+?)\\s+(?:diciendo|que diga)\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val timerPattern = Regex("^(?:pon|inicia|crea|programa)?\\s*(?:un\\s+)?temporizador\\s+(?:de\\s+)?(\\d+)\\s*(s|segundos?|m|minutos?|h|horas?)?(?:\\s+(?:para|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
     private val alarmPattern = Regex("^(?:pon|crea|programa)\\s+(?:una\\s+)?alarma\\s+(?:a\\s+)?(\\d{1,2})(?::(\\d{2}))?(?:\\s+(?:para|llamada|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
     private val navigatePattern = Regex("^(?:navega|navegar|ve|ir)\\s+(?:a\\s+)?(.+)$", RegexOption.IGNORE_CASE)
@@ -50,8 +55,11 @@ internal object AssistantCommandParser {
         .map { it.trim() }.filter { it.isNotBlank() }.take(12)
 
     fun parse(text: String): AssistantCommand {
-        val clean = text.trim().trimEnd('.', '!', '?').replace(Regex("^(?:oye|por favor)\\s+", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ")
+        val clean = text.trim().trimEnd('.', '!', '?')
+            .replace(Regex("^(?:(?:oye\\s+)?codehub\\s*,?\\s*|oye\\s+|por favor\\s+|puedes\\s+|podrías\\s+)+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
         smsPattern.matchEntire(clean)?.let { return AssistantCommand.PrepareMessage(it.groupValues[1], it.groupValues[2]) }
+        sendSmsPattern.matchEntire(clean)?.let { return AssistantCommand.SendSms(it.groupValues[1], it.groupValues[2]) }
         dialPattern.matchEntire(clean)?.let { return AssistantCommand.Dial(it.groupValues[1].trim().trim('"', '\'')) }
         openAppPattern.matchEntire(clean)?.let { return AssistantCommand.OpenApp(it.groupValues[1].trim().trim('"', '\'')) }
         timerPattern.matchEntire(clean)?.let {
@@ -75,6 +83,8 @@ internal object AssistantCommandParser {
         textEntryPattern.matchEntire(clean)?.let { return AssistantCommand.UiSetText(it.groupValues[1].trim().trim('"', '\'')) }
         val lower = clean.lowercase()
         return when {
+            lower.contains("enciende la linterna") || lower.contains("prende la linterna") || lower.contains("activa la linterna") -> AssistantCommand.SetTorch(true)
+            lower.contains("apaga la linterna") || lower.contains("desactiva la linterna") -> AssistantCommand.SetTorch(false)
             lower.contains("cámara") || lower.contains("camara") || lower == "camera" -> AssistantCommand.Camera
             lower.contains("linterna") || lower.contains("flashlight") -> AssistantCommand.FlashlightSettings
             lower.contains("wifi") || lower.contains("wi-fi") -> AssistantCommand.WifiSettings
@@ -86,6 +96,8 @@ internal object AssistantCommandParser {
             lower.contains("sube el volumen") || lower.contains("sube volumen") || lower.contains("aumenta el volumen") || lower == "volumen arriba" -> AssistantCommand.VolumeUp
             lower.contains("baja el volumen") || lower.contains("baja volumen") || lower.contains("disminuye el volumen") || lower == "volumen abajo" -> AssistantCommand.VolumeDown
             lower == "pausa" || lower == "reanuda" || lower.contains("reproduce") || lower.contains("pausa la música") -> AssistantCommand.PlayPause
+            lower.contains("siguiente canción") || lower.contains("siguiente pista") || lower.contains("salta la canción") || lower == "siguiente" -> AssistantCommand.MediaNext
+            lower.contains("canción anterior") || lower.contains("pista anterior") || lower == "anterior" -> AssistantCommand.MediaPrevious
             lower.startsWith("resume la pantalla") || lower.startsWith("resume lo que veo") || lower.startsWith("resume lo que estoy viendo") ||
                 lower.startsWith("explica la pantalla") || lower.startsWith("traduce la pantalla") || lower.startsWith("traduce esto") ||
                 lower.startsWith("extrae el número") || lower.startsWith("extrae el numero") || lower.startsWith("busca el teléfono") || lower.startsWith("busca el telefono") ||

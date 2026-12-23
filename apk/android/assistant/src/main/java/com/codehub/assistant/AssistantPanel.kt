@@ -87,6 +87,7 @@ internal fun AssistantPanel(
     onUseCloud: () -> Unit = {},
     showCloudAction: Boolean = false,
     showVoiceSetupAction: Boolean = false,
+    systemStatus: AssistantSystemStatus? = null,
     onPrepareOfflineVoice: () -> Unit = {},
 ) {
     var input by remember(transcript) { mutableStateOf(transcript) }
@@ -142,6 +143,10 @@ internal fun AssistantPanel(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+
+            systemStatus?.let { state ->
+                Text(state.summary, color = if (state.selectedAsAssistant && state.microphone) accent else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
 
             if (phase == AssistantPhase.LISTENING) {

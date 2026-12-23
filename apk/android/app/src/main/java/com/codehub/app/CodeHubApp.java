@@ -44,6 +44,8 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
             Log.i("CodeHub", "Privileged CodeSu UserService process: skipping host app startup");
             return;
         }
+        CodeHubAssistantGateway.Companion.prepareCodeSuContext(this);
+        CodeHubAssistantGateway.Companion.install(this);
         try { LegacyAssistantCleanup.run(this); } catch (Throwable t) {
             Log.w("CodeHub", "No se pudieron limpiar todos los datos privados del asistente anterior", t);
         }

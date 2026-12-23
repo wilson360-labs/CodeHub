@@ -15,6 +15,8 @@ import com.codehub.assistant.AssistantToolCall
 
 /** Host adapter; privileged writes go only through CodeSu's existing AIDL allowlist. */
 internal class CodeHubAssistantGateway(private val context: Context) : AssistantActionGateway {
+    override fun isCodeSuAuthorized(): Boolean = runCatching { ShizukuPlusUtils.checkShizuku() }.getOrDefault(false)
+
     override suspend fun executeSystem(call: AssistantToolCall): AssistantExecutionResult {
         return when (call.name) {
         "set_brightness" -> {
