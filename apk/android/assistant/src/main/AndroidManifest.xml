@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application>
+        <activity
+            android:name="com.codehub.assistant.CodeAssistantSettingsActivity"
+            android:exported="true"
+            android:label="@string/code_assistant_name"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <activity
+            android:name="com.codehub.assistant.MicrophonePermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <service
+            android:name="com.codehub.assistant.CodeAssistantVoiceInteractionService"
+            android:exported="true"
+            android:label="@string/code_assistant_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/code_assistant_voice_interaction" />
+        </service>
+
+        <service
+            android:name="com.codehub.assistant.CodeAssistantSessionService"
+            android:exported="true"
+            android:label="@string/code_assistant_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:process=":code_assistant_session" />
+
+        <service
+            android:name="com.codehub.assistant.CodeAssistantRecognitionService"
+            android:exported="true"
+            android:label="@string/code_assistant_name"
+            android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/code_assistant_recognition" />
+        </service>
+
+        <activity
+            android:name="com.codehub.assistant.CodeAssistantAssistActivity"
+            android:exported="true"
+            android:label="@string/code_assistant_name"
+            android:theme="@style/Theme.CodeAssistant.Assist">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

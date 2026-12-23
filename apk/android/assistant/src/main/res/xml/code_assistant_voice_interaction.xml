@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.codehub.assistant.CodeAssistantSessionService"
+    android:recognitionService="com.codehub.assistant.CodeAssistantRecognitionService"
+    android:settingsActivity="com.codehub.assistant.CodeAssistantSettingsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false" />

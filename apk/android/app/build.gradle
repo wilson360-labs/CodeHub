@@ -103,6 +103,8 @@ dependencies {
     implementation project(':codestream')
     // CodeSu: port completo de KillMyApps (com.codehub.app.codesu).
     implementation project(':codesu')
+    // Code Assistant: proveedor de VoiceInteraction del sistema y panel Compose.
+    implementation project(':assistant')
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     implementation 'com.google.android.material:material:1.11.0'
