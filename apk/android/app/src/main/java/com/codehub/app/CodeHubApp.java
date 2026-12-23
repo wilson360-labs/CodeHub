@@ -32,6 +32,8 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
             // VoiceInteractionSession lives in an isolated, light process; do
             // not boot Echo, WorkManager, WebView/VPN or CodeSu there.
             initializeFirebaseAppCheck();
+            CodeHubAssistantGateway.Companion.prepareCodeSuContext(this);
+            CodeHubAssistantGateway.Companion.install(this);
             Log.i("CodeHub", "Assistant session process: initialized App Check only");
             return;
         }

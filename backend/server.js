@@ -7508,6 +7508,15 @@ const ASSISTANT_TOOLS = [
   { name: 'volume_down', description: 'Bajar un paso el volumen multimedia.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'open_wifi_settings', description: 'Abrir los ajustes de Wi-Fi.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'open_bluetooth_settings', description: 'Abrir los ajustes Bluetooth.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'set_brightness', description: 'Ajustar brillo exacto mediante CodeService si ya está autorizado.', parameters: { type: 'OBJECT', properties: { value: { type: 'INTEGER', minimum: 0, maximum: 255 } }, required: ['value'] } },
+  { name: 'set_volume', description: 'Ajustar volumen multimedia entre 0 y 100 por ciento.', parameters: { type: 'OBJECT', properties: { percent: { type: 'INTEGER', minimum: 0, maximum: 100 } }, required: ['percent'] } },
+  { name: 'open_wifi_panel', description: 'Abrir los controles del sistema para Wi-Fi.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_bluetooth_panel', description: 'Abrir los controles del sistema para Bluetooth.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'codebeat_play', description: 'Abrir CodeBeat.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'codestream_search', description: 'Abrir CodeStream con una consulta de vídeo.', parameters: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] } },
+  { name: 'open_weather', description: 'Abrir el clima de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_store', description: 'Abrir CodeHub Store.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'web_search', description: 'Abrir una búsqueda web que el usuario pueda revisar.', parameters: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] } },
 ];
 app.post('/api/assistant/resolve', assistantResolveLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');

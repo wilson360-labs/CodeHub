@@ -1,6 +1,6 @@
 # Code Assistant
 
-Módulo Android local `:assistant`. No contiene autenticación ni historial de conversación. Las órdenes cortas se resuelven con reglas; las explicaciones y solicitudes abiertas usan Gemini Nano solo cuando `checkStatus()` informa `AVAILABLE`. La opción de nube requiere un toque explícito y usa App Check, un ID de instalación aleatorio de Firebase Installations y límites por instalación/IP. El limitador actual es local al proceso; si Render escala a varias instancias, deberá conectarse a Redis para compartir el contador.
+Módulo Android local `:assistant`. No contiene autenticación. Las órdenes cortas se resuelven localmente, el historial conversacional vive solo en memoria durante la sesión y conserva hasta seis turnos. `LocalLlmEngine` permite conectar un runtime on-device opcional sin elevar el minSdk del APK base; hoy el respaldo determinista cubre resumen corto y extracción de números, y no se incluye un runtime generativo local. La opción de nube requiere un toque explícito y usa App Check, un ID de instalación aleatorio de Firebase Installations y límites por instalación/IP. El limitador actual es local al proceso; si Render escala a varias instancias, deberá conectarse a Redis para compartir el contador.
 
 ## Arquitectura
 
@@ -25,12 +25,12 @@ Módulo Android local `:assistant`. No contiene autenticación ni historial de c
 6. Prepara un SMS y comprueba que solo abre el compositor. Activa y apaga la linterna; cierra el panel y verifica que se apaga.
 7. Guarda, edita, repite y borra una rutina; fuerza cierre y verifica que se conserva localmente.
 8. Invoca contexto de pantalla en una app normal y en una pantalla `FLAG_SECURE`. Comprueba que la segunda no entrega texto ni captura.
-9. En un equipo compatible, prueba Gemini Nano con datos móviles e internet apagados. En otro equipo, confirma que indica que no está disponible y no envía contenido automáticamente.
+9. Prueba resumen y extracción de números con datos e internet apagados. Traducción generativa local queda pendiente de conectar un runtime LLM compatible; la nube solo se usa tras pulsar su botón.
 10. Toca deliberadamente “Enviar petición a la nube”. Prueba APK instalado fuera de Play con App Check: si el proveedor no emite/verifica el token, la solicitud debe fallar sin ejecutar una herramienta.
 
 ## Versiones y límites
 
-El módulo conserva minSdk 24. ML Kit GenAI Prompt 1.0.0 declara API 26+, así que el manifiesto permite esa biblioteca opcional y el código verifica API 26 antes de invocarla; en Android 24–25 las órdenes locales y la voz siguen disponibles y Gemini Nano se omite. ML Kit requiere Kotlin 2.0+; Gemini Nano depende del hardware/AICore y no es compatible con bootloader desbloqueado. La generación multimodal principal es GA; function calling, caché de prefijo y salida estructurada de ML Kit son experimentales. El endpoint del servidor usa function calling de Gemini y valida sus nombres; la app vuelve a validar todos los argumentos.
+El módulo conserva minSdk 24 y no empaqueta ML Kit GenAI, cuya dependencia declara API 26 y bloqueaba `processReleaseMainManifest`. El contrato `LocalLlmEngine` queda listo para una integración modular compatible; no se fuerza un `overrideLibrary` inseguro. El endpoint del servidor usa function calling de Gemini con una lista permitida y la app vuelve a validar herramienta y argumentos.
 
 Jetpack AppFunctions se evaluó como integración opcional, pero permanece fuera del flujo: su disponibilidad está ligada a Android 16+ y el acceso a herramientas por GenAI está en evolución. El asistente no depende de ella.
 

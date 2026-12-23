@@ -47,7 +47,8 @@ dependencies {
     implementation platform('com.google.firebase:firebase-bom:34.18.0')
     implementation 'com.google.firebase:firebase-appcheck'
     implementation 'com.google.firebase:firebase-installations'
-    implementation 'com.google.mlkit:genai-prompt:1.0.0'
+    // Keep the base APK at minSdk 24. On-device LLMs are connected through
+    // LocalLlmEngine; model runtimes with a higher minSdk must be optional modules.
 
     testImplementation 'junit:junit:4.13.2'
 }

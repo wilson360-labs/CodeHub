@@ -152,7 +152,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
         when (val command = AssistantCommandParser.parse(transcript.value)) {
             is AssistantCommand.Unknown -> {
                 phase.value = AssistantPhase.ERROR
-                message.value = "No encontré una acción local segura para ‘${command.original}’. Prueba: abrir una app, temporizador, alarma, llamada, preparar mensaje, navegación, cámara, linterna, Wi‑Fi/Bluetooth, volumen o controles multimedia. Estas órdenes no dependen de Gemini Nano."
+                message.value = "No encontré una acción local segura para ‘${command.original}’. Prueba abrir una app, temporizador, alarma, llamada, SMS, navegación, cámara, Wi‑Fi/Bluetooth, brillo o volumen."
             }
             is AssistantCommand.OpenApp -> {
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
@@ -191,6 +191,20 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                 audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, next, 0)
                 phase.value = AssistantPhase.READY
                 message.value = "Volumen multimedia ajustado a ${((next * 100f) / audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)).toInt()}%."
+            }
+            is AssistantCommand.SetVolume -> {
+                val audio = getSystemService(android.media.AudioManager::class.java)
+                val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                val level = (max * command.percent / 100f).toInt().coerceIn(0, max)
+                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, level, 0)
+                phase.value = AssistantPhase.READY
+                message.value = "Volumen multimedia ${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max}% verificado."
+            }
+            is AssistantCommand.SetBrightness -> runExternal(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS), "Abrí pantalla y brillo; este acceso directo no tiene CodeService conectado.")
+            is AssistantCommand.SearchCodeStream -> runExternal(Intent(this, com.tensei.ytxtube.MainActivity::class.java).putExtra(Intent.EXTRA_TEXT, command.query), "Abrí CodeStream. Comprueba la consulta en la app.")
+            is AssistantCommand.UiClick, is AssistantCommand.UiSetText, is AssistantCommand.UiScroll, AssistantCommand.UiBack, AssistantCommand.UiHome -> {
+                phase.value = AssistantPhase.ERROR
+                message.value = "La automatización de pantalla se ejecuta desde la sesión de VoiceInteraction. Invoca Code Assistant desde el gesto del sistema para usarla."
             }
             AssistantCommand.PlayPause -> {
                 val audio = getSystemService(android.media.AudioManager::class.java)

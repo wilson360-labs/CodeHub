@@ -43,6 +43,7 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
                         offlineVoiceStatus = offlineVoiceStatus.value,
                         onChoose = ::chooseAssistant,
                         onVoiceSettings = { openSettings(Settings.ACTION_VOICE_INPUT_SETTINGS) },
+                        onAccessibilitySettings = { openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
                         onPrepareOfflineVoice = ::prepareOfflineVoice,
                     )
                 }
@@ -110,6 +111,7 @@ private fun SettingsContent(
     offlineVoiceStatus: String,
     onChoose: () -> Unit,
     onVoiceSettings: () -> Unit,
+    onAccessibilitySettings: () -> Unit,
     onPrepareOfflineVoice: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -128,8 +130,17 @@ private fun SettingsContent(
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Voz local sin Gemini Nano", style = MaterialTheme.typography.titleMedium)
-                Text("El reconocimiento de voz y las órdenes compatibles funcionan por separado de Gemini Nano. Code Assistant intenta usar el motor sin conexión del teléfono.")
+                Text("Automatización opcional de pantalla", style = MaterialTheme.typography.titleMedium)
+                Text("Solo se usa cuando pides tocar un control, escribir en el campo enfocado o desplazarte. Android requiere que la actives manualmente. Code Assistant evita campos de contraseña.")
+                OutlinedButton(onClick = onAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("Abrir Ajustes de accesibilidad")
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Voz y órdenes locales", style = MaterialTheme.typography.titleMedium)
+                Text("El reconocimiento de voz y las órdenes compatibles funcionan sin un modelo generativo. Los modelos locales opcionales se conectan por un motor aislado.")
                 Text(offlineVoiceStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onPrepareOfflineVoice, modifier = Modifier.fillMaxWidth()) {
                     Text("Comprobar o descargar español local")

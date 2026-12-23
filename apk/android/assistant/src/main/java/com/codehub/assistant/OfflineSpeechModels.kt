@@ -38,7 +38,7 @@ internal object OfflineSpeechModels {
                     val pending = support.pendingOnDeviceLanguages.any(::isSpanish)
                     if (installed) {
                         recognizer.destroy()
-                        report("Español sin conexión está instalado y listo. Las órdenes compatibles se ejecutan localmente; Gemini Nano no es necesario para ellas.")
+                        report("Español sin conexión está instalado y listo. Las órdenes compatibles se ejecutan localmente sin un modelo generativo.")
                     } else if (pending) {
                         recognizer.destroy()
                         report("Android ya programó la descarga de español sin conexión. Conéctate a Wi‑Fi y vuelve a comprobar más tarde.")
@@ -52,7 +52,7 @@ internal object OfflineSpeechModels {
                                 override fun onProgress(progress: Int) { report("Descargando español para voz sin conexión: $progress%.") }
                                 override fun onSuccess() {
                                     recognizer.destroy()
-                                    report("Paquete de español descargado. Ya puedes dictar órdenes sin Gemini Nano.")
+                                    report("Paquete de español descargado. Ya puedes dictar órdenes locales.")
                                 }
                                 override fun onScheduled() {
                                     recognizer.destroy()

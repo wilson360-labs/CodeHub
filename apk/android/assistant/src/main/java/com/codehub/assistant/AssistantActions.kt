@@ -21,6 +21,14 @@ internal sealed interface AssistantCommand {
     data object BluetoothSettings : AssistantCommand
     data object VolumeUp : AssistantCommand
     data object VolumeDown : AssistantCommand
+    data class SetVolume(val percent: Int) : AssistantCommand
+    data class SetBrightness(val percent: Int) : AssistantCommand
+    data class SearchCodeStream(val query: String) : AssistantCommand
+    data class UiClick(val target: String) : AssistantCommand
+    data class UiSetText(val text: String) : AssistantCommand
+    data class UiScroll(val direction: String) : AssistantCommand
+    data object UiBack : AssistantCommand
+    data object UiHome : AssistantCommand
     data object PlayPause : AssistantCommand
     data object ScreenHelp : AssistantCommand
     data class Unknown(val original: String) : AssistantCommand
@@ -33,6 +41,10 @@ internal object AssistantCommandParser {
     private val timerPattern = Regex("^(?:pon|inicia|crea|programa)?\\s*(?:un\\s+)?temporizador\\s+(?:de\\s+)?(\\d+)\\s*(s|segundos?|m|minutos?|h|horas?)?(?:\\s+(?:para|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
     private val alarmPattern = Regex("^(?:pon|crea|programa)\\s+(?:una\\s+)?alarma\\s+(?:a\\s+)?(\\d{1,2})(?::(\\d{2}))?(?:\\s+(?:para|llamada|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
     private val navigatePattern = Regex("^(?:navega|navegar|ve|ir)\\s+(?:a\\s+)?(.+)$", RegexOption.IGNORE_CASE)
+    private val percentPattern = Regex("^(?:pon|ajusta|establece|sube|baja)?\\s*(?:el\\s+)?(volumen|brillo)\\s+(?:a\\s+)?(\\d{1,3})\\s*%?$", RegexOption.IGNORE_CASE)
+    private val streamSearchPattern = Regex("^(?:busca|buscar)\\s+(.+?)\\s+(?:en\\s+)?(?:codestream|code stream)$", RegexOption.IGNORE_CASE)
+    private val clickPattern = Regex("^(?:toca|pulsa|presiona|haz clic en)\\s+(?:el\\s+)?(?:botón\\s+)?(.+)$", RegexOption.IGNORE_CASE)
+    private val textEntryPattern = Regex("^(?:escribe|introduce|ingresa)\\s+(.+)$", RegexOption.IGNORE_CASE)
 
     fun routineSteps(text: String): List<String> = text.split(Regex("[;\\n]+"))
         .map { it.trim() }.filter { it.isNotBlank() }.take(12)
@@ -54,16 +66,30 @@ internal object AssistantCommandParser {
             if (hour in 0..23 && minute in 0..59) return AssistantCommand.SetAlarm(hour, minute, it.groupValues[3].ifBlank { "Code Assistant" })
         }
         navigatePattern.matchEntire(clean)?.let { return AssistantCommand.Navigate(it.groupValues[1]) }
+        percentPattern.matchEntire(clean)?.let {
+            val value = it.groupValues[2].toIntOrNull() ?: -1
+            if (value in 0..100) return if (it.groupValues[1].equals("brillo", true)) AssistantCommand.SetBrightness(value) else AssistantCommand.SetVolume(value)
+        }
+        streamSearchPattern.matchEntire(clean)?.let { return AssistantCommand.SearchCodeStream(it.groupValues[1].trim()) }
+        clickPattern.matchEntire(clean)?.let { return AssistantCommand.UiClick(it.groupValues[1].trim().trim('"', '\'')) }
+        textEntryPattern.matchEntire(clean)?.let { return AssistantCommand.UiSetText(it.groupValues[1].trim().trim('"', '\'')) }
         val lower = clean.lowercase()
         return when {
             lower.contains("cámara") || lower.contains("camara") || lower == "camera" -> AssistantCommand.Camera
             lower.contains("linterna") || lower.contains("flashlight") -> AssistantCommand.FlashlightSettings
             lower.contains("wifi") || lower.contains("wi-fi") -> AssistantCommand.WifiSettings
             lower.contains("bluetooth") -> AssistantCommand.BluetoothSettings
+            lower == "desplaza hacia abajo" || lower == "scroll abajo" -> AssistantCommand.UiScroll("down")
+            lower == "desplaza hacia arriba" || lower == "scroll arriba" -> AssistantCommand.UiScroll("up")
+            lower == "regresa" || lower == "vuelve atrás" || lower == "volver atrás" -> AssistantCommand.UiBack
+            lower == "ve al inicio" || lower == "ir al inicio" || lower == "inicio" -> AssistantCommand.UiHome
             lower.contains("sube el volumen") || lower.contains("sube volumen") || lower.contains("aumenta el volumen") || lower == "volumen arriba" -> AssistantCommand.VolumeUp
             lower.contains("baja el volumen") || lower.contains("baja volumen") || lower.contains("disminuye el volumen") || lower == "volumen abajo" -> AssistantCommand.VolumeDown
             lower == "pausa" || lower == "reanuda" || lower.contains("reproduce") || lower.contains("pausa la música") -> AssistantCommand.PlayPause
-            lower.startsWith("resume la pantalla") || lower.startsWith("explica la pantalla") || lower.startsWith("traduce la pantalla") -> AssistantCommand.ScreenHelp
+            lower.startsWith("resume la pantalla") || lower.startsWith("resume lo que veo") || lower.startsWith("resume lo que estoy viendo") ||
+                lower.startsWith("explica la pantalla") || lower.startsWith("traduce la pantalla") || lower.startsWith("traduce esto") ||
+                lower.startsWith("extrae el número") || lower.startsWith("extrae el numero") || lower.startsWith("busca el teléfono") || lower.startsWith("busca el telefono") ||
+                lower.startsWith("qué estoy viendo") || lower.startsWith("que estoy viendo") -> AssistantCommand.ScreenHelp
             lower.startsWith("crea evento ") || lower.startsWith("añade evento ") -> AssistantCommand.CalendarEvent(clean.substringAfter(' ' , "").substringAfter(' ', ""))
             else -> AssistantCommand.Unknown(clean)
         }

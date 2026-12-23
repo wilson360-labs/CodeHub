@@ -20,6 +20,22 @@ data class AssistantRoutine(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
+internal data class AssistantRoutineStep(val index: Int, val source: String, val command: AssistantCommand)
+internal data class AssistantRoutinePlan(val name: String, val steps: List<AssistantRoutineStep>) {
+    companion object {
+        fun parse(name: String, source: String): AssistantRoutinePlan? {
+            val parts = AssistantCommandParser.routineSteps(source)
+            if (parts.isEmpty() || parts.size > 12) return null
+            val steps = parts.mapIndexed { index, raw ->
+                val parsed = AssistantCommandParser.parse(raw)
+                if (parsed is AssistantCommand.Unknown) return null
+                AssistantRoutineStep(index, raw, parsed)
+            }
+            return AssistantRoutinePlan(name.take(80), steps)
+        }
+    }
+}
+
 @Dao
 interface AssistantRoutineDao {
     @Query("SELECT * FROM assistant_routines ORDER BY updatedAt DESC")

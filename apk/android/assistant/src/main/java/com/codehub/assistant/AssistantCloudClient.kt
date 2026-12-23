@@ -25,7 +25,9 @@ internal object AssistantCloudClient {
     suspend fun resolve(context: Context, request: String, screenText: String, screenshot: Bitmap?): AssistantCloudResult = withContext(Dispatchers.IO) {
         val checkToken = FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token
         val installationId = FirebaseInstallations.getInstance().id.await()
+        // Server-side declarations remain authoritative; this version tags the client's compatible registry.
         val body = JSONObject().put("request", request.take(4000)).put("screenText", screenText.take(6000))
+            .put("toolRegistryVersion", 1)
         screenshot?.let { bitmap ->
             val bytes = ByteArrayOutputStream().use { output ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 78, output)
@@ -42,7 +44,12 @@ internal object AssistantCloudClient {
             val json = JSONObject(response.body?.string().orEmpty())
             check(response.isSuccessful) { json.optString("error").ifBlank { "El servicio de ayuda en la nube rechazó la petición." } }
             if (json.optString("kind") == "tool_proposal") {
-                AssistantCloudResult(null, json.optString("name"), json.optJSONObject("args") ?: JSONObject())
+                val name = json.optString("name")
+                val args = json.optJSONObject("args") ?: JSONObject()
+                check(AssistantToolRegistry.validate(AssistantToolCall(name, args)) != null) {
+                    "El servidor propuso una herramienta desconocida o argumentos inválidos. No ejecuté nada."
+                }
+                AssistantCloudResult(null, name, args)
             } else AssistantCloudResult(json.optString("answer"), null, null)
         }
     }

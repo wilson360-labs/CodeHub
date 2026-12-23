@@ -1,3 +1,4 @@
 <resources>
     <string name="code_assistant_name">Code Assistant</string>
+    <string name="code_assistant_accessibility_description">Permite a Code Assistant actuar en la pantalla actual cuando tú lo pides: pulsar controles visibles, escribir en el campo enfocado y desplazarse. No lee campos de contraseña.</string>
 </resources>
