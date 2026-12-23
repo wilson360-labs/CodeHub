@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -24,10 +22,12 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     private val phase = androidx.compose.runtime.mutableStateOf(AssistantPhase.READY)
     private val transcript = androidx.compose.runtime.mutableStateOf("")
     private val message = androidx.compose.runtime.mutableStateOf("")
-    private var recognizer: SpeechRecognizer? = null
+    private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
+    private var speechInput: AssistantSpeechInput? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var remoteRecognitionAllowed = false
+    private var forceRemoteRecognition = false
     private var selectedTextContext = ""
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else {
@@ -57,6 +57,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             CodeAssistantTheme {
                 AssistantPanel(
                     phase = phase.value,
+                    inputLevel = micLevel.floatValue,
                     transcript = transcript.value,
                     message = message.value,
                     onTranscriptChange = { transcript.value = it },
@@ -71,11 +72,17 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                 )
             }
         }
+        if (intent.action == Intent.ACTION_ASSIST) {
+            window.decorView.post {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
+                else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
     }
 
     override fun onDestroy() {
-        recognizer?.let { runCatching { it.cancel() }; runCatching { it.destroy() } }
-        recognizer = null
+        speechInput?.stop()
+        speechInput = null
         selectedTextContext = ""
         tts?.stop()
         tts?.shutdown()
@@ -84,37 +91,59 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     }
 
     private fun listen() {
+        if (phase.value == AssistantPhase.LISTENING) {
+            speechInput?.stop()
+            speechInput = null
+            phase.value = AssistantPhase.READY
+            message.value = "Escucha detenida. Puedes revisar o editar la orden."
+            return
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             phase.value = AssistantPhase.ERROR
             message.value = "No hay reconocimiento de voz disponible."
             return
         }
-        recognizer?.let { runCatching { it.destroy() } }
         val localAvailable = android.os.Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        if (!localAvailable && !remoteRecognitionAllowed) {
+        val useOnDevice = localAvailable && !forceRemoteRecognition
+        if (!useOnDevice && !remoteRecognitionAllowed) {
             remoteRecognitionAllowed = true
-            phase.value = AssistantPhase.CONFIRMING
-            message.value = "El reconocimiento local no está disponible. Toca el micrófono otra vez para permitir que Android use su proveedor de voz, que podría enviar el audio a la nube."
-            return
-        }
-        val speech = if (localAvailable) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
-        recognizer = speech
-        speech.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { phase.value = AssistantPhase.LISTENING }
-            override fun onBeginningOfSpeech() { phase.value = AssistantPhase.LISTENING }
-            override fun onRmsChanged(rmsdB: Float) = Unit
-            override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() { phase.value = AssistantPhase.THINKING }
-            override fun onError(error: Int) { phase.value = AssistantPhase.ERROR; message.value = "No pude reconocer la voz (código $error)." }
-            override fun onResults(results: Bundle?) {
-                transcript.value = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                execute()
+            if (!forceRemoteRecognition) {
+                phase.value = AssistantPhase.CONFIRMING
+                message.value = "El reconocimiento local no está disponible para español. Toca ‘Permitir y hablar’ para usar el proveedor de voz de Android; podría enviar audio fuera del teléfono."
+                return
             }
-            override fun onPartialResults(partialResults: Bundle?) { partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { transcript.value = it } }
-            override fun onEvent(eventType: Int, params: Bundle?) = Unit
-        })
+        }
+        forceRemoteRecognition = false
         phase.value = AssistantPhase.LISTENING
-        speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-GT").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
+        message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz que elegiste en Android."
+        speechInput = AssistantSpeechInput(this, object : AssistantSpeechInput.Listener {
+            override fun onReady() { phase.value = AssistantPhase.LISTENING }
+            override fun onLevel(level: Float) { micLevel.floatValue = level }
+            override fun onPartial(text: String) { transcript.value = text }
+            override fun onLanguageRetry(language: String) { message.value = "Reintentando el dictado en $language…" }
+            override fun onResult(text: String) {
+                speechInput = null
+                micLevel.floatValue = 0f
+                transcript.value = text
+                if (text.isBlank()) {
+                    phase.value = AssistantPhase.ERROR
+                    message.value = "No recibí una orden clara. Intenta hablar después del tono o escribe la tarea."
+                } else execute()
+            }
+            override fun onError(code: Int, explanation: String) {
+                speechInput = null
+                micLevel.floatValue = 0f
+                if (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDevice) {
+                    forceRemoteRecognition = true
+                    remoteRecognitionAllowed = false
+                    phase.value = AssistantPhase.CONFIRMING
+                    message.value = "El dictado local no tiene un paquete de español compatible. Toca ‘Permitir y hablar’ para probar el proveedor de Android; podría enviar el audio a la nube."
+                } else {
+                    phase.value = AssistantPhase.ERROR
+                    message.value = explanation
+                }
+            }
+        }).also { it.start(useOnDevice) }
     }
 
     private fun execute() {

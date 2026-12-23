@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -67,6 +69,7 @@ internal enum class AssistantPhase { READY, LISTENING, THINKING, CONFIRMING, EXE
 @Composable
 internal fun AssistantPanel(
     phase: AssistantPhase,
+    inputLevel: Float = 0f,
     transcript: String,
     message: String,
     onTranscriptChange: (String) -> Unit,
@@ -82,6 +85,7 @@ internal fun AssistantPanel(
     screenshot: Bitmap? = null,
     onUseScreenCrop: (RectF) -> Unit = {},
     onUseCloud: () -> Unit = {},
+    showCloudAction: Boolean = false,
 ) {
     var input by remember(transcript) { mutableStateOf(transcript) }
     val accent = Color(0xFF73D6A1)
@@ -121,7 +125,43 @@ internal fun AssistantPanel(
                         Text(current.label, color = if (current == AssistantPhase.ERROR) Color(0xFFFF8A80) else accent, fontSize = 13.sp)
                     }
                 }
-                TextButtonSimple(label = "🎙", onClick = onListen, enabled = phase != AssistantPhase.EXECUTING)
+                Button(
+                    onClick = onListen,
+                    enabled = phase != AssistantPhase.EXECUTING,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = .16f), contentColor = accent),
+                ) {
+                    Text(
+                        when (phase) {
+                            AssistantPhase.LISTENING -> "Detener"
+                            AssistantPhase.CONFIRMING -> "Permitir y hablar"
+                            else -> "Hablar"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            if (phase == AssistantPhase.LISTENING) {
+                Surface(color = accent.copy(alpha = .12f), shape = RoundedCornerShape(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        repeat(5) { index ->
+                            val height = (6f + inputLevel * (12f + (index % 3) * 5f)).dp
+                            Box(Modifier.width(4.dp).height(height).background(accent, CircleShape))
+                        }
+                        Column {
+                            Text("Te escucho", fontWeight = FontWeight.SemiBold, color = accent)
+                            Text("Habla con naturalidad; al terminar prepararé la tarea.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            if (phase == AssistantPhase.THINKING || phase == AssistantPhase.EXECUTING) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accent)
             }
 
             BasicTextField(
@@ -141,7 +181,7 @@ internal fun AssistantPanel(
             if (message.isNotBlank()) {
                 Text(message, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .4f), RoundedCornerShape(14.dp)).padding(14.dp), fontSize = 14.sp)
             }
-            if (phase == AssistantPhase.ERROR) {
+            if (phase == AssistantPhase.ERROR && showCloudAction) {
                 OutlinedButton(onClick = onUseCloud, modifier = Modifier.fillMaxWidth()) {
                     Text("Enviar petición a la nube de CodeHub")
                 }

@@ -10,9 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +42,15 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        status.value = if (isAssistantSelected()) {
+            "Code Assistant está seleccionado. La pulsación del botón depende del ajuste de gestos del teléfono."
+        } else {
+            "Primero selecciona Code Assistant como asistente predeterminado."
         }
     }
 
@@ -73,12 +88,28 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
 
 @Composable
 private fun SettingsContent(status: String, onChoose: () -> Unit, onVoiceSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Code Assistant", style = MaterialTheme.typography.headlineMedium)
-        Text("Asistente local para voz, texto y acciones permitidas. El micrófono solo se solicita al tocarlo.")
-        Text(status)
-        Button(onClick = onChoose) { Text("Elegir asistente predeterminado") }
-        Button(onClick = onVoiceSettings) { Text("Abrir Ajustes de voz") }
-        Text("El acceso con el botón de encendido o inicio depende del fabricante. Configúralo en los ajustes de botones o gestos del teléfono.")
+        Text("Invócalo desde los gestos del teléfono. Al abrirse, empezará a escuchar después de que concedas el micrófono.")
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(status, style = MaterialTheme.typography.titleSmall)
+                Button(onClick = onChoose, modifier = Modifier.fillMaxWidth()) {
+                    Text("Elegir asistente predeterminado")
+                }
+                OutlinedButton(onClick = onVoiceSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("Abrir selección de asistente y voz")
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Activarlo con un botón", style = MaterialTheme.typography.titleMedium)
+                Text("1. Selecciona Code Assistant como asistente predeterminado arriba.")
+                Text("2. En Samsung: Ajustes → Funciones avanzadas → Botón lateral → Mantener pulsado → Asistente digital. Si aparece el engrane, elige Code Assistant.")
+                Text("3. En otros Android: busca en Ajustes ‘mantener pulsado el botón de encendido’, ‘gestos’ o ‘asistente digital’. Para Inicio, usa el gesto o la pulsación larga que ofrezca el fabricante.")
+                Text("Android y el fabricante controlan esos botones. Si el dispositivo no ofrece Code Assistant en esa lista, la app no puede interceptar la tecla por su cuenta.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

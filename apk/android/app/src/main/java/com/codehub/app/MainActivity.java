@@ -1602,7 +1602,9 @@ public class MainActivity extends Activity {
     /** Opens the local assistant without attaching an account session. */
     private void openCodeAssistant() {
         try {
-            startActivity(new Intent(this, com.codehub.assistant.CodeAssistantAssistActivity.class));
+            Intent assistant = new Intent(this, com.codehub.assistant.CodeAssistantAssistActivity.class);
+            assistant.setAction(Intent.ACTION_ASSIST);
+            startActivity(assistant);
         } catch (Exception error) {
             android.util.Log.e("CodeHub", "No se pudo abrir Code Assistant", error);
             Toast.makeText(this, "Code Assistant no pudo iniciarse.", Toast.LENGTH_SHORT).show();

@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.service.voice.VoiceInteractionSession
@@ -27,10 +25,13 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private var phase = androidx.compose.runtime.mutableStateOf(AssistantPhase.READY)
     private var transcript = androidx.compose.runtime.mutableStateOf("")
     private var message = androidx.compose.runtime.mutableStateOf("")
-    private var recognizer: SpeechRecognizer? = null
+    private var speechInput: AssistantSpeechInput? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var remoteRecognitionAllowed = false
+    private var forceRemoteRecognition = false
+    private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
+    private val cloudFallbackAvailable = androidx.compose.runtime.mutableStateOf(false)
     private val routines = androidx.compose.runtime.mutableStateOf<List<AssistantRoutine>>(emptyList())
     private val screenshotState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -54,6 +55,8 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 CodeAssistantTheme {
                     AssistantPanel(
                         phase = phase.value,
+                        inputLevel = micLevel.floatValue,
+                        showCloudAction = cloudFallbackAvailable.value,
                         transcript = transcript.value,
                         message = message.value,
                         onTranscriptChange = { transcript.value = it },
@@ -102,11 +105,14 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        phase.value = AssistantPhase.READY
+        if (phase.value != AssistantPhase.LISTENING) startListening()
     }
 
     override fun onHide() {
-        stopListening()
+        speechInput?.stop()
+        speechInput = null
+        micLevel.floatValue = 0f
+        cloudFallbackAvailable.value = false
         phase.value = AssistantPhase.READY
         selectedScreenshot = null
         screenshotState.value = null
@@ -115,7 +121,8 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     override fun onDestroy() {
-        stopListening()
+        speechInput?.stop()
+        speechInput = null
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -158,6 +165,14 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     private fun startListening() {
+        if (phase.value == AssistantPhase.LISTENING) {
+            speechInput?.stop()
+            speechInput = null
+            micLevel.floatValue = 0f
+            phase.value = AssistantPhase.READY
+            message.value = "Escucha detenida. Puedes revisar o editar la orden."
+            return
+        }
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -172,69 +187,53 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             return
         }
 
-        val localAvailable = android.os.Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-        if (!localAvailable && !remoteRecognitionAllowed) {
+        val localAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val useOnDevice = localAvailable && !forceRemoteRecognition
+        if (!useOnDevice && !remoteRecognitionAllowed) {
             remoteRecognitionAllowed = true
-            phase.value = AssistantPhase.CONFIRMING
-            message.value = "El reconocimiento local no está disponible. Al tocar el micrófono otra vez, Android puede enviar el audio al proveedor de voz del sistema para transcribirlo."
-            return
+            if (!forceRemoteRecognition) {
+                phase.value = AssistantPhase.CONFIRMING
+                message.value = "El reconocimiento local no está disponible. Toca ‘Permitir y hablar’ para usar el proveedor de voz de Android; podría enviar el audio fuera del teléfono."
+                return
+            }
         }
 
-        stopListening()
-        recognizer = if (localAvailable) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        }.also { speechRecognizer ->
-            speechRecognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { phase.value = AssistantPhase.LISTENING }
-                override fun onBeginningOfSpeech() { phase.value = AssistantPhase.LISTENING }
-                override fun onRmsChanged(rmsdB: Float) = Unit
-                override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { phase.value = AssistantPhase.THINKING }
-                override fun onError(error: Int) {
-                    phase.value = AssistantPhase.ERROR
-                    message.value = "No pude reconocer la voz (código $error). Puedes escribir la orden."
-                    releaseRecognizer()
-                }
-                override fun onResults(results: Bundle?) {
-                    val result = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    transcript.value = result
+        forceRemoteRecognition = false
+        phase.value = AssistantPhase.LISTENING
+        message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz elegido en Android."
+        speechInput = AssistantSpeechInput(context, object : AssistantSpeechInput.Listener {
+            override fun onReady() { phase.value = AssistantPhase.LISTENING }
+            override fun onLevel(level: Float) { micLevel.floatValue = level }
+            override fun onPartial(text: String) { transcript.value = text }
+            override fun onLanguageRetry(language: String) {
+                message.value = "El proveedor rechazó el idioma anterior; reintentando en $language."
+            }
+            override fun onResult(text: String) {
+                speechInput = null
+                micLevel.floatValue = 0f
+                transcript.value = text
+                if (text.isNotBlank()) {
                     phase.value = AssistantPhase.THINKING
-                    if (result.isNotBlank()) executeCommand() else {
-                        phase.value = AssistantPhase.ERROR
-                        message.value = "No recibí una orden. Intenta de nuevo o escríbela."
-                    }
-                    releaseRecognizer()
+                    executeCommand()
+                } else {
+                    phase.value = AssistantPhase.ERROR
+                    message.value = "No recibí una orden clara. Intenta hablar después del tono o escribe la tarea."
                 }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { transcript.value = it }
+            }
+            override fun onError(code: Int, explanation: String) {
+                speechInput = null
+                micLevel.floatValue = 0f
+                if (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDevice) {
+                    forceRemoteRecognition = true
+                    remoteRecognitionAllowed = false
+                    phase.value = AssistantPhase.CONFIRMING
+                    message.value = "El reconocimiento sin conexión no incluye un paquete de español compatible. Toca ‘Permitir y hablar’ para probar el proveedor del teléfono; podría enviar audio a la nube."
+                } else {
+                    phase.value = AssistantPhase.ERROR
+                    message.value = explanation
                 }
-                override fun onEvent(eventType: Int, params: Bundle?) = Unit
-            })
-            phase.value = AssistantPhase.LISTENING
-            message.value = "Habla ahora. La transcripción aparece aquí."
-            speechRecognizer.startListening(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-GT")
-                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3),
-            )
-        }
-    }
-
-    private fun stopListening() {
-        recognizer?.let {
-            runCatching { it.cancel() }
-            runCatching { it.destroy() }
-        }
-        recognizer = null
-    }
-
-    private fun releaseRecognizer() {
-        recognizer?.let { runCatching { it.destroy() } }
-        recognizer = null
+            }
+        }).also { it.start(useOnDevice) }
     }
 
     private fun executeCommand() {
@@ -251,6 +250,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     private fun runCommand(command: AssistantCommand) {
+        cloudFallbackAvailable.value = false
         phase.value = AssistantPhase.THINKING
         when (command) {
             is AssistantCommand.OpenApp -> openApp(command.requestedName)
@@ -281,6 +281,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                         runCatching { OnDeviceAssistant.answer(prompt) }.getOrNull()
                     } else null
                     phase.value = if (local.isNullOrBlank()) AssistantPhase.ERROR else AssistantPhase.READY
+                    cloudFallbackAvailable.value = local.isNullOrBlank()
                     message.value = local ?: "Gemini Nano no está disponible. No envié la petición a la nube. Puedes enviarla con el botón de abajo."
                 }
             }
@@ -288,6 +289,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     private fun resolveCloud() {
+        cloudFallbackAvailable.value = false
         val request = transcript.value.trim()
         if (request.isBlank()) {
             phase.value = AssistantPhase.ERROR
@@ -397,6 +399,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 runCatching { OnDeviceAssistant.answer(prompt, image) }.getOrNull()
             } else null
             phase.value = if (result.isNullOrBlank()) AssistantPhase.ERROR else AssistantPhase.READY
+            cloudFallbackAvailable.value = result.isNullOrBlank()
             message.value = result ?: "Gemini Nano no está disponible en este dispositivo. No envié el texto ni la captura a la nube."
             selectedScreenshot = null
         }
