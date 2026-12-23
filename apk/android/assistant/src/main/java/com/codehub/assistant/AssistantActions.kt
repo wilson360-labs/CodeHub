@@ -27,8 +27,8 @@ internal sealed interface AssistantCommand {
 }
 
 internal object AssistantCommandParser {
-    private val openAppPattern = Regex("^(?:abre|abrir|open|launch)\\s+(.+)$", RegexOption.IGNORE_CASE)
-    private val dialPattern = Regex("^(?:llama|llamar|marca|marcar)\\s+(?:(?:a|al)\\s+)?(.+)$", RegexOption.IGNORE_CASE)
+    private val openAppPattern = Regex("^(?:por favor\\s+)?(?:abre|abrir|inicia|iniciar|lanza|ejecuta|open|launch)\\s+(?:(?:la|el)\\s+)?(?:(?:app|aplicación|aplicacion)(?:\\s+de)?\\s+)?(.+)$", RegexOption.IGNORE_CASE)
+    private val dialPattern = Regex("^(?:por favor\\s+)?(?:llama|llamar|marca|marcar|telefonea|telefonear)\\s+(?:(?:a|al)\\s+)?(.+)$", RegexOption.IGNORE_CASE)
     private val smsPattern = Regex("^(?:prepara|escribe|redacta)\\s+(?:un\\s+)?(?:sms|mensaje)\\s+(?:a\\s+)?(.+?)\\s+(?:diciendo|que diga)\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val timerPattern = Regex("^(?:pon|inicia|crea|programa)?\\s*(?:un\\s+)?temporizador\\s+(?:de\\s+)?(\\d+)\\s*(s|segundos?|m|minutos?|h|horas?)?(?:\\s+(?:para|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
     private val alarmPattern = Regex("^(?:pon|crea|programa)\\s+(?:una\\s+)?alarma\\s+(?:a\\s+)?(\\d{1,2})(?::(\\d{2}))?(?:\\s+(?:para|llamada|llamado)\\s+(.+))?$", RegexOption.IGNORE_CASE)
@@ -38,7 +38,7 @@ internal object AssistantCommandParser {
         .map { it.trim() }.filter { it.isNotBlank() }.take(12)
 
     fun parse(text: String): AssistantCommand {
-        val clean = text.trim().replace(Regex("\\s+"), " ")
+        val clean = text.trim().trimEnd('.', '!', '?').replace(Regex("^(?:oye|por favor)\\s+", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ")
         smsPattern.matchEntire(clean)?.let { return AssistantCommand.PrepareMessage(it.groupValues[1], it.groupValues[2]) }
         dialPattern.matchEntire(clean)?.let { return AssistantCommand.Dial(it.groupValues[1].trim().trim('"', '\'')) }
         openAppPattern.matchEntire(clean)?.let { return AssistantCommand.OpenApp(it.groupValues[1].trim().trim('"', '\'')) }
@@ -60,8 +60,8 @@ internal object AssistantCommandParser {
             lower.contains("linterna") || lower.contains("flashlight") -> AssistantCommand.FlashlightSettings
             lower.contains("wifi") || lower.contains("wi-fi") -> AssistantCommand.WifiSettings
             lower.contains("bluetooth") -> AssistantCommand.BluetoothSettings
-            lower.contains("sube el volumen") || lower == "volumen arriba" -> AssistantCommand.VolumeUp
-            lower.contains("baja el volumen") || lower == "volumen abajo" -> AssistantCommand.VolumeDown
+            lower.contains("sube el volumen") || lower.contains("sube volumen") || lower.contains("aumenta el volumen") || lower == "volumen arriba" -> AssistantCommand.VolumeUp
+            lower.contains("baja el volumen") || lower.contains("baja volumen") || lower.contains("disminuye el volumen") || lower == "volumen abajo" -> AssistantCommand.VolumeDown
             lower == "pausa" || lower == "reanuda" || lower.contains("reproduce") || lower.contains("pausa la música") -> AssistantCommand.PlayPause
             lower.startsWith("resume la pantalla") || lower.startsWith("explica la pantalla") || lower.startsWith("traduce la pantalla") -> AssistantCommand.ScreenHelp
             lower.startsWith("crea evento ") || lower.startsWith("añade evento ") -> AssistantCommand.CalendarEvent(clean.substringAfter(' ' , "").substringAfter(' ', ""))

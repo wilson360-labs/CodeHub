@@ -1,10 +1,12 @@
 package com.codehub.assistant
 
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.voice.VoiceInteractionService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 
 class CodeAssistantSettingsActivity : ComponentActivity() {
     private val status = mutableStateOf("")
+    private val offlineVoiceStatus = mutableStateOf("Comprueba qué paquetes locales de español anuncia Android.")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,12 +40,15 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     SettingsContent(
                         status = status.value,
+                        offlineVoiceStatus = offlineVoiceStatus.value,
                         onChoose = ::chooseAssistant,
                         onVoiceSettings = { openSettings(Settings.ACTION_VOICE_INPUT_SETTINGS) },
+                        onPrepareOfflineVoice = ::prepareOfflineVoice,
                     )
                 }
             }
         }
+        if (intent.getBooleanExtra(EXTRA_PREPARE_OFFLINE_VOICE, false)) prepareOfflineVoice()
     }
 
     override fun onResume() {
@@ -54,9 +60,18 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
         }
     }
 
-    private fun isAssistantSelected(): Boolean = Build.VERSION.SDK_INT >= 29 && runCatching {
-        getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+    private fun isAssistantSelected(): Boolean = runCatching {
+        val activeService = VoiceInteractionService.isActiveService(
+            this,
+            ComponentName(this, CodeAssistantVoiceInteractionService::class.java),
+        )
+        activeService || (Build.VERSION.SDK_INT >= 29 && getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT))
     }.getOrDefault(false)
+
+    private fun prepareOfflineVoice() {
+        offlineVoiceStatus.value = "Consultando el reconocedor local de Android…"
+        OfflineSpeechModels.prepare(this) { offlineVoiceStatus.value = it }
+    }
 
     private fun chooseAssistant() {
         if (Build.VERSION.SDK_INT >= 29) {
@@ -83,11 +98,20 @@ class CodeAssistantSettingsActivity : ComponentActivity() {
             .onFailure { status.value = "No pude abrir esa pantalla de Ajustes en este dispositivo." }
     }
 
-    private companion object { const val REQUEST_ASSISTANT_ROLE = 41 }
+    companion object {
+        const val EXTRA_PREPARE_OFFLINE_VOICE = "com.codehub.assistant.PREPARE_OFFLINE_VOICE"
+        private const val REQUEST_ASSISTANT_ROLE = 41
+    }
 }
 
 @Composable
-private fun SettingsContent(status: String, onChoose: () -> Unit, onVoiceSettings: () -> Unit) {
+private fun SettingsContent(
+    status: String,
+    offlineVoiceStatus: String,
+    onChoose: () -> Unit,
+    onVoiceSettings: () -> Unit,
+    onPrepareOfflineVoice: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Code Assistant", style = MaterialTheme.typography.headlineMedium)
         Text("Invócalo desde los gestos del teléfono. Al abrirse, empezará a escuchar después de que concedas el micrófono.")
@@ -99,6 +123,19 @@ private fun SettingsContent(status: String, onChoose: () -> Unit, onVoiceSetting
                 }
                 OutlinedButton(onClick = onVoiceSettings, modifier = Modifier.fillMaxWidth()) {
                     Text("Abrir selección de asistente y voz")
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Voz local sin Gemini Nano", style = MaterialTheme.typography.titleMedium)
+                Text("El reconocimiento de voz y las órdenes compatibles funcionan por separado de Gemini Nano. Code Assistant intenta usar el motor sin conexión del teléfono.")
+                Text(offlineVoiceStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = onPrepareOfflineVoice, modifier = Modifier.fillMaxWidth()) {
+                    Text("Comprobar o descargar español local")
+                }
+                OutlinedButton(onClick = onVoiceSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("Abrir ajustes del proveedor de voz")
                 }
             }
         }

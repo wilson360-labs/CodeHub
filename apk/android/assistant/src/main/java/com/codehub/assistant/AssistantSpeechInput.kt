@@ -84,6 +84,7 @@ internal class AssistantSpeechInput(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languages[languageIndex])
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDevice)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         runCatching { speech.startListening(intent) }
@@ -102,7 +103,7 @@ internal class AssistantSpeechInput(
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "El proveedor de voz no pudo conectarse. Comprueba la conexión o elige reconocimiento sin conexión."
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No detecté una frase clara. Habla después del tono o escribe la orden."
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "El servicio de voz ya está ocupado. Espera un momento y vuelve a intentarlo."
-        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "El servicio de voz se cerró. Vuelve a intentarlo o cambia el proveedor en Ajustes."
+        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "El servicio de voz se cerró antes de transcribir. Revisa que el proveedor esté habilitado y que el paquete Español sin conexión esté instalado; puedes hacerlo desde Ajustes de Code Assistant."
         else -> "El servicio de voz falló (código $code). Puedes escribir la orden o cambiar el proveedor en Ajustes."
     }
 }

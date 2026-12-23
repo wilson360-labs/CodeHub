@@ -86,6 +86,8 @@ internal fun AssistantPanel(
     onUseScreenCrop: (RectF) -> Unit = {},
     onUseCloud: () -> Unit = {},
     showCloudAction: Boolean = false,
+    showVoiceSetupAction: Boolean = false,
+    onPrepareOfflineVoice: () -> Unit = {},
 ) {
     var input by remember(transcript) { mutableStateOf(transcript) }
     val accent = Color(0xFF73D6A1)
@@ -180,6 +182,11 @@ internal fun AssistantPanel(
 
             if (message.isNotBlank()) {
                 Text(message, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .4f), RoundedCornerShape(14.dp)).padding(14.dp), fontSize = 14.sp)
+            }
+            if (showVoiceSetupAction) {
+                OutlinedButton(onClick = onPrepareOfflineVoice, modifier = Modifier.fillMaxWidth()) {
+                    Text("Preparar voz local en Ajustes")
+                }
             }
             if (phase == AssistantPhase.ERROR && showCloudAction) {
                 OutlinedButton(onClick = onUseCloud, modifier = Modifier.fillMaxWidth()) {

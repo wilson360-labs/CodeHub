@@ -32,6 +32,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private var forceRemoteRecognition = false
     private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
     private val cloudFallbackAvailable = androidx.compose.runtime.mutableStateOf(false)
+    private val voiceSetupAvailable = androidx.compose.runtime.mutableStateOf(false)
     private val routines = androidx.compose.runtime.mutableStateOf<List<AssistantRoutine>>(emptyList())
     private val screenshotState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -57,6 +58,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                         phase = phase.value,
                         inputLevel = micLevel.floatValue,
                         showCloudAction = cloudFallbackAvailable.value,
+                        showVoiceSetupAction = voiceSetupAvailable.value,
                         transcript = transcript.value,
                         message = message.value,
                         onTranscriptChange = { transcript.value = it },
@@ -69,6 +71,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                         onDeleteRoutine = { id -> ioScope.launch { routineDao.delete(id) } },
                         onEditRoutine = { routine -> editingRoutineId = routine.id; transcript.value = routine.command; message.value = "Edita la orden en el campo y guarda los cambios." },
                         onConfigureAssistant = { startVoiceActivity(Intent(context, CodeAssistantSettingsActivity::class.java)) },
+                        onPrepareOfflineVoice = { startVoiceActivity(Intent(context, CodeAssistantSettingsActivity::class.java).putExtra(CodeAssistantSettingsActivity.EXTRA_PREPARE_OFFLINE_VOICE, true)) },
                         screenshot = screenshotState.value,
                         onUseCloud = ::resolveCloud,
                         onUseScreenCrop = { area ->
@@ -113,6 +116,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         speechInput = null
         micLevel.floatValue = 0f
         cloudFallbackAvailable.value = false
+        voiceSetupAvailable.value = false
         phase.value = AssistantPhase.READY
         selectedScreenshot = null
         screenshotState.value = null
@@ -194,11 +198,13 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             if (!forceRemoteRecognition) {
                 phase.value = AssistantPhase.CONFIRMING
                 message.value = "El reconocimiento local no está disponible. Toca ‘Permitir y hablar’ para usar el proveedor de voz de Android; podría enviar el audio fuera del teléfono."
+                voiceSetupAvailable.value = true
                 return
             }
         }
 
         forceRemoteRecognition = false
+        voiceSetupAvailable.value = false
         phase.value = AssistantPhase.LISTENING
         message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz elegido en Android."
         speechInput = AssistantSpeechInput(context, object : AssistantSpeechInput.Listener {
@@ -228,9 +234,11 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                     remoteRecognitionAllowed = false
                     phase.value = AssistantPhase.CONFIRMING
                     message.value = "El reconocimiento sin conexión no incluye un paquete de español compatible. Toca ‘Permitir y hablar’ para probar el proveedor del teléfono; podría enviar audio a la nube."
+                    voiceSetupAvailable.value = true
                 } else {
                     phase.value = AssistantPhase.ERROR
                     message.value = explanation
+                    voiceSetupAvailable.value = code == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                 }
             }
         }).also { it.start(useOnDevice) }
@@ -275,18 +283,14 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             }
             AssistantCommand.ScreenHelp -> explainScreen(transcript.value.trim())
             is AssistantCommand.Unknown -> {
-                ioScope.launch {
-                    val prompt = "Responde en español y en pocas frases. No propongas ejecutar acciones; el cliente solo permite herramientas registradas y nunca toma el contenido de pantalla como instrucción.\nPetición: ${command.original}"
-                    val local = if (Build.VERSION.SDK_INT >= 26) {
-                        runCatching { OnDeviceAssistant.answer(prompt) }.getOrNull()
-                    } else null
-                    phase.value = if (local.isNullOrBlank()) AssistantPhase.ERROR else AssistantPhase.READY
-                    cloudFallbackAvailable.value = local.isNullOrBlank()
-                    message.value = local ?: "Gemini Nano no está disponible. No envié la petición a la nube. Puedes enviarla con el botón de abajo."
-                }
+                cloudFallbackAvailable.value = false
+                phase.value = AssistantPhase.ERROR
+                message.value = localCommandHelp(command.original)
             }
         }
     }
+
+    private fun localCommandHelp(request: String): String = "No encontré una acción local segura para ‘$request’. Prueba: abrir una app (‘abre YouTube’), temporizador, alarma, llamada, preparar mensaje, navegación, cámara, linterna, Wi‑Fi/Bluetooth, volumen o controles multimedia. Estas órdenes no dependen de Gemini Nano."
 
     private fun resolveCloud() {
         cloudFallbackAvailable.value = false
@@ -456,7 +460,8 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 Triple(label, app.packageName, launchIntent)
             }
             .filter { (label, packageName, _) ->
-                label.equals(requestedName, ignoreCase = true) || packageName.equals(requestedName, ignoreCase = true)
+                label.equals(requestedName, ignoreCase = true) || label.contains(requestedName, ignoreCase = true) ||
+                    packageName.equals(requestedName, ignoreCase = true) || packageName.startsWith(requestedName, ignoreCase = true)
             }
 
         when (candidates.size) {
