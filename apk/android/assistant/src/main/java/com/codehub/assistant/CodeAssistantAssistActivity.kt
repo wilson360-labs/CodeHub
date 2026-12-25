@@ -1,4 +1,4 @@
-﻿package com.codehub.assistant
+package com.codehub.assistant
 
 import android.Manifest
 import android.content.Intent
@@ -14,6 +14,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** ACTION_ASSIST fallback used by Android variants that route assist through an activity. */
 class CodeAssistantAssistActivity : ComponentActivity() {
@@ -216,6 +219,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             AssistantCommand.AutoBrightness -> runCatching { android.provider.Settings.System.putInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC); phase.value=AssistantPhase.READY; message.value="Brillo automático activado."; speak(message.value) }.onFailure { runExternal(AssistantIntentFactory.displaySettings(),"Abriendo pantalla.") }
             is AssistantCommand.SetDarkMode -> runExternal(AssistantIntentFactory.darkModeSettings(), if (command.enabled) "Abriendo ajustes para modo oscuro." else "Abriendo ajustes para desactivar modo oscuro.")
             is AssistantCommand.SetBatterySaver -> runExternal(AssistantIntentFactory.batterySaverSettings(), "Abriendo ahorro de batería.")
+            AssistantCommand.StopListening -> { phase.value=AssistantPhase.READY; message.value="Listo."; speak(message.value) }
             AssistantCommand.LockScreen, AssistantCommand.Screenshot, AssistantCommand.CleanRam -> { phase.value=AssistantPhase.READY; message.value="Esta acción requiere servicio del sistema/accesibilidad; úsala desde la sesión de asistente."; speak(message.value) }
             AssistantCommand.PlayPause, AssistantCommand.MediaNext, AssistantCommand.MediaPrevious -> mediaCommand(command)
             else -> { phase.value=AssistantPhase.ERROR; message.value="Acción no disponible en este modo." }
@@ -223,7 +227,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     }
 
     private fun openPanel(tool: String, fallback: Intent, label: String) {
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+        CoroutineScope(Dispatchers.Main).launch {
             val result = AssistantToolExecutor.cascade(AssistantToolCall(tool, org.json.JSONObject())) {
                 if (runCatching { startActivity(fallback); true }.getOrDefault(false)) AssistantExecutionResult(true, "Abriendo " + label + ".")
                 else AssistantExecutionResult(false, "No pude abrir " + label + ".")

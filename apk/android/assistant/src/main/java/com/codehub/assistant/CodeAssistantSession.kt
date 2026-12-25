@@ -440,7 +440,11 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                 val result = AssistantTorchController.set(context, command.enabled)
                 if (!result.success && result.message.startsWith("Falta permiso")) {
                     startExternal(Intent(context, CodeAssistantTorchActivity::class.java).putExtra(CodeAssistantTorchActivity.EXTRA_TORCH_STATE, command.enabled), "Android necesita permiso de cámara para cambiar la linterna.")
+                } else {
+                    phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+                    message.value = result.message
                 }
+            }
             AssistantCommand.ToggleTorch -> {
                 val result = AssistantTorchController.toggle(context)
                 if (!result.success && result.message.startsWith("Falta permiso")) {
@@ -458,10 +462,6 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             is AssistantCommand.SetLocation -> toggleConnectivity("location", command.enabled, AssistantIntentFactory.locationSettings())
             is AssistantCommand.SetNfc -> toggleConnectivity("nfc", command.enabled, AssistantIntentFactory.nfcSettings())
             is AssistantCommand.SendWhatsApp -> startExternal(AssistantIntentFactory.whatsapp(command.target, command.body), "Abriendo WhatsApp para " + command.target + ".")
-                    phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
-                    message.value = result.message
-                }
-            }
             AssistantCommand.VolumeUp -> adjustVolume(true)
             AssistantCommand.VolumeDown -> adjustVolume(false)
             is AssistantCommand.SetVolume -> executeTool(AssistantToolCall("set_volume", org.json.JSONObject().put("percent", command.percent)))
