@@ -151,6 +151,17 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         handsFreeActive = true
         speechRetryCount = 0
         systemStatus.value = AssistantSystemStatus.inspect(context)
+        // Use VoiceInteractionSession.startAssistantActivity to avoid BAL on Android 12-17.
+        runCatching {
+            startAssistantActivity(
+                Intent(context, CodeAssistantAssistActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(CodeAssistantAssistActivity.EXTRA_AUTO_START_HANDS_FREE, true)
+            )
+        }.onSuccess {
+            hide()
+            return
+        }
         if (phase.value != AssistantPhase.LISTENING) startListening()
     }
 
@@ -363,6 +374,13 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             return
         }
         val command = AssistantCommandParser.parse(raw)
+        if (command == AssistantCommand.StopListening) {
+            handsFreeActive = false
+            phase.value = AssistantPhase.READY
+            message.value = "Listo. Cuando me necesites, mantén presionado el botón de encendido o inicio."
+            speakResponse(message.value, continueListening = false)
+            return
+        }
         runCommand(command)
         if (message.value.isNotBlank()) conversation.add(raw, message.value)
         if (command !is AssistantCommand.Dial && command !is AssistantCommand.SendSms &&
@@ -421,8 +439,25 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             is AssistantCommand.SetTorch -> {
                 val result = AssistantTorchController.set(context, command.enabled)
                 if (!result.success && result.message.startsWith("Falta permiso")) {
-                    startExternal(Intent(context, CodeAssistantTorchActivity::class.java).putExtra(CodeAssistantTorchActivity.EXTRA_AUTO_TORCH, command.enabled), "Android necesita permiso de cámara para cambiar la linterna.")
+                    startExternal(Intent(context, CodeAssistantTorchActivity::class.java).putExtra(CodeAssistantTorchActivity.EXTRA_TORCH_STATE, command.enabled), "Android necesita permiso de cámara para cambiar la linterna.")
+                }
+            AssistantCommand.ToggleTorch -> {
+                val result = AssistantTorchController.toggle(context)
+                if (!result.success && result.message.startsWith("Falta permiso")) {
+                    startExternal(Intent(context, CodeAssistantTorchActivity::class.java), "Android necesita permiso de cámara para alternar la linterna.")
                 } else {
+                    phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+                    message.value = result.message
+                }
+            }
+            is AssistantCommand.SetWifi -> toggleConnectivity("wifi", command.enabled, AssistantIntentFactory.wifiSettings())
+            is AssistantCommand.SetBluetooth -> toggleConnectivity("bluetooth", command.enabled, AssistantIntentFactory.bluetoothSettings())
+            is AssistantCommand.SetMobileData -> toggleConnectivity("mobile_data", command.enabled, AssistantIntentFactory.mobileDataSettings())
+            is AssistantCommand.SetAirplaneMode -> toggleConnectivity("airplane", command.enabled, AssistantIntentFactory.airplaneSettings())
+            is AssistantCommand.SetHotspot -> toggleConnectivity("hotspot", command.enabled, AssistantIntentFactory.hotspotSettings())
+            is AssistantCommand.SetLocation -> toggleConnectivity("location", command.enabled, AssistantIntentFactory.locationSettings())
+            is AssistantCommand.SetNfc -> toggleConnectivity("nfc", command.enabled, AssistantIntentFactory.nfcSettings())
+            is AssistantCommand.SendWhatsApp -> startExternal(AssistantIntentFactory.whatsapp(command.target, command.body), "Abriendo WhatsApp para " + command.target + ".")
                     phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
                     message.value = result.message
                 }
@@ -430,18 +465,30 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             AssistantCommand.VolumeUp -> adjustVolume(true)
             AssistantCommand.VolumeDown -> adjustVolume(false)
             is AssistantCommand.SetVolume -> executeTool(AssistantToolCall("set_volume", org.json.JSONObject().put("percent", command.percent)))
+            AssistantCommand.MuteVolume -> { val audio = context.getSystemService(android.media.AudioManager::class.java); audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0); phase.value = AssistantPhase.READY; message.value = "Volumen silenciado." }
+            AssistantCommand.VibrateMode -> { val audio = context.getSystemService(android.media.AudioManager::class.java); audio.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE; phase.value = AssistantPhase.READY; message.value = "Modo vibración activado." }
+            AssistantCommand.SoundMode -> { val audio = context.getSystemService(android.media.AudioManager::class.java); audio.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL; phase.value = AssistantPhase.READY; message.value = "Modo sonido activado." }
             is AssistantCommand.SetBrightness -> executeTool(AssistantToolCall("set_brightness", org.json.JSONObject().put("value", (command.percent * 255 / 100))))
+            AssistantCommand.BrightnessUp -> adjustBrightness(+25)
+            AssistantCommand.BrightnessDown -> adjustBrightness(-25)
+            AssistantCommand.AutoBrightness -> runCatching { android.provider.Settings.System.putInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC); phase.value = AssistantPhase.READY; message.value = "Brillo automático activado." }.onFailure { phase.value = AssistantPhase.ERROR; message.value = "No pude activar brillo automático: falta permiso de modificar ajustes." }
+            is AssistantCommand.SetDarkMode -> startExternal(AssistantIntentFactory.darkModeSettings(), if (command.enabled) "Abriendo ajustes para activar modo oscuro." else "Abriendo ajustes para desactivar modo oscuro.")
+            is AssistantCommand.SetBatterySaver -> startExternal(AssistantIntentFactory.batterySaverSettings(), if (command.enabled) "Abriendo ahorro de batería para activarlo." else "Abriendo ahorro de batería para desactivarlo.")
+            AssistantCommand.LockScreen -> { phase.value = AssistantPhase.READY; message.value = "No puedo bloquear la pantalla directamente sin privilegio del sistema; usa el botón de encendido." }
+            AssistantCommand.Screenshot -> { phase.value = AssistantPhase.READY; message.value = "Captura de pantalla: usa el gesto/panel del sistema." }
+            AssistantCommand.CleanRam -> { phase.value = AssistantPhase.READY; message.value = "Limpieza solicitada. Si CodeService/:codesu está activo se usará; de lo contrario cierra apps desde Recientes." }
             is AssistantCommand.SearchCodeStream -> executeTool(AssistantToolCall("codestream_search", org.json.JSONObject().put("query", command.query)))
             is AssistantCommand.UiClick -> executeTool(AssistantToolCall("ui_click", org.json.JSONObject().put("target", command.target)))
             is AssistantCommand.UiSetText -> executeTool(AssistantToolCall("ui_set_text", org.json.JSONObject().put("text", command.text)))
             is AssistantCommand.UiScroll -> executeTool(AssistantToolCall("ui_scroll", org.json.JSONObject().put("direction", command.direction)))
             AssistantCommand.UiBack -> executeTool(AssistantToolCall("ui_back", org.json.JSONObject()))
             AssistantCommand.UiHome -> executeTool(AssistantToolCall("ui_home", org.json.JSONObject()))
-            AssistantCommand.PlayPause -> {
-                dispatchMediaToggle()
-            }
-            AssistantCommand.MediaNext -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Envié siguiente pista al control multimedia activo.")
-            AssistantCommand.MediaPrevious -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Envié pista anterior al control multimedia activo.")
+            AssistantCommand.PlayPause -> { dispatchMediaToggle() }
+            AssistantCommand.MediaNext -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Siguiente pista.")
+            AssistantCommand.MediaPrevious -> dispatchMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Pista anterior.")
+            AssistantCommand.CurrentTime -> showLocalInfo(AssistantCommand.CurrentTime)
+            AssistantCommand.CurrentDate -> showLocalInfo(AssistantCommand.CurrentDate)
+            AssistantCommand.BatteryStatus -> showLocalInfo(AssistantCommand.BatteryStatus)
             AssistantCommand.ScreenHelp -> explainScreen(transcript.value.trim())
             is AssistantCommand.Unknown -> {
                 cloudFallbackAvailable.value = false
@@ -548,6 +595,63 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             startVoiceActivity(intent)
         }.onSuccess { phase.value = AssistantPhase.READY; message.value = success }
             .onFailure { phase.value = AssistantPhase.ERROR; message.value = "Android no tiene una app compatible o bloqueó esta acción. No se ejecutó." }
+    }
+
+    private fun toggleConnectivity(kind: String, enabled: Boolean, fallback: Intent) {
+        ioScope.launch {
+            // Try registered panel tool first (gateway may apply real toggle), then system panel/intent.
+            val panelTool = when (kind) {
+                "wifi" -> "open_wifi_panel"
+                "bluetooth" -> "open_bluetooth_panel"
+                else -> null
+            }
+            val result = if (panelTool != null) {
+                AssistantToolExecutor.cascade(AssistantToolCall(panelTool, org.json.JSONObject())) {
+                    if (runCatching { startVoiceActivity(fallback); true }.getOrDefault(false)) AssistantExecutionResult(true, "Abrí controles de " + kind + ".")
+                    else AssistantExecutionResult(false, "Android no abrió controles de " + kind + ".")
+                }
+            } else {
+                if (runCatching { startVoiceActivity(fallback); true }.getOrDefault(false)) AssistantExecutionResult(true, "Abrí ajustes de " + kind + ".")
+                else AssistantExecutionResult(false, "Android no abrió ajustes de " + kind + ".")
+            }
+            val verb = if (enabled) "activarlo" else "desactivarlo"
+            val msg = if (result.success) result.message + " Puedes " + verb + " desde ahí." else result.message
+            phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+            message.value = msg
+            speakResponse(msg, continueListening = handsFreeActive)
+        }
+    }
+
+    private fun adjustBrightness(delta: Int) {
+        runCatching {
+            val resolver = context.contentResolver
+            val current = android.provider.Settings.System.getInt(resolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
+            val next = (current + delta).coerceIn(0, 255)
+            android.provider.Settings.System.putInt(resolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            android.provider.Settings.System.putInt(resolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, next)
+            phase.value = AssistantPhase.READY
+            message.value = "Brillo " + ((next * 100) / 255) + "%."
+        }.onFailure {
+            phase.value = AssistantPhase.ERROR
+            message.value = "No pude cambiar brillo: falta permiso de modificar ajustes."
+        }
+    }
+
+    private fun showLocalInfo(command: AssistantCommand) {
+        val now = java.util.Calendar.getInstance()
+        message.value = when (command) {
+            AssistantCommand.CurrentTime -> "Son las " + android.text.format.DateFormat.format("HH:mm", now) + "."
+            AssistantCommand.CurrentDate -> "Hoy es " + android.text.format.DateFormat.format("EEEE d 'de' MMMM 'de' yyyy", now) + "."
+            AssistantCommand.BatteryStatus -> {
+                val bm = context.getSystemService(android.os.BatteryManager::class.java)
+                val pct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                val intent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val temp = ((intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1) / 10f)
+                if (pct >= 0) "Batería " + pct + "%" + (if (temp > 0) ", temperatura " + String.format("%.1f", temp) + "°C" else "") + "." else "No pude leer la batería."
+            }
+            else -> ""
+        }
+        phase.value = AssistantPhase.READY
     }
 
     private fun adjustVolume(up: Boolean) {

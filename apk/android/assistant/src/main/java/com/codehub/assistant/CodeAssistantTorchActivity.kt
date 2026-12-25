@@ -1,4 +1,4 @@
-package com.codehub.assistant
+﻿package com.codehub.assistant
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -26,15 +26,28 @@ import androidx.core.content.ContextCompat
 class CodeAssistantTorchActivity : ComponentActivity() {
     private val status = mutableStateOf("Linterna apagada")
     private var cameraId: String? = null
-    private var autoTorch: Boolean? = null
-    private var preserveTorchOnDestroy = false
+    private var requestedState: Boolean? = null
     private val requestCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) findCamera() else status.value = "Sin permiso de cámara. No se activó la linterna."
+        if (granted) findCamera() else {
+            status.value = "Sin permiso de cámara. No se cambió la linterna."
+            finishAfterDelay()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_AUTO_TORCH)) autoTorch = intent.getBooleanExtra(EXTRA_AUTO_TORCH, false)
+        requestedState = when {
+            intent.hasExtra(EXTRA_TORCH_STATE) -> intent.getBooleanExtra(EXTRA_TORCH_STATE, false)
+            intent.hasExtra(EXTRA_AUTO_TORCH) -> intent.getBooleanExtra(EXTRA_AUTO_TORCH, false)
+            else -> null
+        }
+        val auto = requestedState != null
+        if (auto) {
+            // Headless path: apply and exit quickly.
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) findCamera()
+            else requestCamera.launch(Manifest.permission.CAMERA)
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) findCamera()
         else requestCamera.launch(Manifest.permission.CAMERA)
         setContent {
@@ -45,7 +58,7 @@ class CodeAssistantTorchActivity : ComponentActivity() {
                         Text(status.value)
                         Button(onClick = { setTorch(true) }, modifier = Modifier.fillMaxWidth()) { Text("Encender") }
                         OutlinedButton(onClick = { setTorch(false) }, modifier = Modifier.fillMaxWidth()) { Text("Apagar") }
-                        OutlinedButton(onClick = { setTorch(false); finish() }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar") }
+                        OutlinedButton(onClick = { finish() }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar") }
                     }
                 }
             }
@@ -56,20 +69,25 @@ class CodeAssistantTorchActivity : ComponentActivity() {
         runCatching {
             val manager = getSystemService(CameraManager::class.java)
             cameraId = manager.cameraIdList.firstOrNull { id ->
+                val chars = manager.getCameraCharacteristics(id)
+                chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                    (chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK ||
+                        chars.get(CameraCharacteristics.LENS_FACING) == null)
+            } ?: manager.cameraIdList.firstOrNull { id ->
                 manager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             }
-            status.value = if (cameraId == null) "Este dispositivo no informa una linterna compatible." else "Lista. Enciéndela o apágala manualmente."
-            autoTorch?.let { desired ->
-                val id = cameraId
-                if (id != null) {
-                    manager.setTorchMode(id, desired)
-                    status.value = if (desired) "Android aceptó encender la linterna." else "Android aceptó apagar la linterna."
-                    preserveTorchOnDestroy = true
-                    autoTorch = null
-                    android.os.Handler(mainLooper).postDelayed({ finish() }, 250L)
-                }
+            status.value = if (cameraId == null) "Este dispositivo no informa una linterna compatible." else "Linterna lista."
+            val desired = requestedState
+            if (desired != null && cameraId != null) {
+                manager.setTorchMode(cameraId!!, desired)
+                status.value = if (desired) "Android aceptó encender la linterna." else "Android aceptó apagar la linterna."
+                requestedState = null
+                finishAfterDelay()
             }
-        }.onFailure { status.value = "Android no permitió consultar la linterna." }
+        }.onFailure {
+            status.value = "Android no permitió consultar/cambiar la linterna."
+            if (requestedState != null) finishAfterDelay()
+        }
     }
 
     private fun setTorch(enabled: Boolean) {
@@ -79,7 +97,12 @@ class CodeAssistantTorchActivity : ComponentActivity() {
             .onFailure { status.value = "Android no pudo cambiar la linterna." }
     }
 
-    override fun onDestroy() { if (!preserveTorchOnDestroy) setTorch(false); super.onDestroy() }
+    private fun finishAfterDelay() {
+        android.os.Handler(mainLooper).postDelayed({ if (!isFinishing) finish() }, 250L)
+    }
 
-    companion object { const val EXTRA_AUTO_TORCH = "com.codehub.assistant.torch_enabled" }
+    companion object {
+        const val EXTRA_TORCH_STATE = "com.codehub.assistant.torch_state"
+        const val EXTRA_AUTO_TORCH = "com.codehub.assistant.torch_enabled" // compat
+    }
 }
