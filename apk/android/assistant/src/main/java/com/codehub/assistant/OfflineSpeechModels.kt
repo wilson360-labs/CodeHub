@@ -1,4 +1,4 @@
-﻿package com.codehub.assistant
+package com.codehub.assistant
 
 import android.content.ComponentName
 import android.content.Context
@@ -51,8 +51,7 @@ internal object OfflineSpeechModels {
         return runCatching {
             when {
                 preferOnDevice && Build.VERSION.SDK_INT >= 31 -> {
-                    if (component != null && Build.VERSION.SDK_INT >= 33) SpeechRecognizer.createOnDeviceSpeechRecognizer(context, component)
-                    else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 }
                 component != null -> SpeechRecognizer.createSpeechRecognizer(context, component)
                 else -> SpeechRecognizer.createSpeechRecognizer(context)
@@ -78,8 +77,7 @@ internal object OfflineSpeechModels {
             return
         }
         val recognizer = runCatching {
-            if (component != null) SpeechRecognizer.createOnDeviceSpeechRecognizer(context, component)
-            else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         }.getOrElse {
             callback(OfflineSpeechSupport(component, emptyList(), emptyList(), emptyList(), null, false, false,
                 "No pude abrir el reconocedor local${component?.let { " (${it.packageName})" } ?: ""}. Revisa el servicio de voz."))
@@ -152,8 +150,7 @@ internal object OfflineSpeechModels {
                 return@checkOfflineLanguageSupport
             }
             val recognizer = runCatching {
-                if (support.component != null) SpeechRecognizer.createOnDeviceSpeechRecognizer(context, support.component)
-                else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             }.getOrElse {
                 report("No pude abrir el reconocedor local para descargar idioma.")
                 return@checkOfflineLanguageSupport

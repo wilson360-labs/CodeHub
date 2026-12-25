@@ -490,6 +490,12 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             AssistantCommand.CurrentDate -> showLocalInfo(AssistantCommand.CurrentDate)
             AssistantCommand.BatteryStatus -> showLocalInfo(AssistantCommand.BatteryStatus)
             AssistantCommand.ScreenHelp -> explainScreen(transcript.value.trim())
+            AssistantCommand.StopListening -> {
+                handsFreeActive = false
+                routineSteps = emptyList()
+                phase.value = AssistantPhase.READY
+                message.value = "Listo."
+            }
             is AssistantCommand.Unknown -> {
                 cloudFallbackAvailable.value = false
                 phase.value = AssistantPhase.ERROR
