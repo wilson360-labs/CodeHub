@@ -67,54 +67,100 @@ jobs:
         id: routes
         run: |
           BASE="https://codehub-98s6.onrender.com"
-          FAILS=""
+          ROUTE_FAILS=""
+          INFRA_WARNS=""
 
           check() {
             local path="$1" method="$2" expect="$3" body="${4:-}"
-            local status
-            if [ "$method" = "POST" ]; then
-              status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
-                -X POST -H "Content-Type: application/json" -d "$body" "$BASE$path")
-            else
-              status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$BASE$path")
-            fi
-            echo "$method $path -> $status (esperado: $expect)"
-            # $expect es una lista de codigos validos separados por '|'
-            if ! echo "$status" | grep -qE "^($expect)$"; then
-              FAILS="$FAILS\n- $method $path devolvio $status (esperado $expect)"
-            fi
+            local status body_out
+            for attempt in 1 2 3; do
+              if [ "$method" = "POST" ]; then
+                body_out=$(mktemp)
+                status=$(curl -s -o "$body_out" -w "%{http_code}" --max-time 60 \
+                  -X POST -H "Content-Type: application/json" -d "$body" "$BASE$path" || true)
+              else
+                body_out=$(mktemp)
+                status=$(curl -s -o "$body_out" -w "%{http_code}" --max-time 60 "$BASE$path" || true)
+              fi
+              [[ "$status" =~ ^[0-9]{3}$ ]] || status="000"
+              echo "$method $path -> $status (esperado: $expect, intento $attempt)"
+
+              # $expect es una lista de codigos validos separados por '|'
+              if echo "$status" | grep -qE "^($expect)$"; then
+                rm -f "$body_out"
+                return 0
+              fi
+
+              # 503 de Render (servicio suspendido/pausado por el dueño, o sin instancia)
+              # y 000 (timeout en cold start free tier) ocurren ANTES de Express:
+              # NUNCA son un problema de orden de rutas en server.js.
+              if [ "$status" = "503" ] || [ "$status" = "000" ]; then
+                if grep -qi "suspended by its owner" "$body_out"; then
+                  echo "::notice::$path: Render devuelve 503 'suspended by its owner' (infraestructura suspendida, no Express)."
+                  rm -f "$body_out"
+                  INFRA_WARNS="$INFRA_WARNS\n- $method $path -> 503 Render suspendido por el dueño (no es rutas rotas)"
+                  return 1
+                fi
+                rm -f "$body_out"
+                if [ "$attempt" -lt 3 ]; then
+                  sleep 25
+                  continue
+                fi
+                INFRA_WARNS="$INFRA_WARNS\n- $method $path -> $status tras 3 intentos (Render caído/sin instancia o cold start timeout, no llega a Express)"
+                return 1
+              fi
+
+              rm -f "$body_out"
+              # 404 (o 5xx/2xx inesperados de Express) si indican ruta rota.
+              ROUTE_FAILS="$ROUTE_FAILS\n- $method $path devolvio $status (esperado $expect)"
+              return 1
+            done
           }
 
           # 200 = ruta viva. Para POST con body invalido, 400 tambien
           # confirma que la ruta existe (paso la validacion de Express
           # antes de fallar por falta de "message") sin gastar tokens
           # de LLM. 404 en cualquiera de estas = ruta rota/mal ordenada.
-          check "/api/health"        GET  "200"
-          check "/api/chat"          POST "400|401" "{}"
-          check "/api/chat/stream"   POST "400|401" "{}"
-          check "/api/apps"          GET  "200"
-          check "/api/releases"      GET  "200"
+          check "/api/health"        GET  "200" || true
+          check "/api/chat"          POST "400|401" "{}" || true
+          check "/api/chat/stream"   POST "400|401" "{}" || true
+          check "/api/apps"          GET  "200" || true
+          check "/api/releases"      GET  "200" || true
 
-          if [ -n "$FAILS" ]; then
-            echo -e "RUTAS ROTAS:$FAILS"
-            echo "fails<<EOF" >> "$GITHUB_OUTPUT"
-            echo -e "$FAILS" >> "$GITHUB_OUTPUT"
-            echo "EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "fails<<EOF"
+            echo -e "$ROUTE_FAILS"
+            echo "EOF"
+            echo "infra<<EOF"
+            echo -e "$INFRA_WARNS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          if [ -n "$ROUTE_FAILS" ]; then
+            echo -e "RUTAS ROTAS:$ROUTE_FAILS"
             exit 1
           fi
-          echo "Todas las rutas criticas responden OK"
+          if [ -n "$INFRA_WARNS" ]; then
+            echo "::warning::Backend Render no disponible (infraestructura, no rutas):$INFRA_WARNS"
+            {
+              echo "### ⚠️ Smoke test backend omitido por infraestructura (no por rutas)"
+              echo -e "$INFRA_WARNS"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Todas las rutas criticas responden OK"
+          fi
 
-      - name: Avisar por Telegram si algo se rompio
-        if: failure()
+      - name: Avisar por Telegram si hay rutas rotas reales
+        if: failure() && steps.routes.outputs.fails != ''
         env:
           TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          MSG="🔴 *CodeHub — Deploy con rutas rotas*
+          MSG="🔴 *CodeHub — Rutas de API rotas (Express)*
           Commit: \`${{ github.sha }}\`
           ${{ steps.routes.outputs.fails }}
 
-          Revisa el orden de rutas en server.js (una ruta despues del 404 catch-all queda inalcanzable)."
+          404 u otro codigo devuelto por Express. Revisa el orden de rutas en server.js."
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
             -d chat_id="${TELEGRAM_CHAT_ID}" \
             -d parse_mode="Markdown" \
