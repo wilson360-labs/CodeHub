@@ -822,14 +822,14 @@ document.querySelectorAll('.module').forEach(mod => {
   fetch("https://api.ipify.org?format=json")
     .then(function(r){ return r.json(); })
     .then(function(d){
-      return fetch("https://codehub-98s6.onrender.com/api/visit", {
+      return fetch("https://codehub-backend.tail3316ae.ts.net/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ page: location.pathname, ip: d.ip }),
       });
     })
     .catch(function(){
-      fetch("https://codehub-98s6.onrender.com/api/visit", {
+      fetch("https://codehub-backend.tail3316ae.ts.net/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ page: location.pathname }),

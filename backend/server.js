@@ -1405,7 +1405,7 @@ function tgFilePath(lk) {
 }
 function sanitizePublicLink(lk, appId, slot) {
   if (!tgFilePath(lk)) return lk;
-  const base = process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com';
+  const base = process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net';
   return `${base}/api/tgfile/${encodeURIComponent(appId)}${slot === 'plugin' ? '?slot=plugin' : ''}`;
 }
 const tgBurst = new Map(); // type -> { count, timer }
@@ -2788,7 +2788,7 @@ app.post('/api/admin/quake-test-single', requireAdmin, async (req, res) => {
 // Info WebSocket para el frontend
 app.get('/api/ws-info', (_, res) => res.json({
   clients: wsClients.size,
-  url: process.env.WS_URL || 'wss://codehub-98s6.onrender.com/ws',
+  url: process.env.WS_URL || 'wss://codehub-backend.tail3316ae.ts.net/ws',
 }));
 
 // Apps públicas (con caché 5 min)
@@ -2799,7 +2799,7 @@ app.get('/api/apps', async (_, res) => {
     if (cached) { res.set('X-Cache', 'HIT'); return res.json(cached); }
 
     const apps = await App.find({}).sort({ createdAt: 1 }).lean();
-    const base  = process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com';
+    const base  = process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net';
     const mapped = apps.map(a => ({
       appId:        a.appId,
       nombre:       a.nombre,
@@ -2852,7 +2852,7 @@ app.get('/api/apps/:appId/download', async (req, res) => {
       } catch {}
     }
     if (!target) return res.status(404).json({ error: 'Binario no disponible' });
-    const base = process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com';
+    const base = process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net';
     const tgPath = tgFilePath(target);
     if (tgPath) {
       return res.redirect(302, `${base}/api/tgfile/${encodeURIComponent(appDoc.appId)}${slot === 'plugin' ? '?slot=plugin' : ''}`);
@@ -2931,7 +2931,7 @@ app.post('/api/app-updates', async (req, res) => {
       }
       const comparison = compareAppReleaseVersions(latestVersion, app.version);
       if (comparison == null) return { appId: app.appId, currentVersion: app.version, latestVersion, hasUpdate: false, checked: false, error: 'unsupported_version_format' };
-      const downloadUrl = `${(process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com').replace(/\/+$/, '')}/api/apps/${encodeURIComponent(app.appId)}/download`;
+      const downloadUrl = `${(process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net').replace(/\/+$/, '')}/api/apps/${encodeURIComponent(app.appId)}/download`;
       return {
         appId: app.appId,
         currentVersion: app.version,
@@ -3786,7 +3786,7 @@ app.post('/api/admin/apps/:appId/upload-from-telegram', requireAdmin, async (req
 
     const isPlugin = slot === 'plugin';
     const tgFp = fData.result.file_path;
-    const publicDl = `${process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com'}/api/tgfile/${encodeURIComponent(appId)}${isPlugin ? '?slot=plugin' : ''}`;
+    const publicDl = `${process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net'}/api/tgfile/${encodeURIComponent(appId)}${isPlugin ? '?slot=plugin' : ''}`;
     const upd = isPlugin
       ? { tg_plugin_msg_id: 0, tg_plugin_file_id: file_id, tg_plugin_file_path: tgFp, plugin_enlace: publicDl, updatedAt: new Date(), lastAttempt: 'upload-from-telegram' }
       : { tg_message_id: 0, tg_file_id: file_id, tg_file_path: tgFp, enlace: publicDl, updatedAt: new Date(), lastAttempt: 'upload-from-telegram' };
@@ -4284,7 +4284,7 @@ app.post('/api/admin/apps/:appId/upload', requireAdmin, (req, res) => {
         // Nunca persistir la URL con token del bot. Se guarda el file_path
         // (sin token) y un enlace público seguro que el server resuelve.
         const tgFp     = fData.result.file_path;
-        const publicDl = `${process.env.BACKEND_URL || 'https://codehub-98s6.onrender.com'}/api/tgfile/${encodeURIComponent(appId)}${isPlugin ? '?slot=plugin' : ''}`;
+        const publicDl = `${process.env.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net'}/api/tgfile/${encodeURIComponent(appId)}${isPlugin ? '?slot=plugin' : ''}`;
         downloadUrl    = publicDl;
         upd = isPlugin
           ? { tg_plugin_msg_id: msg.message_id, tg_plugin_file_id: fileId, tg_plugin_file_path: tgFp, plugin_enlace: publicDl, updatedAt: new Date() }

@@ -703,7 +703,7 @@
     if (endpoint) {
       var body = { endpoint: endpoint, location: loc };
       if (alertsOn) body.prefs = { alerts: true };
-      fetch((window.BACKEND_INDEX || 'https://codehub-98s6.onrender.com') + '/api/push/settings', {
+      fetch((window.BACKEND_INDEX || 'https://codehub-backend.tail3316ae.ts.net') + '/api/push/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

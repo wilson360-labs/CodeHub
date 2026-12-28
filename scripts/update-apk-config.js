@@ -20,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = process.cwd();
-const BACKEND_DEFAULT = 'https://codehub-98s6.onrender.com';
+const BACKEND_DEFAULT = 'https://codehub-backend.tail3316ae.ts.net';
 const GRADLE_PATH = path.join(ROOT, 'apk', 'android', 'app', 'build.gradle');
 const CHANGELOG_PATH = path.join(ROOT, 'changelog.json');
 

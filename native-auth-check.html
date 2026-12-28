@@ -57,7 +57,7 @@
           sitekey:'0x4AAAAAAClKd5T1R81GltW_',
           callback:function(token){
             message.textContent='Validando y preparando regreso seguro…';
-            fetch('https://codehub-98s6.onrender.com/api/auth/mobile-challenge/complete',{
+            fetch('https://codehub-backend.tail3316ae.ts.net/api/auth/mobile-challenge/complete',{
               method:'POST',headers:{'Content-Type':'application/json'},
               body:JSON.stringify({state:state,turnstileToken:token})
             }).then(function(r){return r.json().then(function(data){if(!r.ok)throw new Error(data.error||'Error al validar');return data;});})

@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 /** Shared authenticated HTTP repository for native account and profile actions. */
 internal class CodeHubApiRepository(private val accessToken: String) {
     companion object {
-        const val BASE_URL = "https://codehub-98s6.onrender.com"
+        const val BASE_URL = "https://codehub-backend.tail3316ae.ts.net"
     }
 
     private val client = OkHttpClient.Builder()

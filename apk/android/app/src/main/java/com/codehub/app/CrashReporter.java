@@ -25,7 +25,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class CrashReporter {
 
-    private static final String BACKEND     = "https://codehub-98s6.onrender.com";
+    private static final String BACKEND     = "https://codehub-backend.tail3316ae.ts.net";
     private static final String APP_VERSION = "1.2.0";
 
     /** Reporte SÍNCRONO con timeout corto — solo desde el hilo que va a morir (crash fatal).

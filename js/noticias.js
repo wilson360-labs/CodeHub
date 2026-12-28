@@ -22,7 +22,7 @@
   var NEWS_PROXY = 'https://api.allorigins.win/raw?url=';
   var NEWS_BACKEND_URL = (typeof _CH_BACKEND !== 'undefined'
     ? _CH_BACKEND
-    : 'https://codehub-98s6.onrender.com') + '/api/news';
+    : 'https://codehub-backend.tail3316ae.ts.net') + '/api/news';
 
   function fetchWithTimeoutNT(url, opts, ms) {
     var controller = new AbortController();

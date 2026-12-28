@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v8.07';
+const VERSION = 'codehub-v8.18';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -332,7 +332,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  if (url.hostname.includes("onrender.com")) {
+  if (url.hostname === "codehub-backend.tail3316ae.ts.net") {
     // Datos del catálogo Open Source: stale-while-revalidate para que
     // el catálogo aguante offline (sirve copia en caché y refresca en
     // segundo plano; sin caché ni red devuelve un JSON claro).
@@ -561,7 +561,7 @@ self.addEventListener('message', e => {
 // en tiempo real aunque la app esté cerrada.
 const SYNC_TAG   = 'codehub-sync';
 const PERIODIC_TAG = 'codehub-periodic-sync';
-const SYNC_BACKEND = 'https://codehub-98s6.onrender.com';
+const SYNC_BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
 // Revisa si hay releases recientes y, si el usuario no los ha visto,
 // muestra la notificación y la guarda en el Centro de Notificaciones.

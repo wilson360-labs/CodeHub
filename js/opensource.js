@@ -10,7 +10,7 @@
    .apk adjunto — el enlace de descarga).
 ═══════════════════════════════════════ */
 
-const BACKEND = 'https://codehub-98s6.onrender.com';
+const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
 // ── META DESCRIPTION DINÁMICA (el número de apps lo da el runtime) ──
 function osSetCatalogMeta(n) {

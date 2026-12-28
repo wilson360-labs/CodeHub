@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 
 public class FcmHelper {
 
-    private static final String BACKEND = "https://codehub-98s6.onrender.com";
+    private static final String BACKEND = "https://codehub-backend.tail3316ae.ts.net";
 
     public static void registerToken(Context ctx, String token) {
         try {

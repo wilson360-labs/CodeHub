@@ -14,7 +14,7 @@
   function apiUrl() {
     const base = (typeof BACKEND !== 'undefined' && BACKEND)
       ? BACKEND
-      : 'https://codehub-98s6.onrender.com';
+      : 'https://codehub-backend.tail3316ae.ts.net';
     return base + '/api/skills/' + SKILL_ID;
   }
 

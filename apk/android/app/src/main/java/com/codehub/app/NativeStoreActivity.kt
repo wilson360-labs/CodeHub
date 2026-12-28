@@ -41,8 +41,8 @@ class NativeStoreActivity : Activity() {
         const val EXTRA_APK_URL = "native_store_apk_url"
         const val EXTRA_APP_ID = "native_store_app_id"
         const val EXTRA_PACKAGE_NAME = "native_store_package_name"
-        private const val API = "https://codehub-98s6.onrender.com/api/apps"
-        private const val RATINGS_API = "https://codehub-98s6.onrender.com/api/ratings"
+        private const val API = "https://codehub-backend.tail3316ae.ts.net/api/apps"
+        private const val RATINGS_API = "https://codehub-backend.tail3316ae.ts.net/api/ratings"
         private const val CATALOG_CACHE_FILE = "native_store_catalog_v1.json"
         private val WINDOWS_APIS = listOf(
             "https://raw.githubusercontent.com/RookieEnough/Orion-Data/main/apps.json",
@@ -1406,7 +1406,7 @@ class NativeStoreActivity : Activity() {
     }
 
     private fun fetchReviews(app: AppEntry): JSONArray = runCatching {
-        val url = "https://codehub-98s6.onrender.com/api/apps/${URLEncoder.encode(app.id, "UTF-8")}/reviews"
+        val url = "https://codehub-backend.tail3316ae.ts.net/api/apps/${URLEncoder.encode(app.id, "UTF-8")}/reviews"
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 8_000
@@ -1747,7 +1747,7 @@ class NativeStoreActivity : Activity() {
         assetUrl?.takeIf { it.startsWith("https://") }?.let { urls += it }
         app.downloadUrl.takeIf { it.startsWith("https://", true) && it.substringBefore('?').endsWith(".apk", true) }?.let { urls += it }
         releaseApkUrl(app.repo, app.version)?.let { urls += it }
-        urls += "https://codehub-98s6.onrender.com/api/apps/${URLEncoder.encode(app.id, "UTF-8")}/download"
+        urls += "https://codehub-backend.tail3316ae.ts.net/api/apps/${URLEncoder.encode(app.id, "UTF-8")}/download"
         return urls.distinct()
     }
 

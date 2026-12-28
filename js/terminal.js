@@ -21,7 +21,7 @@ import { WebglAddon } from './vendor/xterm/addon-webgl.mjs';
 
 const BACKEND = (typeof window._CH_BACKEND !== 'undefined' && window._CH_BACKEND)
   ? window._CH_BACKEND
-  : 'https://codehub-98s6.onrender.com';
+  : 'https://codehub-backend.tail3316ae.ts.net';
 
 const WS_URL = (BACKEND.startsWith('https://') ? 'wss://' : 'ws://') + BACKEND.replace(/^https?:\/\//, '');
 

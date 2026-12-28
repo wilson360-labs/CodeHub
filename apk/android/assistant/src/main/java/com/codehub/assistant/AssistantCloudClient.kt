@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 internal data class AssistantCloudResult(val answer: String?, val toolName: String?, val args: JSONObject?)
 
 internal object AssistantCloudClient {
-    private const val ENDPOINT = "https://codehub-98s6.onrender.com/api/assistant/resolve"
+    private const val ENDPOINT = "https://codehub-backend.tail3316ae.ts.net/api/assistant/resolve"
     private val client = OkHttpClient.Builder().callTimeout(35, TimeUnit.SECONDS).build()
 
     suspend fun resolve(context: Context, request: String, screenText: String, screenshot: Bitmap?): AssistantCloudResult = withContext(Dispatchers.IO) {

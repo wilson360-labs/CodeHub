@@ -28,7 +28,7 @@ def _first_env(*names):
 
 TOKEN    = _first_env("TELEGRAM_BOT_TOKEN", "TELEGRAM_TOKEN", "TELEGRAM_BOT_TOKE")
 CHAT_ID  = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-BACKEND  = os.getenv("BACKEND_URL", "https://codehub-98s6.onrender.com").strip().rstrip("/")
+BACKEND  = os.getenv("BACKEND_URL", "https://codehub-backend.tail3316ae.ts.net").strip().rstrip("/")
 ADMIN_KEY= os.getenv("ADMIN_KEY", "").strip()
 
 

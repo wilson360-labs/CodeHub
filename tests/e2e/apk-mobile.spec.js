@@ -8,7 +8,7 @@ const { test, expect, devices } = require('@playwright/test');
  *   - El usuario puede corregir la ABI a mano (select).
  */
 
-const BACKEND = 'https://codehub-98s6.onrender.com';
+const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
 // La matriz móvil arranca navegador + contexto por dispositivo y la home
 // carga varios fetches externos: 30s (default) es justo. 60s evita flakes

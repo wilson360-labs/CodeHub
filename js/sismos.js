@@ -17,7 +17,7 @@
   var BACKEND = (window.CHGeo && window.CHGeo.backend)
     ? window.CHGeo.backend
     : ((typeof _CH_BACKEND !== 'undefined' && _CH_BACKEND)
-        ? _CH_BACKEND : 'https://codehub-98s6.onrender.com');
+        ? _CH_BACKEND : 'https://codehub-backend.tail3316ae.ts.net');
 
   function esc(s) {
     return (window.CHGeo && CHGeo.esc) ? CHGeo.esc(s)

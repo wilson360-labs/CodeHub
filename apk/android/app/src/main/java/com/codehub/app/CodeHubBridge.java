@@ -758,7 +758,7 @@ public class CodeHubBridge {
     private boolean isTrustedStoreHost(String host) {
         if (host == null) return false;
         String value = host.toLowerCase(Locale.ROOT);
-        return value.equals("codehub-98s6.onrender.com") || value.equals("github.com")
+        return value.equals("codehub-backend.tail3316ae.ts.net") || value.equals("github.com")
             || value.endsWith(".github.com") || value.equals("githubusercontent.com")
             || value.endsWith(".githubusercontent.com") || value.equals("github.io")
             || value.endsWith(".github.io") || value.equals("jsdelivr.net")

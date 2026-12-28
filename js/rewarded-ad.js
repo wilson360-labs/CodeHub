@@ -31,7 +31,7 @@ const CodeHubRewardedAd = (function () {
   let _cfg = {
     apiBase: (typeof window._CH_BACKEND !== 'undefined' && window._CH_BACKEND)
       ? window._CH_BACKEND
-      : 'https://codehub-98s6.onrender.com',
+      : 'https://codehub-backend.tail3316ae.ts.net',
     adUnit: 'video',
     getToken: null,   // () => string | null (si no se define, usa CodeHubAuth)
     provider: null,   // { zoneId } | { call({nonce})=>… }  (p. ej. Monetag)

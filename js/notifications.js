@@ -311,7 +311,7 @@
   function loadReleases() {
     var backend = (typeof window.BACKEND !== 'undefined' && window.BACKEND)
       || (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : '')
-      || 'https://codehub-98s6.onrender.com';
+      || 'https://codehub-backend.tail3316ae.ts.net';
     if (!backend) return;
     try {
       fetch(backend + '/api/releases')
@@ -376,7 +376,7 @@
     try {
       var backend = (typeof window.BACKEND !== 'undefined' && window.BACKEND)
         || (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : '')
-        || 'https://codehub-98s6.onrender.com';
+        || 'https://codehub-backend.tail3316ae.ts.net';
       var wsUrl = (backend.indexOf('https://') === 0 ? 'wss://' : 'ws://') + backend.replace(/^https?:\/\//, '') + '/ws';
       _notifWs = new WebSocket(wsUrl);
       _notifWs.onmessage = function (e) {

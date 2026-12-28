@@ -67,6 +67,9 @@ jobs:
 
   render:
     name: Render (backend)
+    if: github.event_name == 'workflow_dispatch'
+    # Render queda fuera de producción (backend en PC + Tailscale Funnel).
+    # Solo manual (workflow_dispatch) por si algún día se reactiva.
     # Se ejecuta en cada push a main y manualmente (workflow_dispatch), para
     # asegurar que el backend de producción (srv-…) se despliega siempre aunque
     # el auto-deploy nativo de Render deje de dispararse ("checksPass").

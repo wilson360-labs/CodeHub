@@ -38,7 +38,7 @@ function readJson(filePath) {
 }
 
 async function checkHealthEndpoint() {
-  const url = 'https://codehub-98s6.onrender.com/api/health';
+  const url = 'https://codehub-backend.tail3316ae.ts.net/api/health';
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {

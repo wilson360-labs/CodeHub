@@ -66,7 +66,7 @@
   <!-- End Google Tag Manager -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://js.puter.com https://cdn.jsdelivr.net blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://www.googletagmanager.com https://www.googletagservices.com; worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com; connect-src 'self' wss://codehub-98s6.onrender.com ws://codehub-98s6.onrender.com https://ipapi.co https://api.ipify.org https://api.mymemory.translated.net https://geocoding-api.open-meteo.com https://api.open-meteo.com https://www.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com blob: https://image.pollinations.ai https://api.puter.com https://dns-lookup.com https://ip-api.com https://corsproxy.io https://unshorten.me https://api.allorigins.win https://api.codetabs.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://codehub-98s6.onrender.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://js.puter.com https://cdn.jsdelivr.net blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://www.googletagmanager.com https://www.googletagservices.com; worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com; connect-src 'self' wss://codehub-backend.tail3316ae.ts.net wss://codehub-backend.tail3316ae.ts.net https://ipapi.co https://api.ipify.org https://api.mymemory.translated.net https://geocoding-api.open-meteo.com https://api.open-meteo.com https://www.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com blob: https://image.pollinations.ai https://api.puter.com https://dns-lookup.com https://ip-api.com https://corsproxy.io https://unshorten.me https://api.allorigins.win https://api.codetabs.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://adservice.google.com https://codehub-backend.tail3316ae.ts.net;">
 <title>40 Herramientas Web Gratis — CodeHub by Wilson.E</title>
 <meta name="description" content="40 herramientas web 100% gratuitas: generador de contraseñas, códigos QR, JSON formatter, clima en tiempo real, traductor, calculadora de préstamos, compresor de imágenes, generador IA y más. Sin registro ni pago.">
 <link rel="canonical" href="https://wilson360-labs.vercel.app/tools">
@@ -1498,7 +1498,7 @@ footer a{color:var(--p);text-decoration:none}
 // ──────────────────────────────────
 //  HERRAMIENTAS COMUNITARIAS (backend /api/community)
 // ──────────────────────────────────
-const COM_API = 'https://codehub-98s6.onrender.com/api/community';
+const COM_API = 'https://codehub-backend.tail3316ae.ts.net/api/community';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function comFetch(p,opts){return fetch(COM_API+p,Object.assign({method:'GET',headers:{'Content-Type':'application/json'}},opts)).then(r=>r.json().catch(()=>null))}
 function comOut(id,html,cls){const e=$(id);e.style.display='block';e.className='rb '+(cls||'on');e.innerHTML=html}
@@ -1621,7 +1621,7 @@ function hashAdd(){
 (function(){
   'use strict';
   var FAV_KEY='ch_favs', REC_KEY='ch_recent', SKEY='ch_auth_session', MAX_REC=40;
-  var API=(typeof _CH_BACKEND!=='undefined'?_CH_BACKEND:'https://codehub-98s6.onrender.com')+'/api/user/data';
+  var API=(typeof _CH_BACKEND!=='undefined'?_CH_BACKEND:'https://codehub-backend.tail3316ae.ts.net')+'/api/user/data';
   function readSession(){try{var raw=localStorage.getItem(SKEY)||sessionStorage.getItem(SKEY);if(!raw)return null;var s=JSON.parse(raw);return(s&&s.token&&s.id)?s:null;}catch(e){return null;}}
   function getObj(k){try{var r=localStorage.getItem(k);var o=r?JSON.parse(r):null;return(o&&typeof o==='object')?o:{};}catch(e){return{};}}
   function setObj(k,o){try{localStorage.setItem(k,JSON.stringify(o));}catch(e){}}
@@ -2627,7 +2627,7 @@ async function generateImage() {
   const prompt = style ? promptRaw + ', ' + style : promptRaw;
   const parts  = size.split('x');
   const w = parts[0] || '512', h = parts[1] || '512';
-  const BACKEND = 'https://codehub-98s6.onrender.com';
+  const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
@@ -2796,7 +2796,7 @@ async function generateImageEdu() {
   var parts   = size.split('x');
   var w = parseInt(parts[0]) || 768, h = parseInt(parts[1]) || 512;
   var prompt  = suffix ? promptRaw + ', ' + suffix : promptRaw;
-  var BACKEND = 'https://codehub-98s6.onrender.com';
+  var BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generando...';
@@ -2953,7 +2953,7 @@ async function analyzeLinkSafety() {
   const out = document.getElementById('link-check-out');
   const btn = document.getElementById('link-check-btn');
   const url = input.value.trim();
-  const BACKEND = 'https://codehub-98s6.onrender.com';
+  const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
   if (!url) { toast('Pega un link para analizar'); return; }
 
@@ -3022,7 +3022,7 @@ async function analyzeFileSafety() {
   const out = document.getElementById('file-check-out');
   const btn = document.getElementById('file-check-btn');
   const file = input.files && input.files[0];
-  const BACKEND = 'https://codehub-98s6.onrender.com';
+  const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
   if (!file) { toast('Selecciona un archivo primero'); return; }
 
@@ -3153,7 +3153,7 @@ function showHoroscope(sign) {
 //  UNIVERSAL RESOLVER — 5 métodos · barra de progreso real
 // ══════════════════════════════════════════════════════════════
 
-const RV_BACKEND = 'https://codehub-98s6.onrender.com/api/resolver/resolve';
+const RV_BACKEND = 'https://codehub-backend.tail3316ae.ts.net/api/resolver/resolve';
 
 const RV_STEPS = [
   { id: 's1', pct:  10, label: '🔍 Validando URL…'              },
@@ -3691,14 +3691,14 @@ async function rvResolve(force) {
   fetch("https://api.ipify.org?format=json")
     .then(function(r){ return r.json(); })
     .then(function(d){
-      return fetch("https://codehub-98s6.onrender.com/api/visit", {
+      return fetch("https://codehub-backend.tail3316ae.ts.net/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ page: location.pathname, ip: d.ip }),
       });
     })
     .catch(function(){
-      fetch("https://codehub-98s6.onrender.com/api/visit", {
+      fetch("https://codehub-backend.tail3316ae.ts.net/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ page: location.pathname }),

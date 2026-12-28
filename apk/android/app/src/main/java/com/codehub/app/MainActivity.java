@@ -1160,7 +1160,7 @@ public class MainActivity extends Activity {
                     String host = uri.getHost();
                     if (host == null) return false;
                     return "wilson360-labs.vercel.app".equalsIgnoreCase(host)
-                        || "codehub-98s6.onrender.com".equalsIgnoreCase(host);
+                        || "codehub-backend.tail3316ae.ts.net".equalsIgnoreCase(host);
                 } catch (Exception e) { return false; }
             }
 

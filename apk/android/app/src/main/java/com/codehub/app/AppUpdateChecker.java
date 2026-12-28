@@ -45,9 +45,9 @@ public class AppUpdateChecker {
     private static final String RELEASES_LATEST_URL =
         "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/releases/latest";
     private static final String UPDATE_POLICY_URL =
-        "https://codehub-98s6.onrender.com/api/mobile/policy";
+        "https://codehub-backend.tail3316ae.ts.net/api/mobile/policy";
     private static final String CHANGELOG_URL =
-        "https://codehub-98s6.onrender.com/api/changelog";
+        "https://codehub-backend.tail3316ae.ts.net/api/changelog";
 
     private static final String APK_ASSET_NAME = "app-release-signed.apk";
     private static final String APK_ARM64_ASSET_NAME = "app-release-arm64-v8a.apk";

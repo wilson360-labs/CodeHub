@@ -12,7 +12,7 @@
 (() => {
   'use strict';
 
-  const API = (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : 'https://codehub-98s6.onrender.com') + '/api/metrics';
+  const API = (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : 'https://codehub-backend.tail3316ae.ts.net') + '/api/metrics';
   const EVERY_MS = 5000;
   const FETCH_TIMEOUT_MS = 4500;
 

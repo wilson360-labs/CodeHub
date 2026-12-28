@@ -24,7 +24,7 @@
 (function () {
   'use strict';
 
-  var BACKEND = (typeof _CH_BACKEND !== 'undefined') ? _CH_BACKEND : 'https://codehub-98s6.onrender.com';
+  var BACKEND = (typeof _CH_BACKEND !== 'undefined') ? _CH_BACKEND : 'https://codehub-backend.tail3316ae.ts.net';
   var SESSION_KEY = 'ch_auth_session';
   var DEVICE_KEY  = 'ch_device_id';
   var DIRECT_KEY  = 'ch_direct_account';

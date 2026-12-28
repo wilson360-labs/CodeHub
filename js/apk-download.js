@@ -1,6 +1,6 @@
 /* apk-download.js — descarga del APK de CodeHub.
  *
- * El frontend pide la última release al backend (codehub-98s6.onrender.com),
+ * El frontend pide la última release al backend (codehub-backend.tail3316ae.ts.net),
  * que:
  *   - resuelve la última release por su cuenta (con token del servidor),
  *   - responde GET /api/apk/latest con los assets disponibles,
@@ -16,7 +16,7 @@
   'use strict';
 
   var CONFIG = {
-    backend: 'https://codehub-98s6.onrender.com',
+    backend: 'https://codehub-backend.tail3316ae.ts.net',
     cacheKey: 'ch_apk_release_v3',
     cacheTtl: 15 * 60 * 1000,
     timeout: 12000,

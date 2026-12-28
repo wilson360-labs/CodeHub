@@ -582,7 +582,7 @@ function toggleFaq(btn) {
     if (sessionStorage.getItem("ch_visit_sent")) return;
     sessionStorage.setItem("ch_visit_sent", "1");
   } catch (e) { return; }
-  fetch("https://codehub-98s6.onrender.com/api/visit", {
+  fetch("https://codehub-backend.tail3316ae.ts.net/api/visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ page: location.pathname }),

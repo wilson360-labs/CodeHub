@@ -100,7 +100,7 @@ object NativeStoreApkInstaller {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val installerFileMaxAgeMs = 7L * 24 * 60 * 60 * 1000
     private val trustedHosts = setOf(
-        "codehub-98s6.onrender.com", "github.com", "githubusercontent.com",
+        "codehub-backend.tail3316ae.ts.net", "github.com", "githubusercontent.com",
         "release-assets.githubusercontent.com", "github.io", "jsdelivr.net",
     )
     private val mutableTransfers = MutableStateFlow<Map<String, ApkTransferState>>(emptyMap())

@@ -18,7 +18,7 @@ plugins {
 // Se puede sobreescribir con -PCODEHUB_BACKEND=... o en gradle.properties.
 val codehubBackend: String =
     (findProperty("CODEHUB_BACKEND") as String?)?.trim()?.takeIf { it.isNotEmpty() }
-        ?: "https://codehub-98s6.onrender.com"
+        ?: "https://codehub-backend.tail3316ae.ts.net"
 
 android {
     namespace = "dev.brahmkshatriya.echo"

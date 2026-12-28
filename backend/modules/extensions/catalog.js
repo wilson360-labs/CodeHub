@@ -29,7 +29,7 @@ function isAllowed(id) {
 
 function outboundHeaders(url) {
   const headers = {
-    'User-Agent': 'CodeHub-Extensions/1.0 (+https://codehub-98s6.onrender.com)',
+    'User-Agent': 'CodeHub-Extensions/1.0 (+https://codehub-backend.tail3316ae.ts.net)',
     Accept: 'application/json',
   };
   if (/^https:\/\/api\.github\.com\//.test(url)) {

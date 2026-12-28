@@ -13,7 +13,7 @@
 (() => {
   'use strict';
 
-  const API_BASE = (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : 'https://codehub-98s6.onrender.com');
+  const API_BASE = (typeof _CH_BACKEND !== 'undefined' ? _CH_BACKEND : 'https://codehub-backend.tail3316ae.ts.net');
   const SCAN_TIMEOUT_MS = 20000;
   const SEV_LABELS = { CRITICO: 'CRÍTICO', ALTO: 'ALTO', MEDIO: 'MEDIO', BAJO: 'BAJO' };
 

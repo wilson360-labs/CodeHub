@@ -31,7 +31,7 @@ import java.util.concurrent.Executors;
  */
 public final class BotReporter {
 
-    private static final String ENDPOINT = "https://codehub-98s6.onrender.com/api/crash-report";
+    private static final String ENDPOINT = "https://codehub-backend.tail3316ae.ts.net/api/crash-report";
     // Keep the on-disk filenames to deliver reports queued by previous CodeHub versions.
     private static final String PENDING_FILE = "cache_engine_pending_reports.jsonl";
     private static final String MARKER_FILE = "cache_engine_run.marker";

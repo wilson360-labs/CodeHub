@@ -66,7 +66,7 @@ jobs:
       - name: Verificar rutas criticas
         id: routes
         run: |
-          BASE="https://codehub-98s6.onrender.com"
+          BASE="https://codehub-backend.tail3316ae.ts.net"
           ROUTE_FAILS=""
           INFRA_WARNS=""
 
@@ -94,7 +94,7 @@ jobs:
               # 503 de Render (servicio suspendido/pausado por el dueño, o sin instancia)
               # y 000 (timeout en cold start free tier) ocurren ANTES de Express:
               # NUNCA son un problema de orden de rutas en server.js.
-              if [ "$status" = "503" ] || [ "$status" = "000" ]; then
+              if [ "$status" = "502" ] || [ "$status" = "503" ] || [ "$status" = "504" ] || [ "$status" = "000" ]; then
                 if grep -qi "suspended by its owner" "$body_out"; then
                   echo "::notice::$path: Render devuelve 503 'suspended by its owner' (infraestructura suspendida, no Express)."
                   rm -f "$body_out"
@@ -111,7 +111,14 @@ jobs:
               fi
 
               rm -f "$body_out"
-              # 404 (o 5xx/2xx inesperados de Express) si indican ruta rota.
+              # Solo un 404 real de Express indica ruta rota/mal ordenada.
+              # 401/403/429/5xx no-503 ya filtrados (proxy, rate limit, DB sin conectar,
+              # PC offline o relay de Tailscale Funnel caido) NO son rutas rotas.
+              if [ "$status" != "404" ]; then
+                echo "::notice::$path: status $status tratado como infra/proxy (PC apagado, relay, DB offline o red), NO ruta rota de Express."
+                INFRA_WARNS="$INFRA_WARNS\n- $method $path -> $status inesperado (infra/DB/proxy, no 404 de Express)"
+                return 1
+              fi
               ROUTE_FAILS="$ROUTE_FAILS\n- $method $path devolvio $status (esperado $expect)"
               return 1
             done

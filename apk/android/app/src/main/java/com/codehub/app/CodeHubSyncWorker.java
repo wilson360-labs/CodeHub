@@ -43,7 +43,7 @@ public class CodeHubSyncWorker extends Worker {
 
     /** Nombre único del trabajo periódico (evita duplicados). */
     public static final String NAME = "codehub_sync_worker";
-    private static final String BASE_URL = "https://codehub-98s6.onrender.com";
+    private static final String BASE_URL = "https://codehub-backend.tail3316ae.ts.net";
 
     public CodeHubSyncWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);

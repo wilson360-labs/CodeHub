@@ -11,7 +11,7 @@
 (function (win) {
   'use strict';
 
-  var BACKEND = (win._CH_BACKEND) ? win._CH_BACKEND : 'https://codehub-98s6.onrender.com';
+  var BACKEND = (win._CH_BACKEND) ? win._CH_BACKEND : 'https://codehub-backend.tail3316ae.ts.net';
 
   var LEAFLET_CSS   = 'js/vendor/leaflet/leaflet.css';
   var LEAFLET_JS    = 'js/vendor/leaflet/leaflet.js';

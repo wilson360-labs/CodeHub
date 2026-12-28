@@ -3,7 +3,7 @@
    Backend: Render · DB: MongoDB + Supabase
 ═══════════════════════════════════════ */
 
-const BACKEND = 'https://codehub-98s6.onrender.com';
+const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 // ⚠️ La contraseña se valida contra el BACKEND (variable ADMIN_KEY en Render)
 let ADMIN_KEY = '';
 let ADMIN_SESSION = '';

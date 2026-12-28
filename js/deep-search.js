@@ -5,7 +5,7 @@
 'use strict';
 
 const DeepSearch = (() => {
-  const BACKEND = 'https://codehub-98s6.onrender.com';
+  const BACKEND = 'https://codehub-backend.tail3316ae.ts.net';
 
   /* ── Google Custom Search via proxy ── */
   async function _googleSearch(query) {

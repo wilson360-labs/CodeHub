@@ -38,8 +38,8 @@ class NativeMyAppsActivity : Activity() {
         const val EXTRA_APP_ID = "native_store_app_id"
         const val EXTRA_PREFER_SILENT = "native_my_apps_prefer_silent"
     const val EXTRA_INITIAL_FILTER = "native_my_apps_initial_filter"
-        private const val CATALOG_API = "https://codehub-98s6.onrender.com/api/apps"
-        private const val UPDATES_API = "https://codehub-98s6.onrender.com/api/app-updates"
+        private const val CATALOG_API = "https://codehub-backend.tail3316ae.ts.net/api/apps"
+        private const val UPDATES_API = "https://codehub-backend.tail3316ae.ts.net/api/app-updates"
         private const val PREFS_STORE = "codehub_store"
         private const val PREF_CATALOG_CACHE = "managed_catalog_cache"
         private const val MAX_UPDATE_APK_BYTES = 250L * 1024L * 1024L

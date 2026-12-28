@@ -104,7 +104,7 @@ jobs:
           #    reinstalaba la extension SIN el parche. Se redirige al proxy.
           python3 - <<'PY'
           import pathlib
-          proxy = "https://codehub-98s6.onrender.com/api/extensions/pkg/Youtube_music"
+          proxy = "https://codehub-backend.tail3316ae.ts.net/api/extensions/pkg/Youtube_music"
           p = pathlib.Path("gradle.properties")
           lines = p.read_text(encoding="utf-8").splitlines()
           out, seen = [], False
@@ -117,7 +117,7 @@ jobs:
               out.append("extUpdateUrl=" + proxy)
           p.write_text("\n".join(out) + "\n", encoding="utf-8")
           PY
-          grep -q 'extUpdateUrl=https://codehub-98s6.onrender.com/api/extensions/pkg/Youtube_music' gradle.properties
+          grep -q 'extUpdateUrl=https://codehub-backend.tail3316ae.ts.net/api/extensions/pkg/Youtube_music' gradle.properties
           echo "Version y fallback listos (cb-${GITHUB_RUN_NUMBER})"
 
       - name: Build with Gradle

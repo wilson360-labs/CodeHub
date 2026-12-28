@@ -27,7 +27,7 @@ jobs:
           ADMIN_KEY:        ${{ secrets.ADMIN_KEY }}
           TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BACKEND_URL:      ${{ secrets.BACKEND_URL }}
+          BACKEND_URL:      ${{ vars.BACKEND_URL || 'https://codehub-backend.tail3316ae.ts.net' }}
         run: python python/codehub.py ${{ github.event.inputs.command || 'all' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -65,7 +65,7 @@ BACKEND   = ROOT / "backend"
 LOG_DIR   = ROOT / "logs"
 BACKUP_DIR= ROOT / "backups"
 
-BACKEND_URL = "https://codehub-98s6.onrender.com"
+BACKEND_URL = "https://codehub-backend.tail3316ae.ts.net"
 FRONTEND_URL= "https://wilson360-labs.vercel.app"
 
 GT_TZ = timezone(timedelta(hours=-6))

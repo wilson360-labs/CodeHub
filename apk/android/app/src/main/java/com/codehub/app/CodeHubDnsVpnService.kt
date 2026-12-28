@@ -429,7 +429,7 @@ class CodeHubDnsVpnService : VpnService() {
         private val ADGUARD_DNS_IPS = arrayOf("94.140.14.14", "94.140.15.15")
         private const val ADGUARD_DNS_HOST = "dns.adguard-dns.com"
         private const val PRIVATE_BLOCKLIST_FILE = "adsblock.txt"
-        private const val BLOCKLIST_URL = "https://codehub-98s6.onrender.com/api/security/adsblock.txt"
+        private const val BLOCKLIST_URL = "https://codehub-backend.tail3316ae.ts.net/api/security/adsblock.txt"
         private const val MAX_BLOCKLIST_BYTES = 15 * 1024 * 1024
         private const val BLOCKLIST_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
         private val WHITESPACE_REGEX = Regex("\\s+")
