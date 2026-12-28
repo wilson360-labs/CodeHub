@@ -249,14 +249,8 @@ public class MainActivity extends Activity {
         String msg = tag + ": " + t.getClass().getSimpleName() + " — " + t.getMessage();
         android.util.Log.e("CodeHub", msg, t);
         CrashReporter.reportCaught(getApplicationContext(), tag, t);
-        try {
-            File f = new File(getFilesDir(), "crash.log");
-            PrintWriter pw = new PrintWriter(new FileWriter(f, true));
-            pw.println("[" + tag + "] " + System.currentTimeMillis());
-            t.printStackTrace(pw);
-            pw.println("---");
-            pw.close();
-        } catch (Exception ignored) {}
+        // No escribir errores no fatales en crash.log: flushPendingLog los reenviaría
+        // luego como crash fatal recuperado ("PendingCrashLog").
     }
 
     /**

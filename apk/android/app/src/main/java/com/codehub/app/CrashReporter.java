@@ -28,9 +28,10 @@ public class CrashReporter {
     private static final String BACKEND     = "https://codehub-98s6.onrender.com";
     private static final String APP_VERSION = "1.2.0";
 
-    /** Reporte SÍNCRONO con timeout corto — solo desde el hilo que va a morir (crash fatal). */
-    public static void reportFatal(Context ctx, Thread thread, Throwable t) {
-        send(ctx, buildBody(ctx, true, thread != null ? thread.getName() : null, t), 4000);
+    /** Reporte SÍNCRONO con timeout corto — solo desde el hilo que va a morir (crash fatal).
+     *  Devuelve true si el backend aceptó el reporte (evita reenviarlo como pendiente). */
+    public static boolean reportFatal(Context ctx, Thread thread, Throwable t) {
+        return send(ctx, buildBody(ctx, true, thread != null ? thread.getName() : null, t), 4000);
     }
 
     /** Reporte en background — excepciones atrapadas que no matan la app (try/catch en onCreate, etc). */

@@ -84,25 +84,46 @@ public class AutoKillService extends Service {
         boolean powerGuardEnabled = PowerGuard.isAnyModeEnabled();
         boolean gameDetectionEnabled = CodeEngine.isGameDetectionEnabled(this);
         boolean codeServiceKeepAlive = CodeEngine.isCodeServiceKeepAliveEnabled(this);
-        if (!screenOffEnabled && !scheduledEnabled && !powerGuardEnabled && !gameDetectionEnabled
-                && !codeServiceKeepAlive) {
+        String action = intent != null ? intent.getAction() : null;
+        boolean pendingScreenOffKill = screenOffEnabled && !isDisplayInteractive()
+                && App.settings.getLong(App.SCREEN_OFF_AUTO_KILL_START_TIME, -1L) > 0L;
+        boolean shouldRunService = screenOffEnabled || scheduledEnabled || powerGuardEnabled || gameDetectionEnabled
+                || codeServiceKeepAlive;
+
+        // STICKY restart can redeliver a null intent. Keep only a real pending screen-off countdown.
+        if (intent == null && !pendingScreenOffKill) {
             cancelScreenOffCountdown();
-            stopSelf();
+            stopSelfResult(startId);
             return START_NOT_STICKY;
         }
 
-        createNotificationChannel();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-            startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else
-            startForeground(NOTIF_ID, buildNotification());
+        if (!shouldRunService) {
+            cancelScreenOffCountdown();
+            stopSelfResult(startId);
+            return START_NOT_STICKY;
+        }
+
+        try {
+            createNotificationChannel();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(NOTIF_ID, buildNotification());
+            }
+        } catch (RuntimeException e) {
+            // Android 12+/14+ can deny FGS start from background/restricted states.
+            // Never crash: stop quietly and let the next legitimate start retry.
+            android.util.Log.w("AutoKillService", "FGS start denied; stopping service", e);
+            cancelScreenOffCountdown();
+            stopSelfResult(startId);
+            return START_NOT_STICKY;
+        }
 
         if (gameDetectionEnabled) startGameMonitor();
         else stopGameMonitor();
         if (codeServiceKeepAlive) startCodeServiceMonitor();
         else stopCodeServiceMonitor();
 
-        String action = intent != null ? intent.getAction() : null;
         if (ACTION_CANCEL_SCREEN_OFF_KILL.equals(action)) {
             cancelScreenOffCountdown();
         } else if (screenOffEnabled) {

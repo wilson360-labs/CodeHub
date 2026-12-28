@@ -161,7 +161,13 @@ public class CodeHubApp extends Application implements ImageLoaderFactory {
             // Intento síncrono con timeout corto — el proceso está a punto de
             // morir, así que esto se hace ANTES de tocar el archivo/handler
             // anterior para maximizar la chance de que el reporte salga.
-            try { CrashReporter.reportFatal(app, t, e); } catch (Throwable ignored) {}
+            boolean sent = false;
+            try { sent = CrashReporter.reportFatal(app, t, e); } catch (Throwable ignored) {}
+            if (sent) {
+                Log.e("CodeHub", "UNCAUGHT: " + e.getMessage(), e);
+                if (previous != null) previous.uncaughtException(t, e);
+                return;
+            }
             try {
                 File dir = app.crashDir;
                 if (dir == null) dir = app.getFilesDir();
