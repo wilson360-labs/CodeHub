@@ -19,8 +19,10 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.Typeface;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -37,7 +39,7 @@ import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.CacheCleaner;
 import com.codehub.app.codesu.ui.dialog.CodeSuDialog;
 import com.codehub.app.codesu.util.CodeEngine;
-import com.codehub.app.codesu.util.PowerGuard;
+import com.codehub.app.codesu.util.GameSessionManager;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
 import java.util.ArrayList;
@@ -52,8 +54,6 @@ import rikka.shizuku.Shizuku;
 public class CodeEngineFragment extends Fragment {
 
     private static final int REQUEST_ADB_NOTIFICATIONS = 7401;
-    private static final int REQUEST_GAME_NOTIFICATIONS = 7402;
-    private static final int REQUEST_CODESERVICE_NOTIFICATIONS = 7403;
     private static final int SHIZUKU_PERMISSION_FLAG_ALLOWED = 1 << 1;
     private static final int SHIZUKU_PERMISSION_FLAG_DENIED = 1 << 2;
     private static final int SHIZUKU_PERMISSION_FLAGS_MASK = SHIZUKU_PERMISSION_FLAG_ALLOWED
@@ -64,8 +64,12 @@ public class CodeEngineFragment extends Fragment {
     private final List<String> gamePackages = new ArrayList<>();
     private boolean taskRunning;
     private boolean updatingGameToggle;
+    private boolean updatingGameConfig;
     private boolean awaitingUsagePermission;
+    private boolean awaitingDndPermission;
     private boolean updatingKeepAliveToggle;
+    private int recommendationGeneration;
+    private final List<String> manualProfileIds = new ArrayList<>();
     private ObjectAnimator serviceDotAnimator;
 
     @Nullable
@@ -97,7 +101,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineReviveServer.setOnClickListener(v -> reviveSavedServer());
         binding.engineDeveloperOptions.setOnClickListener(v -> CodeSuWirelessAdb.openDeveloperOptions(requireContext()));
         binding.engineGameRefresh.setOnClickListener(v -> refreshGames());
-        binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
+        binding.engineGamePrepareSlider.setLabel("Desliza para aplicar los ajustes ahora");
         binding.engineGamePrepareSlider.setOnSlideCompleteListener(() -> {
             String game = selectedGamePackage();
             if (game == null) showResult("No hay un juego compatible seleccionado.");
@@ -120,6 +124,7 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGameAuto.setOnCheckedChangeListener((button, checked) -> {
             if (!updatingGameToggle) onGameAutomationChanged(checked);
         });
+        setupGameSessionControls();
         renderGameAutomationState();
         renderKeepAliveState();
         refreshConnection();
@@ -138,11 +143,20 @@ public class CodeEngineFragment extends Fragment {
         refreshConnection();
         refreshGames();
         renderGameAutomationState();
+        renderGameSessionConfig();
         renderKeepAliveState();
         if (awaitingUsagePermission) {
             awaitingUsagePermission = false;
             if (CacheCleaner.hasUsageAccess(requireContext())) startGameAutomationAfterPermissions();
             else showResult("El modo automático sigue apagado: permite Acceso de uso para detectar juegos.");
+        }
+        if (awaitingDndPermission) {
+            awaitingDndPermission = false;
+            if (CodeEngine.hasDndAccess(requireContext())) {
+                GameSessionManager.setDndEnabled(requireContext(), true);
+                showResult("Permiso No molestar concedido. Se activará durante la sesión y se restaurará al salir.");
+            }
+            renderGameSessionConfig();
         }
     }
 
@@ -438,18 +452,6 @@ public class CodeEngineFragment extends Fragment {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (!isAdded()) return;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        if (requestCode == REQUEST_CODESERVICE_NOTIFICATIONS) {
-            startPersistentCodeService();
-            if (!granted) {
-                showResult("CodeService seguirá en línea sin notificación visible; el enlace AIDL funciona igual.");
-            }
-            return;
-        }
-        if (requestCode == REQUEST_GAME_NOTIFICATIONS) {
-            if (granted) requestGameUsageAccess();
-            else showResult("El modo automático requiere notificaciones para informar el estado de la tarea.");
-            return;
-        }
         if (requestCode != REQUEST_ADB_NOTIFICATIONS) return;
         if (granted) beginWirelessPairing();
         else showResult("Sin permiso de notificaciones CodeSu no puede recibir el código mientras Android muestra el diálogo de emparejamiento.");
@@ -459,15 +461,12 @@ public class CodeEngineFragment extends Fragment {
         if (!enabled) {
             CodeEngine.setGameDetectionEnabled(requireContext(), false);
             renderGameAutomationState();
-            showResult("Detección automática de juegos desactivada.");
+            renderGameSessionConfig();
+            showResult("Automatización al detectar juego desactivada y sesión restaurada. El slider manual sigue disponible.");
             return;
         }
         setGameToggle(false);
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_GAME_NOTIFICATIONS);
-            return;
-        }
+        // Gaming no exige notificaciones: solo Acceso de uso para saber qué juego está delante.
         requestGameUsageAccess();
     }
 
@@ -487,32 +486,29 @@ public class CodeEngineFragment extends Fragment {
 
     private void startGameAutomationAfterPermissions() {
         if (binding == null || !isAdded()) return;
+        android.content.Context appContext = requireContext().getApplicationContext();
         if (!CodeSuEmbeddedServer.isAuthorized()) {
-            renderGameAutomationState();
-            showResult("Inicia CodeService con Root o ADB y autoriza CodeHub antes de activar la preparación automática.");
+            CodeEngine.setGameDetectionEnabled(appContext, true);
+            setGameToggle(true);
+            renderGameSessionConfig();
+            showResult("Detección activada sin notificaciones. Falta CodeService: Game Mode y liberar RAM se aplicarán cuando inicies y autorices CodeService; No molestar funciona con su permiso.");
             return;
         }
         binding.engineGameAuto.setEnabled(false);
         binding.engineProgress.setVisibility(View.VISIBLE);
-        binding.engineGameAutoStatus.setText("Conectando CodeService AIDL..."); binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
-        android.content.Context appContext = requireContext().getApplicationContext();
+        binding.engineGameAutoStatus.setText("Conectando CodeService AIDL...");
+        binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.codesu_service_active));
         new Thread(() -> {
             boolean connected = ShizukuPlusUtils.startCodeSuService();
-            String error = ShizukuPlusUtils.getLastServiceError();
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (binding == null || !isAdded()) return;
                 binding.engineProgress.setVisibility(View.GONE);
                 binding.engineGameAuto.setEnabled(true);
-                if (connected) {
-                    CodeEngine.setGameDetectionEnabled(appContext, true);
-                    setGameToggle(true);
-                    showResult("Modo automático activo. Al abrir un juego reconocido, CodeService preparará las apps seleccionadas en segundo plano.");
-                } else {
-                    setGameToggle(false);
-                    showResult(error == null || error.trim().isEmpty()
-                            ? "CodeService no conectó su AIDL; el modo automático quedó apagado."
-                            : "CodeService no conectó: " + error);
-                }
+                CodeEngine.setGameDetectionEnabled(appContext, true);
+                setGameToggle(true);
+                showResult(connected
+                        ? "Modo automático activo y silencioso. Al abrir un juego reconocido se aplicará el modo elegido (Auto o Manual) y se restaurará al salir."
+                        : "Detección activa. CodeService AIDL enlazará al ejecutar; sin conexión solo se omitirán Game Mode y RAM (nunca fuerza cierres).");
                 renderGameAutomationState();
             });
         }, "codesu-game-mode-connect").start();
@@ -532,12 +528,14 @@ public class CodeEngineFragment extends Fragment {
         boolean usage = CacheCleaner.hasUsageAccess(requireContext());
         boolean server = CodeSuEmbeddedServer.isAuthorized();
         boolean service = ShizukuPlusUtils.isCodeServiceConnected();
+        String modeLabel = GameSessionManager.MODE_MANUAL.equals(GameSessionManager.getSessionMode(requireContext()))
+                ? "Manual" : "Auto (recomendado)";
         binding.engineGameAutoStatus.setText(enabled
                 ? (!usage ? "Pausado · concede Acceso de uso en Ajustes."
-                    : !server ? "Pausado · inicia y autoriza el servidor CodeSu."
-                    : service ? "Activo · CodeService AIDL conectado · Selection y exclusiones respetadas."
-                    : "Activo · CodeService enlazará su AIDL al ejecutar la tarea.")
-                : "Desactivado · requiere Acceso de uso, notificaciones y CodeService autorizado.");
+                    : !server ? "Activo (" + modeLabel + ") · esperando CodeService autorizado para Game Mode y RAM. Sin notificaciones."
+                    : service ? "Activo (" + modeLabel + ") · CodeService AIDL conectado · silencioso y restaurable al salir."
+                    : "Activo (" + modeLabel + ") · CodeService enlazará su AIDL al ejecutar la tarea.")
+                : "Desactivado · requiere Acceso de uso para automatizar. No requiere notificaciones.");
         binding.engineGameAutoStatus.setTextColor(ContextCompat.getColor(requireContext(),
                 enabled && usage && server ? R.color.codesu_service_active
                         : R.color.codesu_text_primary));
@@ -553,11 +551,8 @@ public class CodeEngineFragment extends Fragment {
         }
         CodeSuServerProfile.setKeepAliveWanted(requireContext(), true);
         setKeepAliveToggle(false);
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                requireContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_CODESERVICE_NOTIFICATIONS);
-            return;
-        }
+        // FGS con IMPORTANCE_MIN funciona sin permiso de notificaciones: no pedirlo
+        // evita popups para un servicio que debe funcionar en silencio total.
         startPersistentCodeService();
     }
 
@@ -775,32 +770,175 @@ public class CodeEngineFragment extends Fragment {
                 .show();
     }
 
+    private void setupGameSessionControls() {
+        if (binding == null || !isAdded()) return;
+        android.content.Context ctx = requireContext().getApplicationContext();
+
+        manualProfileIds.clear();
+        manualProfileIds.addAll(GameSessionManager.manualProfiles());
+        List<String> profileLabels = new ArrayList<>();
+        for (String id : manualProfileIds) profileLabels.add(GameSessionManager.profileLabel(id));
+        ArrayAdapter<String> profileAdapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_spinner_item, profileLabels);
+        profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        binding.engineGameProfileSpinner.setAdapter(profileAdapter);
+
+        binding.engineGameModeGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            if (updatingGameConfig || binding == null) return;
+            String mode = checkedId == binding.engineGameModeManual.getId()
+                    ? GameSessionManager.MODE_MANUAL : GameSessionManager.MODE_AUTO;
+            GameSessionManager.setSessionMode(ctx, mode);
+            renderGameSessionConfig();
+            renderGameAutomationState();
+        });
+
+        binding.engineGameProfileSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (updatingGameConfig || binding == null) return;
+                if (position < 0 || position >= manualProfileIds.size()) return;
+                String profile = manualProfileIds.get(position);
+                if (!profile.equals(GameSessionManager.getManualProfile(ctx))) {
+                    GameSessionManager.setManualProfile(ctx, profile);
+                    renderGameSessionConfig();
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+
+        binding.engineGameManualGamemode.setOnCheckedChangeListener((button, checked) -> {
+            if (updatingGameConfig || binding == null) return;
+            GameSessionManager.setManualGameModeEnabled(ctx, checked);
+            refreshRecommendationText();
+        });
+
+        binding.engineGameManualTrim.setOnCheckedChangeListener((button, checked) -> {
+            if (updatingGameConfig || binding == null) return;
+            GameSessionManager.setManualTrimEnabled(ctx, checked);
+            refreshRecommendationText();
+        });
+
+        binding.engineGameDnd.setOnCheckedChangeListener((button, checked) -> {
+            if (updatingGameConfig || binding == null) return;
+            GameSessionManager.setDndEnabled(ctx, checked);
+            refreshRecommendationText();
+            if (checked && !CodeEngine.hasDndAccess(requireContext())) {
+                new CodeSuDialog(requireContext())
+                        .title("Permiso de No molestar")
+                        .message("Android exige conceder «Acceso a No molestar» a CodeHub. Se activará únicamente durante la sesión de juego y se restaurará tu filtro original al salir.")
+                        .primary("Abrir Ajustes", () -> {
+                            awaitingDndPermission = true;
+                            try {
+                                startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                            } catch (RuntimeException error) {
+                                awaitingDndPermission = false;
+                                GameSessionManager.setDndEnabled(ctx, false);
+                                renderGameSessionConfig();
+                                showResult("Android no abrió Ajustes de No molestar. No molestar quedó desactivado.");
+                            }
+                        })
+                        .secondary("Ahora no", () -> {
+                            GameSessionManager.setDndEnabled(ctx, false);
+                            renderGameSessionConfig();
+                        })
+                        .show();
+            }
+        });
+
+        binding.engineGameSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                refreshRecommendationText();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+
+        binding.engineGameRestore.setOnClickListener(v -> {
+            GameSessionManager.endSessionManualAsync(ctx, message -> {
+                if (binding == null || !isAdded()) return;
+                showResult(message == null || message.isEmpty()
+                        ? "No había ajustes de sesión pendientes que restaurar."
+                        : message);
+                renderGameSessionConfig();
+            });
+        });
+    }
+
+    private void renderGameSessionConfig() {
+        if (binding == null || !isAdded()) return;
+        android.content.Context ctx = requireContext().getApplicationContext();
+        updatingGameConfig = true;
+        boolean manual = GameSessionManager.MODE_MANUAL.equals(GameSessionManager.getSessionMode(ctx));
+        binding.engineGameModeAuto.setChecked(!manual);
+        binding.engineGameModeManual.setChecked(manual);
+        binding.engineGameManualContainer.setVisibility(manual ? View.VISIBLE : View.GONE);
+
+        String profile = GameSessionManager.getManualProfile(ctx);
+        int profileIndex = manualProfileIds.indexOf(profile);
+        if (profileIndex >= 0) binding.engineGameProfileSpinner.setSelection(profileIndex, false);
+
+        binding.engineGameManualGamemode.setChecked(GameSessionManager.isManualGameModeEnabled(ctx));
+        binding.engineGameManualTrim.setChecked(GameSessionManager.isManualTrimEnabled(ctx));
+        binding.engineGameDnd.setChecked(GameSessionManager.isDndEnabled(ctx));
+        updatingGameConfig = false;
+        refreshRecommendationText();
+    }
+
+    private void refreshRecommendationText() {
+        if (binding == null || !isAdded()) return;
+        android.content.Context appContext = requireContext().getApplicationContext();
+        final String selectedPkg = selectedGamePackage();
+        final int generation = ++recommendationGeneration;
+        new Thread(() -> {
+            String text = GameSessionManager.buildRecommendationText(appContext, selectedPkg);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (binding == null || !isAdded() || generation != recommendationGeneration) return;
+                binding.engineGameRecommendation.setText(text);
+            });
+        }, "codesu-game-analysis").start();
+    }
+
     private void refreshGames() {
         if (binding == null || !isAdded()) return;
-        gamePackages.clear();
-        List<String> labels = new ArrayList<>();
-        PackageManager pm = requireContext().getPackageManager();
-        for (String pkg : GameList.sorted(requireContext())) {
-            Intent launch = pm.getLaunchIntentForPackage(pkg);
-            if (launch == null) continue;
-            try {
-                ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
-                gamePackages.add(pkg);
-                labels.add(pm.getApplicationLabel(info) + " · " + pkg);
-            } catch (PackageManager.NameNotFoundException ignored) {
-                // La lista guardada puede contener juegos que ya se desinstalaron.
+        final String keepSelected = selectedGamePackage();
+        final android.content.Context appContext = requireContext().getApplicationContext();
+        new Thread(() -> {
+            List<String> foundPackages = new ArrayList<>();
+            List<String> foundLabels = new ArrayList<>();
+            PackageManager pm = appContext.getPackageManager();
+            for (String pkg : GameList.installedRecognizedGames(appContext)) {
+                Intent launch = pm.getLaunchIntentForPackage(pkg);
+                if (launch == null) continue;
+                try {
+                    ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+                    foundPackages.add(pkg);
+                    foundLabels.add(pm.getApplicationLabel(info) + " · " + pkg);
+                } catch (PackageManager.NameNotFoundException ignored) {
+                    // La lista guardada puede contener juegos que ya se desinstalaron.
+                }
             }
-        }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                android.R.layout.simple_spinner_item, labels.isEmpty()
-                        ? java.util.Collections.singletonList("No se detectaron juegos compatibles") : labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.engineGameSpinner.setAdapter(adapter);
-        boolean available = !gamePackages.isEmpty();
-        binding.engineGameSpinner.setEnabled(available && !taskRunning);
-        binding.engineGamePrepareSlider.setEnabled(available && !taskRunning);
-        binding.engineGameLaunch.setEnabled(available && !taskRunning);
-        if (!available) showResult("Instala un juego reconocido o agrega su paquete a la lista de CodeSu.");
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (binding == null || !isAdded()) return;
+                gamePackages.clear();
+                gamePackages.addAll(foundPackages);
+                List<String> displayLabels = new ArrayList<>(foundLabels);
+                if (displayLabels.isEmpty()) {
+                    displayLabels.add("No se detectaron juegos instalados");
+                }
+                ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                        android.R.layout.simple_spinner_item, displayLabels);
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                binding.engineGameSpinner.setAdapter(adapter);
+                if (keepSelected != null) {
+                    int idx = gamePackages.indexOf(keepSelected);
+                    if (idx >= 0) binding.engineGameSpinner.setSelection(idx, false);
+                }
+                boolean available = !gamePackages.isEmpty();
+                binding.engineGameSpinner.setEnabled(available && !taskRunning);
+                binding.engineGamePrepareSlider.setEnabled(available && !taskRunning);
+                binding.engineGameLaunch.setEnabled(available && !taskRunning);
+            });
+        }, "codesu-games-list").start();
     }
 
     private String selectedGamePackage() {
@@ -817,18 +955,18 @@ public class CodeEngineFragment extends Fragment {
         binding.engineGamePrepareSlider.setEnabled(false);
         binding.engineGameLaunch.setEnabled(false);
         binding.engineGameSpinner.setEnabled(false);
-        showResult("Enviando tarea al motor configurado…");
-        PowerGuard.prepareGameSession(requireContext().getApplicationContext(), gamePackage,
-                success -> {
-                    if (binding == null || !isAdded()) return;
-                    taskRunning = false;
-                    binding.engineGamePrepareSlider.setLabel("Desliza para preparar la sesión");
-                    binding.engineProgress.setVisibility(View.GONE);
-                    refreshGames();
-                    showResult(success
-                            ? "Preparación enviada al motor disponible. En equipos con menos de 4 GB se usa cierre suave; Android decide qué procesos terminan y si vuelven a iniciarse."
-                : "No se confirmó la operación. Comprueba el motor Root/CodeService y sus permisos en Ajustes.");
-                });
+        android.content.Context appContext = requireContext().getApplicationContext();
+        GameSessionManager.prepareAsync(appContext, gamePackage, result -> {
+            if (binding == null || !isAdded()) return;
+            taskRunning = false;
+            binding.engineGamePrepareSlider.setLabel("Desliza para aplicar los ajustes ahora");
+            binding.engineProgress.setVisibility(View.GONE);
+            binding.engineGamePrepareSlider.setEnabled(!gamePackages.isEmpty());
+            binding.engineGameLaunch.setEnabled(!gamePackages.isEmpty());
+            binding.engineGameSpinner.setEnabled(!gamePackages.isEmpty());
+            showResult(result != null ? result.message : "No se confirmó la preparación.");
+            renderGameSessionConfig();
+        });
     }
 
     private void launchSelectedGame() {
@@ -837,17 +975,31 @@ public class CodeEngineFragment extends Fragment {
             showResult("No hay un juego compatible seleccionado.");
             return;
         }
-        Intent launch = requireContext().getPackageManager().getLaunchIntentForPackage(pkg);
+        android.content.Context appContext = requireContext().getApplicationContext();
+        Intent launch = appContext.getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch == null) {
             refreshGames();
             showResult("El juego ya no está disponible. Actualiza la lista.");
             return;
         }
-        try {
-            startActivity(launch);
-        } catch (RuntimeException error) {
-            showResult("No se pudo abrir el juego.");
+        if (binding != null) {
+            binding.engineGameLaunch.setEnabled(false);
+            binding.engineProgress.setVisibility(View.VISIBLE);
         }
+        showResult("Preparando sesión antes de abrir…");
+        GameSessionManager.prepareAsync(appContext, pkg, result -> {
+            if (binding != null) {
+                binding.engineGameLaunch.setEnabled(!gamePackages.isEmpty());
+                binding.engineProgress.setVisibility(View.GONE);
+            }
+            try {
+                startActivity(launch);
+                showResult(result != null ? result.message : "Sesión preparada. Abriendo juego.");
+            } catch (RuntimeException error) {
+                showResult("No se pudo abrir el juego.");
+            }
+            renderGameSessionConfig();
+        });
     }
 
     private void showResult(String message) {
@@ -861,6 +1013,8 @@ public class CodeEngineFragment extends Fragment {
                 || normalized.contains("falló") || normalized.contains("fallo")
                 ? R.color.codesu_text_primary
                 : normalized.contains("activo") || normalized.contains("iniciado")
+                || normalized.contains("sesión preparada") || normalized.contains("restaurad")
+                || normalized.contains("modo juego: ") || normalized.contains("modo juego rendimiento")
                 || normalized.contains("conectado") || normalized.contains("en línea")
                 || normalized.contains("en linea") || normalized.contains("preparación enviada")
                 || normalized.contains("preparacion enviada") || normalized.contains("revocó")

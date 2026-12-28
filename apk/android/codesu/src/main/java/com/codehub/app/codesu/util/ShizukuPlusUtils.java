@@ -127,7 +127,8 @@ public class ShizukuPlusUtils {
                 // 12: AIDL deepClearApp / scanJunk / cleanJunk (medición real en disco).
                 // 13: extensión de ACC para ejecutar su script incluido en CodeService.
                 // 14: disyuntor de `cmd package clear`, binder primero, sin trim global.
-                .version(14);
+                // 15: AIDL Game Mode (`cmd game`) y liberación suave de RAM gaming (`am kill`).
+                .version(15);
     }
 
     public static boolean checkShizuku() {
@@ -177,8 +178,8 @@ public class ShizukuPlusUtils {
             return false;
         }
         Log.e(TAG, lastBindError);
-        try { com.codehub.app.codesu.engine.BotReporter.report(App.context, "CS-001",
-                "CodeService no enlazó", lastBindError); } catch (Throwable ignored) { }
+        // Reconexiones en segundo plano son silenciosas: no encolar reportes CS-001
+        // como crashes falsos en Telegram ni generar notificaciones.
         return false;
     }
 
@@ -605,6 +606,40 @@ public class ShizukuPlusUtils {
         } catch (Exception e) {
             return "deviceidle: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    /** JSON {ok, current, available[], error} de `cmd game list-modes`. Nunca null. */
+    public static org.json.JSONObject getGameModes(String packageName) {
+        if (!ensureServiceBound()) return errorJson("CodeService no está conectado.");
+        try {
+            return parseJson(killAppService.getGameModes(packageName),
+                    "CodeService no devolvió modos de juego.");
+        } catch (Exception e) {
+            return errorJson("Game Mode: " + (e.getMessage() == null
+                    ? e.getClass().getSimpleName() : e.getMessage()));
+        }
+    }
+
+    /** Modo standard/performance/battery por `cmd game mode`; "" cuando aplica. */
+    public static String setGameMode(String packageName, String mode) {
+        if (!ensureServiceBound()) return "CodeService no está conectado.";
+        try {
+            String result = killAppService.setGameMode(packageName, mode);
+            return result == null ? "CodeService no devolvió resultado." : result;
+        } catch (Exception e) {
+            return "cmd game mode: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    /** Cierre suave `am kill` de apps de fondo no protegidas. Devuelve cuántas se enviaron o -1. */
+    public static int trimGameMemory(List<String> packages) {
+        if (!ensureServiceBound()) return -1;
+        try {
+            return killAppService.trimGameMemory(packages);
+        } catch (Exception e) {
+            return -1;
         }
     }
 }

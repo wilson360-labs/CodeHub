@@ -65,4 +65,13 @@ interface IKillAppService {
 
     /** Grants ACC's own accessibility service the secure-settings permission. */
     String grantAccSecureSettings();
+
+    /** Consulta `cmd game list-modes <pkg>`. Devuelve JSON {ok, current, available[], error}. */
+    String getGameModes(String packageName);
+
+    /** Aplica `cmd game mode <standard|performance|battery> <pkg>` si está soportado. "" = OK. */
+    String setGameMode(String packageName, String mode);
+
+    /** Cierre suave `am kill` (sin force-stop) solo de paquetes no protegidos. Devuelve cantidad enviada o -1. */
+    int trimGameMemory(in List<String> packages);
 }

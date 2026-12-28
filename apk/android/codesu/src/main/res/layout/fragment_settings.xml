@@ -641,7 +641,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="La detección de batería puede restaurar tu perfil de ahorro. Las sesiones de juego ahora se preparan manualmente en CodeSu, sin perfiles ni cierres automáticos."
+                    android:text="La detección de batería puede restaurar tu perfil de ahorro. Los perfiles y ajustes de juego se eligen aparte en CodeSu (Modo Auto recomendado o Manual) y se restauran al salir del juego."
                     android:textSize="14sp" />
 
                 <com.codehub.app.codesu.ui.widget.IosSwitchView

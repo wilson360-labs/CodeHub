@@ -746,6 +746,188 @@ public class ShizukuUserService extends IKillAppService.Stub {
         return runShortCommand(new String[]{"/system/bin/cmd", "deviceidle", action}, false);
     }
 
+    private static final class CmdResult {
+        final int code;
+        final String out;
+        CmdResult(int code, String out) { this.code = code; this.out = out; }
+    }
+
+    /** Ejecuta un comando directo sin shell, con salida acotada a 16 KB y timeout. */
+    private static CmdResult runDirectCommand(String[] command, long timeoutMs) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            final Process running = process;
+            ByteArrayOutputStream captured = new ByteArrayOutputStream();
+            Thread reader = new Thread(() -> {
+                try (InputStream stream = running.getInputStream()) {
+                    byte[] buffer = new byte[512];
+                    int count;
+                    while ((count = stream.read(buffer)) >= 0) {
+                        synchronized (captured) {
+                            if (captured.size() < 16_384) captured.write(buffer, 0, count);
+                        }
+                    }
+                } catch (IOException ignored) { }
+            }, "codesu-direct-command");
+            reader.setDaemon(true);
+            reader.start();
+            long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+            boolean finished = false;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                try {
+                    running.exitValue();
+                    finished = true;
+                    break;
+                } catch (IllegalThreadStateException stillRunning) {
+                    try { Thread.sleep(50L); }
+                    catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+                }
+            }
+            if (!finished) {
+                try { running.destroyForcibly(); } catch (Exception ignored) { }
+                return new CmdResult(-1, "Tiempo de espera agotado.");
+            }
+            try { reader.join(500L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+            String text;
+            synchronized (captured) {
+                text = new String(captured.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).trim();
+            }
+            return new CmdResult(running.exitValue(), text);
+        } catch (Exception e) {
+            return new CmdResult(-1, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        } finally {
+            if (process != null) {
+                try { process.destroyForcibly(); } catch (Exception ignored) { }
+            }
+        }
+    }
+
+    private static boolean validPackageArg(String pkg) {
+        return pkg != null && pkg.length() >= 4 && pkg.length() <= 200
+                && pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+");
+    }
+
+    @Override
+    public String getGameModes(String packageName) {
+        org.json.JSONObject json = new org.json.JSONObject();
+        if (!validPackageArg(packageName)) {
+            try { json.put("ok", false).put("error", "Paquete no válido."); } catch (Exception ignored) { }
+            return json.toString();
+        }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            try { json.put("ok", false).put("error", "Game Mode requiere Android 12 o posterior."); } catch (Exception ignored) { }
+            return json.toString();
+        }
+        CmdResult result = runDirectCommand(
+                new String[]{"/system/bin/cmd", "game", "list-modes", packageName}, 6_000L);
+        try {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("current mode:\\s*([a-zA-Z]+),\\s*available game modes:\\s*\\[([^\\]]*)\\]")
+                    .matcher(result.out);
+            if (result.code != 0 || !matcher.find()) {
+                String err = result.out.isEmpty()
+                        ? "El sistema no ofrece modos de juego para este paquete." : result.out;
+                if (err.length() > 200) err = err.substring(0, 200);
+                return json.put("ok", false).put("error", err).toString();
+            }
+            org.json.JSONArray available = new org.json.JSONArray();
+            String list = matcher.group(2);
+            if (list != null) {
+                for (String item : list.split(",")) {
+                    String clean = item.trim();
+                    if (!clean.isEmpty()) available.put(clean);
+                }
+            }
+            return json.put("ok", true).put("current", matcher.group(1))
+                    .put("available", available).toString();
+        } catch (Exception e) {
+            try { return new org.json.JSONObject().put("ok", false)
+                    .put("error", "No se pudo leer Game Mode.").toString(); }
+            catch (Exception ignored) { return "{\"ok\":false}"; }
+        }
+    }
+
+    @Override
+    public String setGameMode(String packageName, String mode) {
+        if (!validPackageArg(packageName)) return "Paquete no válido.";
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)
+            return "Game Mode requiere Android 12 o posterior.";
+        if (mode == null || !("standard".equals(mode) || "performance".equals(mode)
+                || "battery".equals(mode)
+                || ("custom".equals(mode) && android.os.Build.VERSION.SDK_INT >= 34)))
+            return "Modo de juego no permitido.";
+        CmdResult result = runDirectCommand(
+                new String[]{"/system/bin/cmd", "game", "mode", mode, packageName}, 6_000L);
+        // Algunos builds de `cmd` devuelven 0 aunque la shell imprima un error; exigir la confirmación.
+        if (result.code == 0 && result.out.contains("Set game mode to")) return "";
+        String err = result.out.isEmpty() ? "Game Mode no aplicó el cambio." : result.out;
+        if (err.contains("not of game type") || err.contains("not supported"))
+            err = "El juego no admite ese modo oficial: " + err;
+        return err.length() > 200 ? err.substring(0, 200) : err;
+    }
+
+    private static volatile Object activityManagerBinder;
+    private static volatile Method killBackgroundMethod;
+
+    @Override
+    public int trimGameMemory(List<String> packages) {
+        if (packages == null || packages.isEmpty()) return 0;
+        // Misma llamada Binder que ejecuta `am kill` (killBackgroundProcesses con
+        // SERVICE_ADJ), sin lanzar un proceso Java `am` por paquete en plena entrada al juego.
+        initKillBackgroundBinder();
+        Object binder = activityManagerBinder;
+        Method method = killBackgroundMethod;
+        int sent = 0;
+        int limit = Math.min(packages.size(), 60);
+        for (int i = 0; i < limit; i++) {
+            String pkg = packages.get(i);
+            // Solo cierre suave de procesos en segundo plano: nunca force-stop ni suspend,
+            // para no romper notificaciones push ni servicios de mensajería.
+            if (!validPackageArg(pkg) || isProtectedTarget(pkg) || isProtectedCacheTarget(pkg)) continue;
+            if (pkg.startsWith("com.android.system") || pkg.startsWith("com.google.android.gms")) continue;
+            boolean done = false;
+            if (binder != null && method != null) {
+                try {
+                    method.invoke(binder, pkg, 0); // userId 0 (usuario principal)
+                    done = true;
+                } catch (Throwable ignored) { }
+            }
+            if (!done) {
+                CmdResult result = runDirectCommand(
+                        new String[]{"/system/bin/am", "kill", "--user", "0", pkg}, 3_000L);
+                done = result.code == 0;
+            }
+            if (done) sent++;
+        }
+        return sent;
+    }
+
+    private static void initKillBackgroundBinder() {
+        if (activityManagerBinder != null && killBackgroundMethod != null) return;
+        try {
+            HiddenApiHelper.ensureExemptions();
+            Class<?> smClass = Class.forName("android.os.ServiceManager");
+            Method getServiceMethod = smClass.getDeclaredMethod("getService", String.class);
+            getServiceMethod.setAccessible(true);
+            Object rawBinder = getServiceMethod.invoke(null, "activity");
+            if (rawBinder == null) return;
+            Class<?> stubClass = Class.forName("android.app.IActivityManager$Stub");
+            Method asInterface = stubClass.getMethod("asInterface", IBinder.class);
+            Object service = asInterface.invoke(null, rawBinder);
+            if (service == null) return;
+            for (Method candidate : HiddenApiHelper.findMethods(service, "killBackgroundProcesses")) {
+                Class<?>[] params = candidate.getParameterTypes();
+                if (params.length == 2 && params[0] == String.class && params[1] == int.class) {
+                    candidate.setAccessible(true);
+                    activityManagerBinder = service;
+                    killBackgroundMethod = candidate;
+                    return;
+                }
+            }
+        } catch (Throwable ignored) { }
+    }
+
     private static String validateSetting(String namespace, String key) {
         boolean validNamespace = false;
         for (String candidate : SETTING_NAMESPACES)

@@ -195,7 +195,10 @@ public final class CodeEngine {
     public static void setGameDetectionEnabled(Context context, boolean enabled) {
         if (context == null) return;
         prefs(context).edit().putBoolean(PREF_GAME_DETECTION, enabled).apply();
-        if (!enabled) clearOverride(context, REASON_GAME);
+        if (!enabled) {
+            clearOverride(context, REASON_GAME);
+            GameSessionManager.endSessionAsync(context, null);
+        }
         AutoKillHelper.syncServiceState();
     }
 
@@ -304,7 +307,8 @@ public final class CodeEngine {
             String result = log.toString().trim();
             prefs.edit().putString(PREF_LAST_RESULT, result)
                     .putLong(PREF_LAST_AT, System.currentTimeMillis()).apply();
-            if (App.handler != null) App.handler.post(() -> notifyProfile(app, profile, result));
+            if (!REASON_GAME.equals(overrideReason(app)) && App.handler != null)
+                App.handler.post(() -> notifyProfile(app, profile, result));
         };
         if (App.executorService != null) App.executorService.execute(task);
         else new Thread(task, "codeengine-apply").start();

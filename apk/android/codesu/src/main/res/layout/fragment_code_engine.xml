@@ -253,7 +253,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Prepara una sesión usando las apps permitidas en Selección. CodeHub, servicios críticos y juegos quedan protegidos. CodeService usa AIDL cuando está autorizado; los equipos con menos de 4 GB usan cierre suave."
+                    android:text="Usa Game Mode oficial de Android, liberación suave de RAM (am kill, sin force-stop) y No molestar opcional. Nunca toca brillo, DPI, resolución ni temperatura; todo lo modificado se restaura al salir. Selección, exclusiones y juegos quedan protegidos."
                     android:textColor="@color/codesu_text_secondary"
                     android:textSize="14sp" />
 
@@ -262,7 +262,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Al detectar un juego, preparar con CodeService"
+                    android:text="Aplicar automáticamente al detectar un juego"
                     android:textSize="14sp" />
 
                 <TextView
@@ -270,9 +270,113 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:accessibilityLiveRegion="polite"
-                    android:text="Desactivado. Requiere Acceso de uso y CodeService conectado."
+                    android:text="Desactivado. Requiere Acceso de uso. No requiere notificaciones."
                     android:textColor="@color/codesu_text_secondary"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Modo de preparación"
+                    android:textColor="@color/codesu_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@+id/engine_game_mode_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/engine_game_mode_auto"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Automático (recomendado)"
+                        android:textColor="@color/codesu_text_primary"
+                        android:textSize="13sp" />
+
+                    <RadioButton
+                        android:id="@+id/engine_game_mode_manual"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Manual"
+                        android:textColor="@color/codesu_text_primary"
+                        android:textSize="13sp" />
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/engine_game_recommendation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/codesu_dialog_row"
+                    android:padding="12dp"
+                    android:text="Analizando dispositivo…"
+                    android:textColor="@color/codesu_text_secondary"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/engine_game_manual_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Perfil gaming manual"
+                        android:textColor="@color/codesu_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/engine_game_profile_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="4dp"
+                        android:contentDescription="Perfil gaming manual" />
+
+                    <com.codehub.app.codesu.ui.widget.IosSwitchView
+                        android:id="@+id/engine_game_manual_gamemode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Usar Modo Juego oficial de Android"
+                        android:textSize="14sp" />
+
+                    <com.codehub.app.codesu.ui.widget.IosSwitchView
+                        android:id="@+id/engine_game_manual_trim"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Liberar RAM al entrar (cierre suave)"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <com.codehub.app.codesu.ui.widget.IosSwitchView
+                    android:id="@+id/engine_game_dnd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="No molestar durante la sesión (se restaura al salir)"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/engine_game_restore"
+                    style="@style/CodeSuIosButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Terminar sesión y restaurar ajustes" />
 
                 <Spinner
                     android:id="@+id/engine_game_spinner"
@@ -293,7 +397,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Desliza para preparar la sesión"
+                    android:text="Desliza para aplicar los ajustes (Auto o Manual) ahora"
+                    android:textColor="@color/codesu_text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -310,7 +415,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Abrir juego" />
+                    android:text="Preparar y abrir juego" />
 
                 <ProgressBar
                     android:id="@+id/engine_progress"

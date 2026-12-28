@@ -27,8 +27,8 @@ import com.codehub.app.codesu.R;
 import com.codehub.app.codesu.util.AutoKillHelper;
 import com.codehub.app.codesu.util.CodeEngine;
 import com.codehub.app.codesu.util.CodeSuEmbeddedServer;
-import com.codehub.app.codesu.util.CodeSuWirelessAdb;
 import com.codehub.app.codesu.util.GameList;
+import com.codehub.app.codesu.util.GameSessionManager;
 import com.codehub.app.codesu.util.PowerGuard;
 import com.codehub.app.codesu.util.ShizukuPlusUtils;
 
@@ -50,7 +50,15 @@ public class AutoKillService extends Service {
     private String preparedGamePackage = "";
     private boolean codeServiceBindInProgress;
     private boolean serviceDestroyed;
-    private String lastKeepAliveStatus = "";
+    private final java.util.concurrent.ExecutorService gamePollExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "codesu-game-detect");
+                t.setDaemon(true);
+                return t;
+            });
+    private final java.util.concurrent.atomic.AtomicBoolean gamePollInFlight =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private long lastFallbackUsageQueryMs;
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -85,18 +93,11 @@ public class AutoKillService extends Service {
         boolean gameDetectionEnabled = CodeEngine.isGameDetectionEnabled(this);
         boolean codeServiceKeepAlive = CodeEngine.isCodeServiceKeepAliveEnabled(this);
         String action = intent != null ? intent.getAction() : null;
-        boolean pendingScreenOffKill = screenOffEnabled && !isDisplayInteractive()
-                && App.settings.getLong(App.SCREEN_OFF_AUTO_KILL_START_TIME, -1L) > 0L;
         boolean shouldRunService = screenOffEnabled || scheduledEnabled || powerGuardEnabled || gameDetectionEnabled
                 || codeServiceKeepAlive;
 
-        // STICKY restart can redeliver a null intent. Keep only a real pending screen-off countdown.
-        if (intent == null && !pendingScreenOffKill) {
-            cancelScreenOffCountdown();
-            stopSelfResult(startId);
-            return START_NOT_STICKY;
-        }
-
+        // STICKY restart entrega intent == null: si alguna función sigue activa, el
+        // servicio debe seguir vivo (CodeService siempre en línea y tareas gaming).
         if (!shouldRunService) {
             cancelScreenOffCountdown();
             stopSelfResult(startId);
@@ -228,19 +229,37 @@ public class AutoKillService extends Service {
 
     private void startGameMonitor() {
         if (gameMonitorRunnable != null) return;
-        gameEventsFromMs = System.currentTimeMillis() - 10_000L;
+        gameEventsFromMs = System.currentTimeMillis() - 60_000L;
+        lastRecognizedGameAtMs = 0L;
         gameMonitorRunnable = new Runnable() {
             @Override
             public void run() {
-                if (!CodeEngine.isGameDetectionEnabled(AutoKillService.this)) {
+                if (serviceDestroyed || !CodeEngine.isGameDetectionEnabled(AutoKillService.this)) {
                     stopGameMonitor();
                     return;
                 }
-                detectForegroundGame();
-                if (gameMonitorRunnable != null) handler.postDelayed(this, 1_200L);
+                scheduleForegroundGameDetection();
+                if (gameMonitorRunnable != null && !serviceDestroyed)
+                    handler.postDelayed(this, 2_000L);
             }
         };
         handler.post(gameMonitorRunnable);
+    }
+
+    private void scheduleForegroundGameDetection() {
+        if (serviceDestroyed || !gamePollInFlight.compareAndSet(false, true)) return;
+        try {
+            gamePollExecutor.execute(() -> {
+                try {
+                    if (!serviceDestroyed) detectForegroundGame();
+                } catch (RuntimeException ignored) {
+                } finally {
+                    gamePollInFlight.set(false);
+                }
+            });
+        } catch (RuntimeException rejected) {
+            gamePollInFlight.set(false);
+        }
     }
 
     private void stopGameMonitor() {
@@ -255,7 +274,7 @@ public class AutoKillService extends Service {
     private void detectForegroundGame() {
         if (!com.codehub.app.codesu.util.CacheCleaner.hasUsageAccess(this)) {
             App.settings.edit().putBoolean(CodeEngine.PREF_GAME_DETECTION, false).apply();
-            setForegroundStatus("Modo juego pausado · falta Acceso de uso");
+            GameSessionManager.endSessionAsync(this, null);
             stopGameMonitor();
             AutoKillHelper.syncServiceState();
             return;
@@ -284,40 +303,47 @@ public class AutoKillService extends Service {
                 }
             }
             gameEventsFromMs = now;
+            // Respaldo si el juego ya estaba abierto desde hace rato y no emitió eventos recientes.
+            if (foregroundPackage.isEmpty() && now - lastFallbackUsageQueryMs >= 10_000L) {
+                lastFallbackUsageQueryMs = now;
+                java.util.List<android.app.usage.UsageStats> stats = manager.queryUsageStats(
+                        UsageStatsManager.INTERVAL_BEST, now - 120_000L, now);
+                long best = 0L;
+                String candidate = "";
+                if (stats != null) {
+                    for (android.app.usage.UsageStats st : stats) {
+                        if (st == null || st.getPackageName() == null) continue;
+                        if (st.getLastTimeUsed() > best) {
+                            best = st.getLastTimeUsed();
+                            candidate = st.getPackageName();
+                        }
+                    }
+                }
+                if (!candidate.isEmpty()) foregroundPackage = candidate;
+            }
         } catch (RuntimeException error) {
             App.settings.edit().putBoolean(CodeEngine.PREF_GAME_DETECTION, false).apply();
-            setForegroundStatus("Modo juego desactivado · Android no permitió leer Acceso de uso");
+            GameSessionManager.endSessionAsync(this, null);
             stopGameMonitor();
             AutoKillHelper.syncServiceState();
             return;
         }
 
+        // Todo silencioso: la notificación del servicio nunca cambia al detectar juegos,
+        // preparar sesión ni reconectar CodeService.
         if (GameList.isGame(this, foregroundPackage)) {
             lastRecognizedGameAtMs = now;
             if (!foregroundPackage.equals(preparedGamePackage)) {
                 preparedGamePackage = foregroundPackage;
-                final String game = foregroundPackage;
-                setForegroundStatus("Juego detectado · CodeService prepara " + game);
-                PowerGuard.killBackgroundApps(getApplicationContext(), game,
-                        "detección automática de juego", success -> {
-                            if (CodeEngine.isGameDetectionEnabled(AutoKillService.this)) setForegroundStatus(success
-                                    ? "Preparación de apps completada · " + game
-                                    : "CodeService no confirmó el cierre de apps · " + game);
-                        });
             }
-        } else if (preparedGamePackage != null && !preparedGamePackage.isEmpty()
-                && lastRecognizedGameAtMs > 0L && now - lastRecognizedGameAtMs >= 10_000L) {
+            GameSessionManager.onGameStarted(getApplicationContext(), foregroundPackage);
+        } else if (lastRecognizedGameAtMs > 0L && now - lastRecognizedGameAtMs >= 12_000L) {
             // Ignore brief UsageStats gaps caused by permission dialogs, overlays,
-            // and game launch transitions; otherwise we'd re-run the task on return.
+            // and game launch transitions; GameSessionManager restaura al salir de verdad.
             preparedGamePackage = "";
-            lastRecognizedGameAtMs = 0L;
-            setForegroundStatus("Modo juego activo · esperando un juego reconocido");
+            lastRecognizedGameAtMs = now;
+            GameSessionManager.onGameStopped(getApplicationContext());
         }
-    }
-
-    private void setForegroundStatus(String text) {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) manager.notify(NOTIF_ID, buildNotification(text));
     }
 
     private void startCodeServiceMonitor() {
@@ -329,36 +355,23 @@ public class AutoKillService extends Service {
                     return;
                 }
                 if (ShizukuPlusUtils.isCodeServiceConnected()) {
-                    updateKeepAliveStatus("CodeService en línea · AIDL conectado");
                     handler.postDelayed(this, 15_000L);
                     return;
                 }
                 if (codeServiceBindInProgress) return;
                 codeServiceBindInProgress = true;
-                                boolean serverReady = CodeSuEmbeddedServer.isAuthorized();
-                updateKeepAliveStatus(serverReady ? "CodeService reconectando..." : "CodeService en espera: revisando perfil guardado");
                 new Thread(() -> {
                     // Re-enlaza AIDL. Revive auto solo por Root guardado (sin WiFi/prompt).
                     // ADB guardado NO se reconecta en bucle background (Android muestra notificacion ADB por intento).
+                    // 100% silencioso: sin notificaciones de desconexión ni reconexión.
                     boolean ready = CodeSuEmbeddedServer.isAuthorized();
                     if (!ready && CodeSuEmbeddedServer.isRootAutostartEnabled(getApplicationContext())) {
                         ready = CodeSuEmbeddedServer.ensureStarted(getApplicationContext(), false);
                     }
                     boolean connected = ready && ShizukuPlusUtils.startCodeSuService();
-                    String error = ready ? ShizukuPlusUtils.getLastServiceError() : "";
-                    boolean finalReady = ready;
                     handler.post(() -> {
                         codeServiceBindInProgress = false;
                         if (serviceDestroyed || !CodeEngine.isCodeServiceKeepAliveEnabled(AutoKillService.this)) return;
-                        updateKeepAliveStatus(connected
-                                ? "CodeService en linea: AIDL conectado"
-                                : !error.isEmpty() ? "CodeService fuera de linea: " + error
-                                : finalReady ? "CodeService fuera de linea: enlazando AIDL"
-                                : CodeSuWirelessAdb.isPaired(getApplicationContext())
-                                ? "Perfil ADB guardado: toca Revivir servidor (requiere WiFi + depuracion inalambrica)"
-                                : CodeSuEmbeddedServer.isRootAutostartEnabled(getApplicationContext())
-                                ? "CodeService fuera de linea: Root no respondio; revisa permiso Root"
-                                : "CodeService fuera de linea: inicia Root o empareja ADB");
                         if (codeServiceMonitorRunnable != null) handler.postDelayed(this, connected ? 15_000L : 60_000L);
                     });
                 }, "codeservice-keepalive-bind").start();
@@ -371,13 +384,6 @@ public class AutoKillService extends Service {
         if (codeServiceMonitorRunnable != null) handler.removeCallbacks(codeServiceMonitorRunnable);
         codeServiceMonitorRunnable = null;
         codeServiceBindInProgress = false;
-        lastKeepAliveStatus = "";
-    }
-
-    private void updateKeepAliveStatus(String status) {
-        if (status == null || status.equals(lastKeepAliveStatus)) return;
-        lastKeepAliveStatus = status;
-        setForegroundStatus(status);
     }
 
     private void releaseWakeLock(PowerManager.WakeLock lock) {
@@ -408,22 +414,10 @@ public class AutoKillService extends Service {
     }
 
     private Notification buildNotification() {
-        String status = CodeEngine.isCodeServiceKeepAliveEnabled(this)
-                ? (lastKeepAliveStatus.isEmpty() ? "CodeService verificando conexión…" : lastKeepAliveStatus)
-                : CodeEngine.isGameDetectionEnabled(this)
-                ? "Automatización de juegos disponible"
-                : "CodeSu gestiona las tareas automáticas activadas";
-        return buildNotification(status);
+        return buildNotification("Tareas en segundo plano activas");
     }
 
     private Notification buildNotification(String status) {
-        String quietStatus = status;
-        if (status != null && status.startsWith("CodeService en línea"))
-            quietStatus = "Tareas automáticas disponibles";
-        else if (status != null && status.startsWith("CodeService reconectando"))
-            quietStatus = "Revisando conexión de tareas";
-        else if (status != null && status.startsWith("CodeService verificando"))
-            quietStatus = "Conectando tareas";
         Intent intent = new Intent(this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
@@ -436,7 +430,7 @@ public class AutoKillService extends Service {
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("CodeSu")
-                .setContentText(quietStatus)
+                .setContentText(status)
                 .setSmallIcon(R.drawable.ic_codesu_bolt)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -455,6 +449,7 @@ public class AutoKillService extends Service {
         serviceDestroyed = true;
         cancelScreenOffCountdown();
         stopGameMonitor();
+        try { gamePollExecutor.shutdownNow(); } catch (RuntimeException ignored) { }
         stopCodeServiceMonitor();
         super.onDestroy();
         try {
