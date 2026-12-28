@@ -115,6 +115,12 @@ jobs:
           DEPLOY_ID=$(printf '%s' "${RESP}" | jq -r '.id // .deploy.id // empty' 2>/dev/null || true)
 
           if [[ ! "${HTTP_STATUS}" =~ ^2 ]]; then
+            # Servicio suspendido/pausado por el dueño: Render API rechaza crear deploys.
+            # No es un fallo de código ni de CI; avisar sin ensuciar el estado del commit.
+            if printf '%s' "${RESP}" | grep -qi "suspend"; then
+              echo "::warning::Servicio Render suspendido por el dueño (HTTP ${HTTP_STATUS}). Resume el servicio en Render Dashboard para reanudar deploys."
+              exit 0
+            fi
             echo "::error::Render respondió HTTP ${HTTP_STATUS}: $(printf '%s' "${RESP}" | head -c 500)"
             exit 1
           fi
