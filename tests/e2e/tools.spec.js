@@ -1,6 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const { isolatePage } = require('./isolate');
 
 test.describe('Tools — grid de herramientas', () => {
+  test.beforeEach(async ({ page }) => { await isolatePage(page); });
+
   test('tools carga y muestra el grid principal', async ({ page }) => {
     await page.goto('/pages/tools.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#grid')).toBeVisible();

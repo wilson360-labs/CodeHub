@@ -39,7 +39,12 @@ const { PTY_AVAILABLE, PTYSession } = require('./pty-manager');
  * @returns {import('ws').WebSocketServer}
  */
 function mountTerminalWs(server, allowedOrigins) {
-  const wss = new WebSocketServer({ server, path: config.WS_PATH });
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const pathname = String(req.url || '').split('?')[0];
+    if (pathname !== config.WS_PATH) return;
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
 
   wss.on('connection', (ws, req) => {
     const origin = req.headers.origin;

@@ -1,6 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const { isolatePage } = require('./isolate');
 
 test.describe('Home — shell PWA', () => {
+  test.beforeEach(async ({ page }) => { await isolatePage(page); });
+
   test('carga con título correcto y portada visible', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveTitle(/CodeHub/);

@@ -553,7 +553,15 @@ setInterval(() => {
 }, 60000);
 
 // ── WEBSOCKETS ────────────────────────────────────────────────
-const wss = new WebSocketServer({ server, path: '/ws' });
+// noServer + filtro por path: con { server, path } la librería ws escribe un
+// HTTP/1.1 400 crudo en el socket de cualquier otro path, rompiendo /ws/terminal
+// (y recíprocamente). Cada WSS solo toca los upgrades de su propio path.
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  const pathname = String(req.url || '').split('?')[0];
+  if (pathname !== '/ws') return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
 const wsClients = new Set();
 
 wss.on('connection', (ws, req) => {
