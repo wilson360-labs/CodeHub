@@ -559,21 +559,8 @@ jobs:
           } > "$RUNNER_TEMP/codehub-release-body.md"
           echo "✔ Changelog del build $BUILD_NUMBER generado desde commits." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publicar config de actualización del APK
-        if: env.HAS_RELEASE_SECRETS == 'true'
-        shell: bash
-        env:
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-          APK_VERSION_CODE: ${{ steps.version.outputs.version_code }}
-        run: |
-          set -euo pipefail
-          MSG="$(git log -1 --format=%s "$GITHUB_SHA")"
-          MSG="${MSG:-Actualización de CodeHub ${VERSION}}"
-          EXTRA_ARGS=()
-          test -s "$RUNNER_TEMP/changelog-entry.json"
-          EXTRA_ARGS+=(--changelog-entry-file "$RUNNER_TEMP/changelog-entry.json")
-          node scripts/update-apk-config.js --version-code "$APK_VERSION_CODE" --fallback "$MSG" "${EXTRA_ARGS[@]}"
-
+      # La release de GitHub se publica primero: un backend caído/suspendido en Render
+      # nunca debe bloquear la publicación de un APK ya compilado y verificado.
       - name: Create Release
         if: env.HAS_RELEASE_SECRETS == 'true'
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
@@ -593,6 +580,25 @@ jobs:
           generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Best-effort: solo avisa si Render está caído o suspendido; la release ya existe.
+      - name: Publicar config de actualización del APK
+        if: env.HAS_RELEASE_SECRETS == 'true' && success()
+        continue-on-error: true
+        shell: bash
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          APK_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          MSG="$(git log -1 --format=%s "$GITHUB_SHA")"
+          MSG="${MSG:-Actualización de CodeHub ${VERSION}}"
+          EXTRA_ARGS=()
+          test -s "$RUNNER_TEMP/changelog-entry.json"
+          EXTRA_ARGS+=(--changelog-entry-file "$RUNNER_TEMP/changelog-entry.json")
+          if ! node scripts/update-apk-config.js --version-code "$APK_VERSION_CODE" --fallback "$MSG" "${EXTRA_ARGS[@]}"; then
+            echo "::warning::No se pudo publicar config en el backend (Render caído/suspendido). La release del APK ya está publicada; relanza Publicar config cuando Render esté activo."
+            exit 1
+          fi
 
       - name: Limpiar keystore local del runner
         if: always()
