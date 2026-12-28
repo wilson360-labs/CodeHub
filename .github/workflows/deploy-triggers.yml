@@ -117,7 +117,7 @@ jobs:
           if [[ ! "${HTTP_STATUS}" =~ ^2 ]]; then
             # Servicio suspendido/pausado por el dueño: Render API rechaza crear deploys.
             # No es un fallo de código ni de CI; avisar sin ensuciar el estado del commit.
-            if printf '%s' "${RESP}" | grep -qi "suspend"; then
+            if printf '%s' "${RESP}" | grep -qiE "suspend|bandwidth|usage limit|spend limit"; then
               echo "::warning::Servicio Render suspendido por el dueño (HTTP ${HTTP_STATUS}). Resume el servicio en Render Dashboard para reanudar deploys."
               exit 0
             fi

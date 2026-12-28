@@ -418,6 +418,7 @@ class CodeHubDnsVpnService : VpnService() {
         const val KEY_RESOLVER_MODE = "resolver_mode"
         const val KEY_LIST_UPDATED_AT = "list_updated_at"
         const val KEY_LIST_STATUS = "blocklist_status"
+        private const val KEY_LIST_ETAG = "blocklist_etag"
         /** Preferencia del usuario: MODE_ENCRYPTED (DoT primero, por defecto) o MODE_FAST (sin cifrado). */
         const val KEY_FILTER_MODE = "filter_mode"
         const val MODE_FAST = "fast"
@@ -441,15 +442,26 @@ class CodeHubDnsVpnService : VpnService() {
             val localFile = File(context.filesDir, PRIVATE_BLOCKLIST_FILE)
             val lastUpdated = preferences.getLong(KEY_LIST_UPDATED_AT, 0L)
             if (localFile.isFile && localFile.length() > 0 && System.currentTimeMillis() - lastUpdated < BLOCKLIST_REFRESH_INTERVAL_MS) return
+            val hasLocalCopy = localFile.isFile && localFile.length() > 0
+            val savedEtag = if (hasLocalCopy) preferences.getString(KEY_LIST_ETAG, "") else ""
             val connection = (URL(BLOCKLIST_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 7_000
                 readTimeout = 15_000
                 setRequestProperty("Accept", "text/plain")
                 setRequestProperty("User-Agent", "CodeHub-Android-DNS/1")
+                if (!savedEtag.isNullOrEmpty()) setRequestProperty("If-None-Match", savedEtag)
             }
             try {
                 val statusCode = connection.responseCode
+                if (statusCode == HttpURLConnection.HTTP_NOT_MODIFIED && hasLocalCopy) {
+                    // 304: la lista en disco sigue vigente; cero MB transferidos.
+                    if (liveRules.blocked.isEmpty()) {
+                        try { liveRules = parseBlocklist(localFile.readText(Charsets.UTF_8)) } catch (_: Throwable) { }
+                    }
+                    preferences.edit().putLong(KEY_LIST_UPDATED_AT, System.currentTimeMillis()).apply()
+                    return
+                }
                 if (statusCode != HttpURLConnection.HTTP_OK) {
                     preferences.edit().putString(
                         KEY_LIST_STATUS,
@@ -486,9 +498,11 @@ class CodeHubDnsVpnService : VpnService() {
                     temporary.delete()
                 }
                 liveRules = parsed
+                val newEtag = connection.getHeaderField("ETag").orEmpty()
                 preferences.edit()
                     .putInt(KEY_RULE_COUNT, parsed.blocked.size)
                     .putLong(KEY_LIST_UPDATED_AT, System.currentTimeMillis())
+                    .putString(KEY_LIST_ETAG, newEtag)
                     .putString(KEY_LIST_STATUS, "Lista activa · ${parsed.blocked.size} dominios")
                     .apply()
             } catch (error: Exception) {

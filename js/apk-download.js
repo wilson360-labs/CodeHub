@@ -1,12 +1,13 @@
 /* apk-download.js — descarga del APK de CodeHub.
  *
- * IMPORTANTE: el cliente NUNCA habla con GitHub. El repo es privado y no
- * debe exponerse. La resolución y el streaming del APK pasan por el
- * backend (codehub-98s6.onrender.com), que:
+ * El frontend pide la última release al backend (codehub-98s6.onrender.com),
+ * que:
  *   - resuelve la última release por su cuenta (con token del servidor),
  *   - responde GET /api/apk/latest con los assets disponibles,
- *   - sirve GET /api/download/<archivo>.apk como stream (sin redirecciones
- *     al origen de la release).
+ *   - responde GET /api/download/<archivo>.apk con un redirect 302 al asset
+ *     público de GitHub Releases (los ~40 MB NO pasan por el egress de Render).
+ * La descarga usa navegación (window.location.href), por lo que el 302 no
+ * está sujeto a CORS y funciona también dentro del WebView de la app.
  *
  * La arquitectura se detecta con js/apk-arch.js y el usuario puede
  * corregirla a mano (select) si el dispositivo se reporta mal.

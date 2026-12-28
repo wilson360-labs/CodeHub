@@ -1625,7 +1625,7 @@ const adsBlockDownloadLimiter = rateLimit({
 app.get('/api/security/adsblock.txt', adsBlockDownloadLimiter, async (req, res) => {
   try {
     if (!supabase) return res.status(503).type('text/plain').send('Supabase no está configurado.');
-    if (!adsBlockCache || Date.now() - adsBlockCacheAt > 120_000) {
+    if (!adsBlockCache || Date.now() - adsBlockCacheAt > 15 * 60_000) {
       const { data, error } = await supabase.storage.from(STORAGE_BUCKET).download('adsblock.txt');
       if (error || !data) {
         console.warn('No se pudo leer CodeHub/adsblock.txt:', error?.message || 'archivo vacío');
@@ -1672,9 +1672,16 @@ app.get('/api/security/adsblock.txt', adsBlockDownloadLimiter, async (req, res) 
     }
     res.set('Content-Type', 'text/plain; charset=utf-8');
     res.set('X-CodeHub-Blocklist', 'AdGuard DNS filter');
-    res.set('Cache-Control', 'public, max-age=120');
+    res.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     res.set('ETag', adsBlockCacheEtag);
-    if (req.headers['if-none-match'] === adsBlockCacheEtag) return res.status(304).end();
+    // Comparar ETag tolerando listas separadas por coma y prefijo debil W/:
+    // con 304 el telefono no vuelve a bajar los ~4 MB de la lista cada 6 horas.
+    const rawInm = String(req.headers['if-none-match'] || '');
+    const normTag = v => v.trim().replace(/^W\//, '');
+    const etagClean = normTag(adsBlockCacheEtag);
+    if (rawInm === '*' || rawInm.split(',').some(v => normTag(v) === etagClean)) {
+      return res.status(304).end();
+    }
     return res.status(200).send(adsBlockCache);
   } catch (error) {
     console.error('GET /api/security/adsblock.txt:', error.message);
@@ -2850,22 +2857,16 @@ app.get('/api/apps/:appId/download', async (req, res) => {
     if (tgPath) {
       return res.redirect(302, `${base}/api/tgfile/${encodeURIComponent(appDoc.appId)}${slot === 'plugin' ? '?slot=plugin' : ''}`);
     }
-    if (!fileName) fileName = target.split('/').pop().split('?')[0] || appDoc.appId;
-    let r;
-    try {
-      r = await fetch(target, { redirect: 'follow', headers: { 'User-Agent': 'CodeHub-Apps/1.0', Accept: '*/*' } });
-    } catch {
-      return res.status(502).json({ error: 'No se pudo alcanzar el origen' });
+    // Redirect 302 directo al origen (GitHub Releases, Supabase, etc.) en vez de hacer
+    // proxy pipe de decenas/cientos de MB por Render. Igual que /api/dl/:appId: el tracking
+    // ya se hace arriba en cliente/servidor y los bytes viajan directo del origen al usuario.
+    let parsedTarget;
+    try { parsedTarget = new URL(target); } catch { return res.status(400).json({ error: 'Enlace inválido' }); }
+    if (parsedTarget.protocol !== 'https:' && parsedTarget.protocol !== 'http:') {
+      return res.status(400).json({ error: 'Protocolo no permitido' });
     }
-    if (!r.ok) return res.status(502).json({ error: `origen HTTP ${r.status}` });
-    const ct = r.headers.get('content-type');
-    if (ct) res.setHeader('Content-Type', ct);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/"/g, '')}"`);
-    const cl = r.headers.get('content-length');
-    if (cl) res.setHeader('Content-Length', cl);
     res.setHeader('Cache-Control', 'no-store');
-    const { Readable } = require('stream');
-    Readable.fromWeb(r.body).pipe(res);
+    return res.redirect(302, target);
   } catch (e) {
     console.error('Error /api/apps/:appId/download:', e.message);
     if (!res.headersSent) res.status(500).json({ error: 'No se pudo descargar el binario' });
@@ -3677,31 +3678,11 @@ app.get('/api/download/:fileName', async (req, res) => {
           broadcast('download', { fileName: key });
           trackEvent('download', null, { app_name: key });
           tgAlert('download', () => `⬇️ <b>Descarga</b>: ${key}`, { windowMs: 15000 });
-          // Keep the public download endpoint stable and proxy the APK stream so
-          // clients never receive a redirect to the repository/release origin.
-          const upstream = await fetch(githubUrl, {
-            headers: { 'User-Agent': 'CodeHub-APK-Download', Accept: 'application/octet-stream' },
-            redirect: 'follow',
-            signal: AbortSignal.timeout(600_000),
-          });
-          if (!upstream.ok || !upstream.body) {
-            console.error('CodeHub APK upstream failed:', upstream.status, key);
-            return res.status(502).json({ error: 'No se pudo iniciar la descarga. Inténtalo de nuevo.' });
-          }
-          res.status(200);
-          res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-          res.setHeader('Content-Disposition', `attachment; filename="${key}"`);
-          res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          const contentLength = upstream.headers.get('content-length');
-          if (contentLength && /^\d+$/.test(contentLength)) res.setHeader('Content-Length', contentLength);
-          const body = Readable.fromWeb(upstream.body);
-          res.on('close', () => { if (!res.writableEnded) body.destroy(); });
-          body.on('error', error => {
-            console.error('CodeHub APK stream failed:', error.message);
-            if (!res.headersSent) res.status(502).end(); else res.destroy(error);
-          });
-          return body.pipe(res);
+          // Redirect 302 al asset publico de GitHub Releases: el navegador (location.href)
+          // y HttpURLConnection siguen el redirect sin CORS y los ~40 MB del APK NO pasan
+          // por el egress de Render (un proxy pipe agotaba los 5 GB gratuitos en ~120 descargas).
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.redirect(302, githubUrl);
         }
       } catch (error) {
         console.error('GitHub APK resolution failed:', error.message);
