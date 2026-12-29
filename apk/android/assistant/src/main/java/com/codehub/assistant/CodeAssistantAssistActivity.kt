@@ -4,34 +4,43 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** ACTION_ASSIST fallback used by Android variants that route assist through an activity. */
+/** ACTION_ASSIST entry point and hands-free command loop. */
 class CodeAssistantAssistActivity : ComponentActivity() {
     private val phase = androidx.compose.runtime.mutableStateOf(AssistantPhase.READY)
     private val transcript = androidx.compose.runtime.mutableStateOf("")
     private val message = androidx.compose.runtime.mutableStateOf("")
     private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
     private val voiceSetupAvailable = androidx.compose.runtime.mutableStateOf(false)
+    private val cloudFallbackAvailable = androidx.compose.runtime.mutableStateOf(false)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val handler = Handler(Looper.getMainLooper())
     private var speechInput: AssistantSpeechInput? = null
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    private lateinit var voiceFeedback: AssistantVoiceFeedback
+    private var handsFreeActive = false
+    private var handsFreeErrorRetries = 0
     private var remoteRecognitionAllowed = false
     private var forceRemoteRecognition = false
+    private var lastSpokenText: String = ""
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else {
+            handsFreeActive = false
             phase.value = AssistantPhase.ERROR
             message.value = "Sin permiso de micrófono. Puedes escribir la orden."
         }
@@ -39,6 +48,12 @@ class CodeAssistantAssistActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voiceFeedback = AssistantVoiceFeedback(this) {
+            if (handsFreeActive && !isFinishing && !isDestroyed) listen()
+        }
+        voiceFeedback.initialize { hasOfflineSpanish ->
+            if (!hasOfflineSpanish) voiceSetupAvailable.value = true
+        }
         val selectedText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
         if (selectedText.isNotBlank()) {
             message.value = "Texto seleccionado recibido en memoria. No lo guardé ni lo usé como una orden; escribe qué quieres que haga con él."
@@ -49,16 +64,14 @@ class CodeAssistantAssistActivity : ComponentActivity() {
         window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.attributes = window.attributes.apply { dimAmount = .38f }
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) tts?.language = Locale.getDefault()
-        }
         setContent {
             CodeAssistantTheme {
                 AssistantPanel(
                     phase = phase.value,
                     inputLevel = micLevel.floatValue,
                     showVoiceSetupAction = voiceSetupAvailable.value,
+                    showCloudAction = cloudFallbackAvailable.value,
+                    onUseCloud = ::resolveCloud,
                     onPrepareOfflineVoice = { startActivity(Intent(this, CodeAssistantSettingsActivity::class.java).putExtra(CodeAssistantSettingsActivity.EXTRA_PREPARE_OFFLINE_VOICE, true)) },
                     transcript = transcript.value,
                     message = message.value,
@@ -68,9 +81,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                         else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     onRun = ::execute,
-                    onSpeak = {
-                        if (ttsReady && message.value.isNotBlank()) tts?.speak(message.value, TextToSpeech.QUEUE_FLUSH, null, "code-assistant-fallback")
-                    },
+                    onSpeak = { speak(message.value, continueListening = handsFreeActive) },
                 )
             }
         }
@@ -86,18 +97,20 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         speechInput?.stop()
         speechInput = null
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
+        voiceFeedback.destroy()
+        ioScope.cancel()
         super.onDestroy()
     }
 
     private fun listen() {
         if (phase.value == AssistantPhase.LISTENING) {
+            handsFreeActive = false
             speechInput?.stop()
             speechInput = null
+            voiceFeedback.cancel()
             phase.value = AssistantPhase.READY
             message.value = "Escucha detenida. Puedes revisar o editar la orden."
             return
@@ -112,6 +125,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
         if (!useOnDevice && !remoteRecognitionAllowed) {
             remoteRecognitionAllowed = true
             if (!forceRemoteRecognition) {
+                handsFreeActive = false
                 phase.value = AssistantPhase.CONFIRMING
                 message.value = "El reconocimiento local no está disponible. Toca Permitir y hablar para usar el proveedor de voz de Android."
                 voiceSetupAvailable.value = true
@@ -120,32 +134,51 @@ class CodeAssistantAssistActivity : ComponentActivity() {
         }
         forceRemoteRecognition = false
         voiceSetupAvailable.value = false
+        voiceFeedback.releaseFocus()
+        handsFreeActive = true
         phase.value = AssistantPhase.LISTENING
         message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz de Android."
         speechInput = AssistantSpeechInput(this, object : AssistantSpeechInput.Listener {
-            override fun onReady() { phase.value = AssistantPhase.LISTENING }
+            override fun onReady() { handsFreeErrorRetries = 0; phase.value = AssistantPhase.LISTENING }
             override fun onLevel(level: Float) { micLevel.floatValue = level }
             override fun onPartial(text: String) { transcript.value = text }
             override fun onLanguageRetry(language: String) { message.value = "Reintentando dictado en $language…" }
+            override fun onRetry(attempt: Int) {
+                phase.value = AssistantPhase.LISTENING
+                message.value = "No alcancé a oírlo. Te escucho de nuevo ($attempt/2)."
+            }
             override fun onResult(text: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
                 transcript.value = text
                 if (text.isBlank()) {
-                    phase.value = AssistantPhase.ERROR
-                    message.value = "No recibí una orden clara. Intenta hablar después del tono o escribe la tarea."
+                    if (handsFreeActive) {
+                        phase.value = AssistantPhase.READY
+                        message.value = "No recibí una orden clara. Te escucho de nuevo."
+                        handler.postDelayed({ if (handsFreeActive && !isFinishing && !isDestroyed) listen() }, 400L)
+                    } else {
+                        phase.value = AssistantPhase.ERROR
+                        message.value = "No recibí una orden clara. Intenta hablar después del tono o escribe la tarea."
+                    }
                 } else execute()
             }
             override fun onError(code: Int, explanation: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
                 if ((code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || code == SpeechRecognizer.ERROR_CLIENT) && useOnDevice) {
+                    handsFreeActive = false
                     forceRemoteRecognition = true
                     remoteRecognitionAllowed = false
                     phase.value = AssistantPhase.CONFIRMING
                     message.value = "El dictado local no tuvo paquete compatible. Toca Permitir y hablar para probar el proveedor de Android. $explanation"
                     voiceSetupAvailable.value = true
+                } else if (handsFreeActive && code != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && handsFreeErrorRetries < 3) {
+                    handsFreeErrorRetries++
+                    phase.value = AssistantPhase.READY
+                    message.value = "El servicio de voz se interrumpió. Te escucho de nuevo ($handsFreeErrorRetries/3)…"
+                    handler.postDelayed({ if (handsFreeActive && !isFinishing && !isDestroyed) listen() }, 900L)
                 } else {
+                    handsFreeActive = false
                     phase.value = AssistantPhase.ERROR
                     message.value = explanation
                     voiceSetupAvailable.value = code == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
@@ -157,11 +190,32 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     private fun execute() {
         val raw = transcript.value.trim()
         if (raw.isBlank()) return
+        cloudFallbackAvailable.value = false
         when (val command = AssistantCommandParser.parse(raw)) {
-            AssistantCommand.StopListening -> { phase.value = AssistantPhase.READY; message.value = "Listo."; speak(message.value) }
+            AssistantCommand.StopListening -> {
+                handsFreeActive = false
+                voiceFeedback.cancel()
+                phase.value = AssistantPhase.READY
+                message.value = "Listo."
+                speak(message.value, continueListening = false)
+            }
             is AssistantCommand.Unknown -> {
                 phase.value = AssistantPhase.ERROR
-                message.value = "No encontré una acción local segura para \"${command.original}\". Prueba abrir app, linterna, Wi-Fi/Bluetooth/datos, volumen/brillo, música, hora/fecha/batería o llamada/SMS."
+                message.value = "No encontré una acción local segura para \"${command.original}\". Prueba abrir app, linterna, Wi-Fi/Bluetooth/datos, volumen/brillo, música, hora/fecha/batería o llamada/SMS; también puedes pedir ayuda en la nube."
+                cloudFallbackAvailable.value = true
+                speak(message.value)
+            }
+            is AssistantCommand.OpenEcosystem -> executeToolCall(AssistantToolCall(command.target, org.json.JSONObject()))
+            is AssistantCommand.WebSearch -> executeToolCall(AssistantToolCall("web_search", org.json.JSONObject().put("query", command.query)))
+            AssistantCommand.Help -> {
+                phase.value = AssistantPhase.READY
+                message.value = "Puedo abrir apps y pantallas de CodeHub, poner temporizadores y alarmas, preparar llamadas y SMS, navegar, controlar Wi‑Fi, Bluetooth, brillo, volumen y música, leer hora, fecha y batería, y resolver peticiones en la nube con tu permiso."
+                speak(message.value)
+            }
+            AssistantCommand.Repeat -> {
+                phase.value = AssistantPhase.READY
+                message.value = lastSpokenText.ifBlank { "Todavía no he dado una respuesta." }
+                speak(message.value)
             }
             is AssistantCommand.OpenApp -> openApp(command.requestedName)
             is AssistantCommand.Dial -> {
@@ -169,6 +223,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
                 message.value = "Abre el marcador para ${command.target}. La app Teléfono pedirá confirmar la llamada."
                 runCatching { startActivity(AssistantIntentFactory.dial(command.target)) }
                     .onFailure { phase.value = AssistantPhase.ERROR; message.value = "No pude abrir el marcador." }
+                speak(message.value)
             }
             is AssistantCommand.PrepareMessage -> runExternal(Intent(this, CodeAssistantMessageActivity::class.java)
                 .putExtra(CodeAssistantMessageActivity.EXTRA_TARGET, command.target)
@@ -193,11 +248,68 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             is AssistantCommand.SetVolume, AssistantCommand.MuteVolume, AssistantCommand.VibrateMode, AssistantCommand.SoundMode -> executeTool(command)
             AssistantCommand.VolumeUp, AssistantCommand.VolumeDown -> adjustVolume(command == AssistantCommand.VolumeUp)
             AssistantCommand.PlayPause, AssistantCommand.MediaNext, AssistantCommand.MediaPrevious -> executeTool(command)
-            is AssistantCommand.SearchCodeStream -> runExternal(Intent().setClassName(this, "com.tensei.ytxtube.MainActivity").putExtra(Intent.EXTRA_TEXT, command.query), "Abrí CodeStream.")
-            is AssistantCommand.UiClick, is AssistantCommand.UiSetText, is AssistantCommand.UiScroll, AssistantCommand.UiBack, AssistantCommand.UiHome -> { phase.value = AssistantPhase.ERROR; message.value = "La automatización de pantalla se ejecuta desde la sesión de VoiceInteraction." }
+            is AssistantCommand.SearchCodeStream -> executeToolCall(AssistantToolCall("codestream_search", org.json.JSONObject().put("query", command.query)))
+            is AssistantCommand.UiClick -> executeToolCall(AssistantToolCall("ui_click", org.json.JSONObject().put("target", command.target)))
+            is AssistantCommand.UiSetText -> executeToolCall(AssistantToolCall("ui_set_text", org.json.JSONObject().put("text", command.text)))
+            is AssistantCommand.UiScroll -> executeToolCall(AssistantToolCall("ui_scroll", org.json.JSONObject().put("direction", command.direction)))
+            AssistantCommand.UiBack -> executeToolCall(AssistantToolCall("ui_back", org.json.JSONObject()))
+            AssistantCommand.UiHome -> executeToolCall(AssistantToolCall("ui_home", org.json.JSONObject()))
             AssistantCommand.CurrentTime, AssistantCommand.CurrentDate, AssistantCommand.BatteryStatus -> showLocalInfo(command)
-            AssistantCommand.ScreenHelp -> { phase.value = AssistantPhase.ERROR; message.value = "Para leer la pantalla, invoca Code Assistant desde el gesto de asistente con contexto de pantalla permitido." }
+            AssistantCommand.ScreenHelp -> { phase.value = AssistantPhase.ERROR; message.value = "Para leer la pantalla, invoca Code Assistant desde el gesto de asistente con contexto de pantalla permitido."; speak(message.value) }
         }
+    }
+
+    private fun resolveCloud() {
+        val request = transcript.value.trim()
+        if (request.isBlank()) {
+            phase.value = AssistantPhase.ERROR
+            message.value = "Escribe primero qué quieres pedir."
+            return
+        }
+        cloudFallbackAvailable.value = false
+        phase.value = AssistantPhase.THINKING
+        message.value = "Consultando CodeHub y Gemini…"
+        ioScope.launch {
+            runCatching { AssistantCloudClient.resolve(this@CodeAssistantAssistActivity, request, "", null) }
+                .onSuccess { result ->
+                    if (result.toolName == null) {
+                        phase.value = AssistantPhase.READY
+                        message.value = result.answer.orEmpty().ifBlank { "El servicio no devolvió una respuesta." }
+                        speak(message.value)
+                    } else {
+                        val call = AssistantToolCall(result.toolName, result.args ?: org.json.JSONObject())
+                        if (AssistantToolRegistry.validate(call) == null) {
+                            phase.value = AssistantPhase.ERROR
+                            message.value = "La propuesta remota no coincide con una acción segura registrada; no ejecuté nada."
+                            speak(message.value)
+                        } else {
+                            executeToolCall(call, userConfirmed = false)
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    phase.value = AssistantPhase.ERROR
+                    message.value = error.message ?: "No se pudo usar el servicio en la nube. No se ejecutó ninguna acción."
+                    speak(message.value)
+                }
+        }
+    }
+
+    private fun executeToolCall(call: AssistantToolCall, userConfirmed: Boolean = false) {
+        ioScope.launch {
+            val result = AssistantToolExecutor.cascade(call, userConfirmed) { standardFallback(call) }
+            phase.value = if (result.needsFollowUp) AssistantPhase.CONFIRMING else if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+            message.value = result.message
+            speak(result.message)
+        }
+    }
+
+    private fun standardFallback(call: AssistantToolCall): AssistantExecutionResult = when (call.name) {
+        "open_wifi_panel", "open_wifi_settings" -> runExternalFallback(AssistantIntentFactory.wifiSettings(), "Abriendo panel de Wi-Fi.")
+        "open_bluetooth_panel", "open_bluetooth_settings" -> runExternalFallback(AssistantIntentFactory.bluetoothSettings(), "Abriendo ajustes de Bluetooth.")
+        "web_search" -> runExternalFallback(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(call.arguments.optString("query"))}")), "Abriendo búsqueda web.")
+        "codestream_search" -> runExternalFallback(Intent().setClassName(this, "com.tensei.ytxtube.MainActivity").putExtra("codehub_search_query", call.arguments.optString("query")), "Abriendo CodeStream.")
+        else -> AssistantExecutionResult(false, "No hay un Intent estándar equivalente para esta herramienta.")
     }
 
     private fun executeTool(command: AssistantCommand) {
@@ -219,20 +331,24 @@ class CodeAssistantAssistActivity : ComponentActivity() {
             AssistantCommand.AutoBrightness -> runCatching { android.provider.Settings.System.putInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC); phase.value=AssistantPhase.READY; message.value="Brillo automático activado."; speak(message.value) }.onFailure { runExternal(AssistantIntentFactory.displaySettings(),"Abriendo pantalla.") }
             is AssistantCommand.SetDarkMode -> runExternal(AssistantIntentFactory.darkModeSettings(), if (command.enabled) "Abriendo ajustes para modo oscuro." else "Abriendo ajustes para desactivar modo oscuro.")
             is AssistantCommand.SetBatterySaver -> runExternal(AssistantIntentFactory.batterySaverSettings(), "Abriendo ahorro de batería.")
-            AssistantCommand.StopListening -> { phase.value=AssistantPhase.READY; message.value="Listo."; speak(message.value) }
+            AssistantCommand.StopListening -> { handsFreeActive = false; voiceFeedback.cancel(); phase.value=AssistantPhase.READY; message.value="Listo."; speak(message.value, continueListening = false) }
             AssistantCommand.LockScreen, AssistantCommand.Screenshot, AssistantCommand.CleanRam -> { phase.value=AssistantPhase.READY; message.value="Esta acción requiere servicio del sistema/accesibilidad; úsala desde la sesión de asistente."; speak(message.value) }
             AssistantCommand.PlayPause, AssistantCommand.MediaNext, AssistantCommand.MediaPrevious -> mediaCommand(command)
-            else -> { phase.value=AssistantPhase.ERROR; message.value="Acción no disponible en este modo." }
+            else -> { phase.value=AssistantPhase.ERROR; message.value="Acción no disponible en este modo."; speak(message.value) }
         }
     }
 
     private fun openPanel(tool: String, fallback: Intent, label: String) {
-        CoroutineScope(Dispatchers.Main).launch {
-            val result = AssistantToolExecutor.cascade(AssistantToolCall(tool, org.json.JSONObject())) {
-                if (runCatching { startActivity(fallback); true }.getOrDefault(false)) AssistantExecutionResult(true, "Abriendo " + label + ".")
-                else AssistantExecutionResult(false, "No pude abrir " + label + ".")
-            }
-            phase.value = if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
+        executeToolCall(AssistantToolCall(tool, org.json.JSONObject())) {
+            if (runCatching { startActivity(fallback); true }.getOrDefault(false)) AssistantExecutionResult(true, "Abriendo " + label + ".")
+            else AssistantExecutionResult(false, "No pude abrir " + label + ".")
+        }
+    }
+
+    private fun executeToolCall(call: AssistantToolCall, userConfirmed: Boolean = false, fallback: suspend () -> AssistantExecutionResult) {
+        ioScope.launch {
+            val result = AssistantToolExecutor.cascade(call, userConfirmed, fallback)
+            phase.value = if (result.needsFollowUp) AssistantPhase.CONFIRMING else if (result.success) AssistantPhase.READY else AssistantPhase.ERROR
             message.value = result.message
             speak(result.message)
         }
@@ -301,6 +417,7 @@ class CodeAssistantAssistActivity : ComponentActivity() {
         } else {
             phase.value = if (apps.isEmpty()) AssistantPhase.ERROR else AssistantPhase.CONFIRMING
             message.value = if (apps.isEmpty()) "No encontré una app instalada llamada \"${requestedName}\"." else "Encontré varias apps. Escribe el nombre exacto."
+            speak(message.value)
         }
     }
 
@@ -313,11 +430,19 @@ class CodeAssistantAssistActivity : ComponentActivity() {
     private fun runExternal(action: Intent, success: String) {
         runCatching { startActivity(action) }
             .onSuccess { phase.value = AssistantPhase.READY; message.value = success; speak(success) }
-            .onFailure { phase.value = AssistantPhase.ERROR; message.value = "Android no encontró una app compatible. No se completó la acción." }
+            .onFailure { phase.value = AssistantPhase.ERROR; message.value = "Android no encontró una app compatible. No se completó la acción."; speak(message.value) }
     }
 
-    private fun speak(text: String) {
-        if (ttsReady && text.isNotBlank()) tts?.speak(text.take(500), TextToSpeech.QUEUE_FLUSH, null, "assist-${System.currentTimeMillis()}")
+    private fun runExternalFallback(action: Intent, success: String): AssistantExecutionResult = runCatching {
+        startActivity(action)
+        AssistantExecutionResult(true, success)
+    }.getOrDefault(AssistantExecutionResult(false, "Android no encontró una app compatible. No se completó la acción."))
+
+    private fun speak(text: String, continueListening: Boolean = handsFreeActive) {
+        if (text.isBlank()) return
+        lastSpokenText = text
+        val asksQuestion = text.trimEnd().endsWith("?") || text.trimEnd().endsWith("¿")
+        voiceFeedback.speak(text, continueListening = continueListening || asksQuestion)
     }
 
     companion object {

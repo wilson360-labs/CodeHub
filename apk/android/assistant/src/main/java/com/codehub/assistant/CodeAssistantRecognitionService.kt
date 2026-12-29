@@ -1,8 +1,10 @@
 package com.codehub.assistant
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
@@ -14,6 +16,10 @@ class CodeAssistantRecognitionService : RecognitionService() {
     private val active = ConcurrentHashMap<Callback, SpeechRecognizer>()
 
     override fun onStartListening(recognizerIntent: Intent?, callback: Callback) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            callback.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+            return
+        }
         val provider = findSystemProvider()
         if (provider == null) {
             callback.error(SpeechRecognizer.ERROR_CLIENT)
@@ -33,7 +39,11 @@ class CodeAssistantRecognitionService : RecognitionService() {
             override fun onPartialResults(partialResults: Bundle?) = callback.partialResults(partialResults)
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        speechRecognizer.startListening(recognizerIntent ?: Intent())
+        runCatching { speechRecognizer.startListening(recognizerIntent ?: Intent()) }
+            .onFailure {
+                release(callback, cancel = true)
+                callback.error(SpeechRecognizer.ERROR_CLIENT)
+            }
     }
 
     override fun onStopListening(callback: Callback) {

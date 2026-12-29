@@ -8,8 +8,6 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.telephony.SmsManager
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -40,9 +38,8 @@ class CodeAssistantMessageActivity : ComponentActivity() {
     private val choices = mutableStateOf<List<Pair<String, String>>>(emptyList())
     private val status = mutableStateOf("")
     private var handsFree = false
-    private var tts: TextToSpeech? = null
+    private lateinit var voiceFeedback: AssistantVoiceFeedback
     private var speechInput: AssistantSpeechInput? = null
-    private var ttsReady = false
     private var speechRetries = 0
     private val contactsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) resolveContact() else {
@@ -59,18 +56,8 @@ class CodeAssistantMessageActivity : ComponentActivity() {
         target.value = intent.getStringExtra(EXTRA_TARGET).orEmpty()
         body.value = intent.getStringExtra(EXTRA_BODY).orEmpty()
         handsFree = intent.getBooleanExtra(EXTRA_HANDS_FREE, false)
-        if (handsFree) tts = TextToSpeech(this) { result ->
-            ttsReady = result == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                tts?.language = java.util.Locale("es", "GT")
-                tts?.voices.orEmpty().firstOrNull { it.locale.language == "es" && !it.isNetworkConnectionRequired }?.let { tts?.voice = it }
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
-                    override fun onError(utteranceId: String?) = Unit
-                    override fun onDone(utteranceId: String?) { if (utteranceId == "sms-follow-up") Handler(Looper.getMainLooper()).post { listenForNumber() } }
-                })
-            }
-        }
+        voiceFeedback = AssistantVoiceFeedback(this) {}
+        voiceFeedback.initialize()
         if (target.value.any(Char::isLetter)) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) resolveContact()
             else if (handsFree) speakAndListen("Di el número del destinatario, o concede Contactos para buscar su nombre.")
@@ -129,7 +116,7 @@ class CodeAssistantMessageActivity : ComponentActivity() {
             else manager.sendTextMessage(target.value, null, body.value, null, null)
         }.onSuccess {
             status.value = "Android aceptó la solicitud de SMS. La red móvil todavía debe confirmar la entrega."
-            tts?.speak("Android aceptó el envío del mensaje", TextToSpeech.QUEUE_FLUSH, null, "sms-sent")
+            if (handsFree) voiceFeedback.speak("Android aceptó el envío del mensaje")
             Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1_200)
         }.onFailure {
             status.value = "No se pudo enviar directamente. Abro el borrador para que lo revises."
@@ -139,8 +126,7 @@ class CodeAssistantMessageActivity : ComponentActivity() {
 
     private fun speakAndListen(question: String) {
         status.value = question
-        if (ttsReady && tts?.voice?.isNetworkConnectionRequired == false) tts?.speak(question, TextToSpeech.QUEUE_FLUSH, null, "sms-follow-up")
-        else listenForNumber()
+        voiceFeedback.speak(question, onFinished = ::listenForNumber)
     }
 
     private fun listenForNumber() {
@@ -178,7 +164,7 @@ class CodeAssistantMessageActivity : ComponentActivity() {
 
     override fun onDestroy() {
         speechInput?.stop(); speechInput = null
-        tts?.stop(); tts?.shutdown(); tts = null
+        voiceFeedback.destroy()
         super.onDestroy()
     }
 

@@ -64,20 +64,42 @@ internal class CodeHubAssistantGateway(private val context: Context) : Assistant
     }
 
     override suspend fun executeEcosystem(call: AssistantToolCall): AssistantExecutionResult {
+        val query = call.arguments.optString("query").trim()
         val intent = when (call.name) {
-            "codebeat_play" -> Intent(context, com.codehub.app.music.ui.MusicPlayerActivity::class.java)
+            "codebeat_play" -> {
+                runCatching { MusicSessionBridge.onPlayerOpened() }
+                runCatching { dev.brahmkshatriya.echo.EchoBoot.start(context) }
+                if (dev.brahmkshatriya.echo.EchoBoot.isReady()) {
+                    Intent(context, dev.brahmkshatriya.echo.EchoBoot.mainActivity(context))
+                } else {
+                    Intent(context, com.codehub.app.music.ui.MusicPlayerActivity::class.java)
+                }
+            }
             "open_weather" -> Intent(context, NativeWeatherActivity::class.java)
             "open_store" -> Intent(context, NativeStoreActivity::class.java)
+            "open_my_apps" -> Intent(context, MainActivity::class.java).putExtra("open_native", "myapps")
+            "open_profile" -> Intent(context, MainActivity::class.java).putExtra("open_native", "profile")
+            "open_code_su" -> Intent(context, MainActivity::class.java).putExtra("open_native", "codesu")
+            "open_downloads" -> Intent(context, DownloadsActivity::class.java)
+            "open_privacy" -> Intent(context, CodeHubPrivacyActivity::class.java)
+            "open_assistant_settings" -> Intent(context, com.codehub.assistant.CodeAssistantSettingsActivity::class.java)
             "codestream_search" -> Intent(context, com.tensei.ytxtube.MainActivity::class.java)
-                .putExtra(Intent.EXTRA_TEXT, call.arguments.optString("query"))
-            "web_search" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(call.arguments.optString("query"))}"))
+                .putExtra("codehub_search_query", query)
+                .putExtra(Intent.EXTRA_TEXT, query)
+            "web_search" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}"))
             else -> return AssistantExecutionResult(false, "No existe una acción CodeHub registrada con ese nombre.")
         }
         return open(intent, when (call.name) {
             "codebeat_play" -> "Abrí CodeBeat; no inicié audio hasta que el reproductor lo confirme."
             "open_weather" -> "Abrí el clima de CodeHub."
             "open_store" -> "Abrí CodeHub Store."
-            "codestream_search" -> "Abrí CodeStream. Comprueba si la app tomó la consulta de búsqueda."
+            "open_my_apps" -> "Abrí Mis Apps."
+            "open_profile" -> "Abrí tu perfil de CodeHub."
+            "open_code_su" -> "Abrí CodeSu."
+            "open_downloads" -> "Abrí Descargas."
+            "open_privacy" -> "Abrí Privacidad y VPN."
+            "open_assistant_settings" -> "Abrí los ajustes de Code Assistant."
+            "codestream_search" -> if (query.isBlank()) "Abrí CodeStream." else "Abrí CodeStream buscando $query."
             else -> "Abrí la búsqueda web en el navegador."
         })
     }

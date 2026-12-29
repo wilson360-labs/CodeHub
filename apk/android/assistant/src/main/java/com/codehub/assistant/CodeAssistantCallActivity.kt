@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.speech.SpeechRecognizer
 import android.os.Handler
 import android.os.Looper
@@ -43,8 +41,7 @@ class CodeAssistantCallActivity : ComponentActivity() {
     private var choosingContact = false
     private var speechRetries = 0
     private var speechInput: AssistantSpeechInput? = null
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    private lateinit var voiceFeedback: AssistantVoiceFeedback
     private val contactsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) resolveContact() else {
             status.value = "No se concedió Contactos. Di el número o abre el marcador."
@@ -59,23 +56,8 @@ class CodeAssistantCallActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handsFree = intent.getBooleanExtra(EXTRA_HANDS_FREE, false)
         target.value = intent.getStringExtra(EXTRA_TARGET).orEmpty()
-        tts = TextToSpeech(this) { result ->
-            ttsReady = result == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                tts?.language = java.util.Locale("es", "GT")
-                tts?.voices.orEmpty().firstOrNull { it.locale.language == "es" && !it.isNetworkConnectionRequired }?.let { tts?.voice = it }
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
-                    override fun onError(utteranceId: String?) = Unit
-                    override fun onDone(utteranceId: String?) {
-                        when (utteranceId) {
-                            "call-follow-up" -> Handler(Looper.getMainLooper()).post { listenForContactChoice() }
-                            "call-start" -> Handler(Looper.getMainLooper()).post { launchCall() }
-                        }
-                    }
-                })
-            }
-        }
+        voiceFeedback = AssistantVoiceFeedback(this) {}
+        voiceFeedback.initialize()
         if (target.value.any(Char::isLetter)) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) resolveContact()
             else if (!handsFree) contactsPermission.launch(Manifest.permission.READ_CONTACTS)
@@ -149,8 +131,8 @@ class CodeAssistantCallActivity : ComponentActivity() {
     }
 
     private fun speakAndListen(text: String) {
-        if (ttsReady && tts?.voice?.isNetworkConnectionRequired == false) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "call-follow-up")
-        else listenForContactChoice()
+        status.value = text
+        voiceFeedback.speak(text, onFinished = ::listenForContactChoice)
     }
 
     private fun listenForContactChoice() {
@@ -209,9 +191,8 @@ class CodeAssistantCallActivity : ComponentActivity() {
 
     private fun placeConfirmedCall() {
         if (PhoneNumberUtils.isEmergencyNumber(target.value)) { openDialer(); return }
-        if (handsFree && ttsReady && tts?.voice?.isNetworkConnectionRequired == false) {
-            tts?.speak("Llamando", TextToSpeech.QUEUE_FLUSH, null, "call-start")
-        } else launchCall()
+        if (handsFree) voiceFeedback.speak("Llamando", onFinished = ::launchCall)
+        else launchCall()
     }
 
     private fun launchCall() {
@@ -228,7 +209,7 @@ class CodeAssistantCallActivity : ComponentActivity() {
 
     override fun onDestroy() {
         speechInput?.stop(); speechInput = null
-        tts?.stop(); tts?.shutdown(); tts = null
+        voiceFeedback.destroy()
         super.onDestroy()
     }
 

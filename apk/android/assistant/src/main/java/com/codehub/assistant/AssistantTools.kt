@@ -13,6 +13,7 @@ data class AssistantTool(
     val description: String,
     val parameters: JSONObject,
     val requiresConfirmation: Boolean = false,
+    val isEcosystem: Boolean = false,
 ) {
     fun asJson(): JSONObject = JSONObject()
         .put("type", "function")
@@ -61,14 +62,21 @@ object AssistantToolRegistry {
         AssistantTool("ui_scroll", "Scroll the current screen", objectSchema("direction" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("up", "down"))))),
         AssistantTool("ui_back", "Navigate back", objectSchema()),
         AssistantTool("ui_home", "Return to the home screen", objectSchema()),
-        AssistantTool("codebeat_play", "Open CodeBeat playback", objectSchema()),
-        AssistantTool("codestream_search", "Search CodeStream videos", objectSchema("query" to stringArg("Search terms", 200))),
-        AssistantTool("open_weather", "Open CodeHub weather", objectSchema()),
-        AssistantTool("open_store", "Open CodeHub Store", objectSchema()),
-        AssistantTool("web_search", "Open a web search", objectSchema("query" to stringArg("Search terms", 240))),
+        AssistantTool("codebeat_play", "Open CodeBeat playback", objectSchema(), isEcosystem = true),
+        AssistantTool("codestream_search", "Search CodeStream videos", objectSchema("query" to stringArg("Search terms", 200)), isEcosystem = true),
+        AssistantTool("open_weather", "Open CodeHub weather", objectSchema(), isEcosystem = true),
+        AssistantTool("open_store", "Open CodeHub Store", objectSchema(), isEcosystem = true),
+        AssistantTool("open_my_apps", "Open CodeHub My Apps", objectSchema(), isEcosystem = true),
+        AssistantTool("open_profile", "Open CodeHub profile", objectSchema(), isEcosystem = true),
+        AssistantTool("open_code_su", "Open CodeSu screen", objectSchema(), isEcosystem = true),
+        AssistantTool("open_downloads", "Open CodeHub downloads", objectSchema(), isEcosystem = true),
+        AssistantTool("open_privacy", "Open CodeHub privacy and VPN controls", objectSchema(), isEcosystem = true),
+        AssistantTool("open_assistant_settings", "Open Code Assistant settings", objectSchema(), isEcosystem = true),
+        AssistantTool("web_search", "Open a web search", objectSchema("query" to stringArg("Search terms", 240)), isEcosystem = true),
     )
     private val byName = tools.associateBy(AssistantTool::name)
     fun schemaJson(): JSONArray = JSONArray(tools.map(AssistantTool::asJson))
+    fun isEcosystemTool(name: String): Boolean = byName[name]?.isEcosystem == true
     fun validate(call: AssistantToolCall): AssistantTool? {
         val schema = byName[call.name] ?: return null
         if (call.arguments.length() > 8) return null
@@ -105,7 +113,7 @@ internal object AssistantToolExecutor {
         if (call.name.startsWith("ui_")) return AssistantAutomationService.perform(call)
         val gateway = AssistantGatewayRegistry.gateway
         if (gateway != null) {
-            val result = if (call.name in setOf("codebeat_play", "codestream_search", "open_weather", "open_store", "web_search")) {
+            val result = if (AssistantToolRegistry.isEcosystemTool(call.name)) {
                 withContext(Dispatchers.Main.immediate) { gateway.executeEcosystem(call) }
             } else withContext(Dispatchers.IO) { gateway.executeSystem(call) }
             if (result.success || result.needsFollowUp) return result
@@ -118,7 +126,7 @@ internal object AssistantToolExecutor {
             ?: return AssistantExecutionResult(false, "La acción solicitada no está registrada.")
         if (definition.requiresConfirmation && !userConfirmed) return AssistantExecutionResult(false, "Esta acción requiere confirmación visible.", true)
         val system = AssistantGatewayRegistry.gateway?.let { gateway ->
-            if (call.name in setOf("codebeat_play", "codestream_search", "open_weather", "open_store", "web_search")) {
+            if (AssistantToolRegistry.isEcosystemTool(call.name)) {
                 withContext(Dispatchers.Main.immediate) { gateway.executeEcosystem(call) }
             } else withContext(Dispatchers.IO) { gateway.executeSystem(call) }
         }

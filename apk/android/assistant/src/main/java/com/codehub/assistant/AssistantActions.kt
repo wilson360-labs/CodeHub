@@ -60,11 +60,16 @@ internal sealed interface AssistantCommand {
     data object CurrentDate : AssistantCommand
     data object BatteryStatus : AssistantCommand
     data object ScreenHelp : AssistantCommand
+    data class OpenEcosystem(val target: String) : AssistantCommand
+    data class WebSearch(val query: String) : AssistantCommand
+    data object Help : AssistantCommand
+    data object Repeat : AssistantCommand
     data object StopListening : AssistantCommand
     data class Unknown(val original: String) : AssistantCommand
 }
 
 internal object AssistantCommandParser {
+    private val ecosystemPattern = Regex("^(?:abre|abrir|inicia|iniciar|lanza|ejecuta|ve a|ir a|muestra|show|open)\\s+(?:la\\s+|el\\s+|las\\s+|los\\s+)?(codebeat|codestream|code stream|clima|weather|tienda|store|codehub store|mis apps|mis aplicaciones|mi perfil|perfil|codesu|code su|descargas|privacidad|ajustes del asistente|asistente)$", RegexOption.IGNORE_CASE)
     private val openAppPattern = Regex("^(?:abre|abrir|inicia|iniciar|lanza|ejecuta|open|launch)\\s+(?:(?:la|el)\\s+)?(?:(?:app|aplicacion)(?:\\s+de)?\\s+)?(.+)$", RegexOption.IGNORE_CASE)
     private val dialPattern = Regex("^(?:llama|llamar|marca|marcar|telefonea|telefonear)(?:\\s+(?:(?:a|al)\\s+)?(.+))?$", RegexOption.IGNORE_CASE)
     private val smsPattern = Regex("^(?:prepara|escribe|redacta)\\s+(?:un\\s+)?(?:sms|mensaje)\\s+(?:a\\s+)?(.+?)\\s+(?:diciendo|que diga)\\s+(.+)$", RegexOption.IGNORE_CASE)
@@ -75,6 +80,8 @@ internal object AssistantCommandParser {
     private val navigatePattern = Regex("^(?:navega|navegar|ve|ir|llevame)\\s+(?:a\\s+)?(.+)$", RegexOption.IGNORE_CASE)
     private val percentPattern = Regex("^(?:(?:pon|ajusta|establece|sube|baja)\\s+)?(?:el\\s+)?(volumen|brillo)\\s+(?:a\\s+|al\\s+)?(\\d{1,3})\\s*%?$", RegexOption.IGNORE_CASE)
     private val streamSearchPattern = Regex("^(?:busca|buscar)\\s+(.+?)\\s+(?:en\\s+)?(?:codestream|code stream)$", RegexOption.IGNORE_CASE)
+    private val webSearchPattern = Regex("^(?:busca|buscar)\\s+(.+?)\\s+(?:en\\s+(?:la\\s+)?web|en\\s+google|en\\s+internet)$", RegexOption.IGNORE_CASE)
+    private val webSearchPrefixPattern = Regex("^(?:busca|buscar)\\s+en\\s+(?:la\\s+)?web\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val clickPattern = Regex("^(?:toca|pulsa|presiona|haz clic en)\\s+(?:el\\s+)?(?:boton\\s+)?(.+)$", RegexOption.IGNORE_CASE)
     private val textEntryPattern = Regex("^(?:escribe|introduce|ingresa)\\s+(.+)$", RegexOption.IGNORE_CASE)
 
@@ -91,6 +98,20 @@ internal object AssistantCommandParser {
             .trimEnd('.', '!', '?')
     }
 
+    private fun ecosystemTool(name: String): String = when (name.lowercase(Locale.ROOT).trim()) {
+        "codebeat" -> "codebeat_play"
+        "codestream", "code stream" -> "codestream_search"
+        "clima", "weather" -> "open_weather"
+        "tienda", "store", "codehub store" -> "open_store"
+        "mis apps", "mis aplicaciones" -> "open_my_apps"
+        "mi perfil", "perfil" -> "open_profile"
+        "codesu", "code su" -> "open_code_su"
+        "descargas" -> "open_downloads"
+        "privacidad" -> "open_privacy"
+        "ajustes del asistente", "asistente" -> "open_assistant_settings"
+        else -> "open_app"
+    }
+
     private fun hasAny(t: String, vararg keys: String): Boolean = keys.any { t.contains(it) }
     private fun isOn(t: String): Boolean = hasAny(t, "enciende", "encender", "prende", "prender", "activa", "activar", "habilita", "habilitar", "pon ", "poner ", "conecta", "conectar")
     private fun isOff(t: String): Boolean = hasAny(t, "apaga", "apagar", "desactiva", "desactivar", "deshabilita", "deshabilitar", "quita", "quitar", "desconecta", "desconectar")
@@ -100,7 +121,10 @@ internal object AssistantCommandParser {
         val clean = normalize(text)
         if (clean.isBlank()) return AssistantCommand.Unknown(text)
         if (clean in setOf("gracias", "listo", "cerrar", "eso es todo", "nada mas", "salir")) return AssistantCommand.StopListening
+        if (clean in setOf("que puedes hacer", "que sabes hacer", "ayuda", "comandos")) return AssistantCommand.Help
+        if (clean in setOf("repite", "repitelo", "di eso otra vez")) return AssistantCommand.Repeat
 
+        ecosystemPattern.matchEntire(clean)?.let { return AssistantCommand.OpenEcosystem(ecosystemTool(it.groupValues[1])) }
         waPattern.matchEntire(clean)?.let { return AssistantCommand.SendWhatsApp(it.groupValues[1].trim(), it.groupValues[2].trim()) }
         smsPattern.matchEntire(clean)?.let { return AssistantCommand.PrepareMessage(it.groupValues[1].trim(), it.groupValues[2].trim()) }
         sendSmsPattern.matchEntire(clean)?.let { return AssistantCommand.SendSms(it.groupValues[1].trim(), it.groupValues[2].trim()) }
@@ -123,6 +147,8 @@ internal object AssistantCommandParser {
             if (value in 0..100) return if (it.groupValues[1] == "brillo") AssistantCommand.SetBrightness(value) else AssistantCommand.SetVolume(value)
         }
         streamSearchPattern.matchEntire(clean)?.let { return AssistantCommand.SearchCodeStream(it.groupValues[1].trim()) }
+        webSearchPattern.matchEntire(clean)?.let { return AssistantCommand.WebSearch(it.groupValues[1].trim()) }
+        webSearchPrefixPattern.matchEntire(clean)?.let { return AssistantCommand.WebSearch(it.groupValues[1].trim()) }
         clickPattern.matchEntire(clean)?.let { return AssistantCommand.UiClick(it.groupValues[1].trim()) }
         textEntryPattern.matchEntire(clean)?.let {
             val payload = it.groupValues[1].trim()

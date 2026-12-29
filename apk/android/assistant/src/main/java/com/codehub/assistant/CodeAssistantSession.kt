@@ -5,18 +5,15 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
 import android.service.voice.VoiceInteractionSession
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import java.util.Locale
-import android.speech.tts.UtteranceProgressListener
-import android.os.Handler
-import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,9 +26,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private var transcript = androidx.compose.runtime.mutableStateOf("")
     private var message = androidx.compose.runtime.mutableStateOf("")
     private var speechInput: AssistantSpeechInput? = null
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var ttsOfflineReady = false
+    private lateinit var voiceFeedback: AssistantVoiceFeedback
     private var remoteRecognitionAllowed = false
     private var forceRemoteRecognition = false
     private val micLevel = androidx.compose.runtime.mutableFloatStateOf(0f)
@@ -52,14 +47,17 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     private var screenText: String = ""
     private var screenContext: AssistantScreenContext = AssistantScreenContext()
     private val conversation = AssistantConversationMemory(6)
-    private var pendingFollowUpListen = false
+    private var lastSpokenText: String = ""
     private var handsFreeActive = false
+    private var handsFreeErrorRetries = 0
     private var sessionVisible = false
-    private var speechRetryCount = 0
     private var selectedScreenshot: Bitmap? = null
 
     override fun onCreate() {
         super.onCreate()
+        voiceFeedback = AssistantVoiceFeedback(context) {
+            if (handsFreeActive && sessionVisible) startListening()
+        }
         systemStatus.value = AssistantSystemStatus.inspect(context)
         ioScope.launch { routineDao.observeAll().collectLatest { routines.value = it } }
     }
@@ -113,34 +111,8 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             panelWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             panelWindow.attributes = panelWindow.attributes.apply { dimAmount = 0.38f }
         }
-        if (tts == null) {
-            tts = TextToSpeech(context) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                if (ttsReady) {
-                    tts?.language = Locale("es", "GT")
-                    val localSpanish = tts?.voices.orEmpty().firstOrNull { voice ->
-                        voice.locale.language == "es" && !voice.isNetworkConnectionRequired
-                    }
-                    if (localSpanish != null) {
-                        tts?.voice = localSpanish
-                        ttsOfflineReady = true
-                    } else {
-                        voiceSetupAvailable.value = true
-                        message.value = "No hay una voz española local instalada. La escucha seguirá; para respuestas habladas instala Español sin conexión en Ajustes de voz."
-                    }
-                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) = Unit
-                        override fun onError(utteranceId: String?) = Unit
-                        override fun onDone(utteranceId: String?) {
-                            if (utteranceId != "code-assistant-auto-response" || !pendingFollowUpListen) return
-                            pendingFollowUpListen = false
-                            Handler(Looper.getMainLooper()).post {
-                                if (sessionVisible) startListening()
-                            }
-                        }
-                    })
-                }
-            }
+        voiceFeedback.initialize { hasOfflineSpanish ->
+            if (!hasOfflineSpanish) voiceSetupAvailable.value = true
         }
         return view
     }
@@ -149,7 +121,6 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         super.onShow(args, showFlags)
         sessionVisible = true
         handsFreeActive = true
-        speechRetryCount = 0
         systemStatus.value = AssistantSystemStatus.inspect(context)
         // Use VoiceInteractionSession.startAssistantActivity to avoid BAL on Android 12-17.
         runCatching {
@@ -169,6 +140,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         sessionVisible = false
         speechInput?.stop()
         speechInput = null
+        voiceFeedback.cancel()
         micLevel.floatValue = 0f
         cloudFallbackAvailable.value = false
         voiceSetupAvailable.value = false
@@ -178,9 +150,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
         screenText = ""
         screenContext = AssistantScreenContext()
         conversation.clear()
-        pendingFollowUpListen = false
         handsFreeActive = false
-        speechRetryCount = 0
         pendingCallTarget = null
         pendingCallSpeaker = false
         pendingSmsTarget = null
@@ -191,9 +161,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     override fun onDestroy() {
         speechInput?.stop()
         speechInput = null
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
+        voiceFeedback.destroy()
         selectedScreenshot = null
         ioScope.cancel()
         super.onDestroy()
@@ -232,7 +200,6 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             message.value = "Escucha detenida. Puedes revisar o editar la orden."
             return
         }
-        if (phase.value != AssistantPhase.LISTENING) speechRetryCount = 0
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -261,20 +228,24 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
 
         forceRemoteRecognition = false
         voiceSetupAvailable.value = false
+        voiceFeedback.releaseFocus()
         handsFreeActive = true
         phase.value = AssistantPhase.LISTENING
         message.value = if (useOnDevice) "Te escucho. La voz se procesa en este teléfono." else "Te escucho con el proveedor de voz elegido en Android."
         speechInput = AssistantSpeechInput(context, object : AssistantSpeechInput.Listener {
-            override fun onReady() { phase.value = AssistantPhase.LISTENING }
+            override fun onReady() { handsFreeErrorRetries = 0; phase.value = AssistantPhase.LISTENING }
             override fun onLevel(level: Float) { micLevel.floatValue = level }
             override fun onPartial(text: String) { transcript.value = text }
             override fun onLanguageRetry(language: String) {
                 message.value = "El proveedor rechazó el idioma anterior; reintentando en $language."
             }
+            override fun onRetry(attempt: Int) {
+                phase.value = AssistantPhase.LISTENING
+                message.value = "No alcancé a oírlo. Te escucho de nuevo ($attempt/2)."
+            }
             override fun onResult(text: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
-                speechRetryCount = 0
                 transcript.value = text
                 if (text.isNotBlank()) {
                     phase.value = AssistantPhase.THINKING
@@ -287,20 +258,19 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             override fun onError(code: Int, explanation: String) {
                 speechInput = null
                 micLevel.floatValue = 0f
-                if (handsFreeActive && sessionVisible && code in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && speechRetryCount < 2) {
-                    speechRetryCount++
-                    phase.value = AssistantPhase.LISTENING
-                    message.value = "No alcancé a oírlo. Te escucho de nuevo (${speechRetryCount}/2)."
-                    Handler(Looper.getMainLooper()).postDelayed({ if (handsFreeActive && sessionVisible) startListening() }, 500L)
-                    return
-                }
                 if (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDevice) {
                     forceRemoteRecognition = true
                     remoteRecognitionAllowed = false
                     phase.value = AssistantPhase.CONFIRMING
                     message.value = "El reconocimiento sin conexión no incluye un paquete de español compatible. Toca ‘Permitir y hablar’ para probar el proveedor del teléfono; podría enviar audio a la nube."
                     voiceSetupAvailable.value = true
+                } else if (handsFreeActive && sessionVisible && code != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && handsFreeErrorRetries < 3) {
+                    handsFreeErrorRetries++
+                    phase.value = AssistantPhase.READY
+                    message.value = "El servicio de voz se interrumpió. Te escucho de nuevo ($handsFreeErrorRetries/3)…"
+                    Handler(Looper.getMainLooper()).postDelayed({ if (handsFreeActive && sessionVisible) startListening() }, 900L)
                 } else {
+                    handsFreeActive = false
                     phase.value = AssistantPhase.ERROR
                     message.value = explanation
                     voiceSetupAvailable.value = code == SpeechRecognizer.ERROR_SERVER_DISCONNECTED || code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
@@ -490,6 +460,16 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             AssistantCommand.CurrentDate -> showLocalInfo(AssistantCommand.CurrentDate)
             AssistantCommand.BatteryStatus -> showLocalInfo(AssistantCommand.BatteryStatus)
             AssistantCommand.ScreenHelp -> explainScreen(transcript.value.trim())
+            is AssistantCommand.OpenEcosystem -> executeTool(AssistantToolCall(command.target, org.json.JSONObject()), userConfirmed = false)
+            is AssistantCommand.WebSearch -> executeTool(AssistantToolCall("web_search", org.json.JSONObject().put("query", command.query)), userConfirmed = false)
+            AssistantCommand.Help -> {
+                phase.value = AssistantPhase.READY
+                message.value = "Puedo abrir apps y pantallas de CodeHub, poner temporizadores y alarmas, preparar llamadas y SMS, navegar, controlar Wi‑Fi, Bluetooth, brillo, volumen y música, leer hora, fecha y batería, y responder preguntas con tu permiso. Di ‘repite’ para volver a escuchar la última respuesta."
+            }
+            AssistantCommand.Repeat -> {
+                phase.value = AssistantPhase.READY
+                message.value = lastSpokenText.ifBlank { "Todavía no he dado una respuesta." }
+            }
             AssistantCommand.StopListening -> {
                 handsFreeActive = false
                 routineSteps = emptyList()
@@ -533,7 +513,7 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
                         if (AssistantToolRegistry.validate(call) == null) {
                             phase.value = AssistantPhase.ERROR
                             message.value = "La propuesta remota no coincide con una acción segura registrada; no ejecuté nada."
-                        } else if (result.toolName in setOf("set_brightness", "set_volume", "open_wifi_panel", "open_bluetooth_panel", "codebeat_play", "codestream_search", "open_weather", "open_store", "web_search")) {
+                        } else if (AssistantToolRegistry.isEcosystemTool(result.toolName) || result.toolName in setOf("set_brightness", "set_volume", "open_wifi_panel", "open_bluetooth_panel")) {
                             executeTool(call, userConfirmed = false)
                         } else {
                             val command = safeCloudCommand(result.toolName, args)
@@ -799,24 +779,14 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
     }
 
     private fun speakMessage() {
-        if (ttsReady && ttsOfflineReady && message.value.isNotBlank()) {
-            tts?.speak(message.value, TextToSpeech.QUEUE_FLUSH, null, "code-assistant-response")
-        } else {
-            message.value = "No hay una voz española instalada sin conexión. Puedes configurarla en Ajustes de voz del teléfono."
-        }
+        if (message.value.isNotBlank()) voiceFeedback.speak(message.value, continueListening = handsFreeActive)
     }
 
     private fun speakResponse(text: String, continueListening: Boolean = false) {
         if (text.isBlank()) return
-        if (!ttsReady || !ttsOfflineReady) {
-            voiceSetupAvailable.value = true
-            message.value = "No hay una voz española local instalada. Puedes instalar Español sin conexión desde Ajustes de voz."
-            pendingFollowUpListen = false
-            return
-        }
+        lastSpokenText = text
         val asksQuestion = text.trimEnd().endsWith("?") || text.trimEnd().endsWith("¿")
-        pendingFollowUpListen = continueListening || asksQuestion
-        tts?.speak(text.take(1800), TextToSpeech.QUEUE_FLUSH, null, "code-assistant-auto-response")
+        voiceFeedback.speak(text, continueListening = continueListening || asksQuestion || handsFreeActive)
         if (asksQuestion) phase.value = AssistantPhase.CONFIRMING
     }
 

@@ -7505,6 +7505,12 @@ const ASSISTANT_TOOLS = [
   { name: 'codestream_search', description: 'Abrir CodeStream con una consulta de vídeo.', parameters: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] } },
   { name: 'open_weather', description: 'Abrir el clima de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'open_store', description: 'Abrir CodeHub Store.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_my_apps', description: 'Abrir Mis Apps de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_profile', description: 'Abrir el perfil de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_code_su', description: 'Abrir la pantalla de CodeSu (sin ejecutar acciones privilegiadas).', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_downloads', description: 'Abrir las descargas de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_privacy', description: 'Abrir privacidad y controles VPN de CodeHub.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'open_assistant_settings', description: 'Abrir ajustes de Code Assistant.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'web_search', description: 'Abrir una búsqueda web que el usuario pueda revisar.', parameters: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] } },
 ];
 app.post('/api/assistant/resolve', assistantResolveLimiter, async (req, res) => {

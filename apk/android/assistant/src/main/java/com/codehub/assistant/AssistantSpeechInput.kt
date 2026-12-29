@@ -3,6 +3,8 @@
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -19,16 +21,20 @@ internal class AssistantSpeechInput(
         fun onPartial(text: String)
         fun onResult(text: String)
         fun onLanguageRetry(language: String)
+        fun onRetry(attempt: Int) = Unit
         fun onError(code: Int, explanation: String)
     }
 
     private val appContext = context.applicationContext
+    private val handler = Handler(Looper.getMainLooper())
     private var languages: List<String> = buildLanguageCandidates(Locale.getDefault(), null)
     private var recognizer: SpeechRecognizer? = null
     private var useOnDevice = false
     private var languageIndex = 0
     private var stopped = false
     private var retriedWithoutOffline = false
+    private var transientRetries = 0
+    private var retryRunnable: Runnable? = null
     private var currentLanguage: String = languages.first()
     private var activeLanguage: String? = null
 
@@ -38,6 +44,7 @@ internal class AssistantSpeechInput(
         useOnDevice = onDevice
         languageIndex = 0
         retriedWithoutOffline = false
+        transientRetries = 0
         languages = buildLanguageCandidates(Locale.getDefault(), null)
         OfflineSpeechModels.checkOfflineLanguageSupport(appContext) { support ->
             if (stopped) return@checkOfflineLanguageSupport
@@ -51,6 +58,8 @@ internal class AssistantSpeechInput(
 
     fun stop() {
         stopped = true
+        retryRunnable?.let(handler::removeCallbacks)
+        retryRunnable = null
         recognizer?.let {
             runCatching { it.cancel() }
             runCatching { it.destroy() }
@@ -88,6 +97,15 @@ internal class AssistantSpeechInput(
                     startAttempt()
                     return
                 }
+                if (error in TRANSIENT_ERRORS && transientRetries < 2) {
+                    transientRetries++
+                    listener.onRetry(transientRetries)
+                    retryRunnable = Runnable {
+                        retryRunnable = null
+                        startAttempt()
+                    }.also { handler.postDelayed(it, 400L * transientRetries) }
+                    return
+                }
                 if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
                     OfflineSpeechModels.checkOfflineLanguageSupport(appContext) { support ->
                         val extra = if (support.installed.isNotEmpty()) " Instalados: ${support.installed.joinToString()}. " else " "
@@ -123,9 +141,9 @@ internal class AssistantSpeechInput(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, arrayListOf(language, locale.language, "es-ES", "es-US", "es-MX"))
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_500L)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3_000L)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5_000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500L)
             .apply {
                 if (preferOffline) {
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
@@ -151,6 +169,15 @@ internal class AssistantSpeechInput(
     }
 
     companion object {
+        private val TRANSIENT_ERRORS = setOf(
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+        )
+
         fun buildLanguageCandidates(desired: Locale, installedMatch: String?): List<String> {
             val base = desired.language.lowercase(Locale.ROOT).ifBlank { "es" }
             val regional = desired.toLanguageTag().replace('_', '-')

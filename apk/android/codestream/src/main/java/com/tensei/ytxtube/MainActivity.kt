@@ -272,12 +272,22 @@ fun YtxTubeApp() {
     var shortsEntry by remember { mutableStateOf<VideoItem?>(null) }
     var openAllSubscriptions by remember { mutableStateOf(false) }
     var openSearch by remember { mutableStateOf(false) }
+    var pendingSearch by remember { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var isShortsCommentsOpen by remember { mutableStateOf(false) }
 
 
     LaunchedEffect(tab) { if (tab == Tab.Shorts && player.isPlaying) player.togglePlay() }
-    LaunchedEffect(openSearch) { if (openSearch) search.reset() }
+    LaunchedEffect(openSearch, pendingSearch) {
+        if (openSearch) {
+            search.reset()
+            pendingSearch?.let { query ->
+                pendingSearch = null
+                search.updateQuery(query)
+                search.submit()
+            }
+        }
+    }
 
     var channelState by remember { mutableStateOf<ChannelState?>(null) }
     val playlistFeed = remember(openPlaylist?.id) { openPlaylist?.let { lib.playlistFeed(it.id) } }
@@ -381,7 +391,12 @@ fun YtxTubeApp() {
         }
     }
 
-    fun handleIntent(inIntent: Intent?) {
+    fun handleIntent(inIntent: Intent?, onSearchQuery: (String) -> Unit = {}) {
+        val searchQuery = inIntent?.getStringExtra("codehub_search_query")?.trim().orEmpty()
+        if (searchQuery.isNotEmpty()) {
+            onSearchQuery(searchQuery)
+            return
+        }
         val target = parseIncomingIntent(inIntent) ?: return
         if (target.isShort) {
             shortsEntry = VideoItem(
@@ -413,9 +428,15 @@ fun YtxTubeApp() {
         }
     }
 
-    DisposableEffect(mainActivity) {
-        mainActivity?.intentHandler = { handleIntent(it) }
-        handleIntent(mainActivity?.intent)
+    val onVoiceSearch: (String) -> Unit = remember {
+        { query ->
+            pendingSearch = query
+            openSearch = true
+        }
+    }
+    DisposableEffect(mainActivity, onVoiceSearch) {
+        mainActivity?.intentHandler = { handleIntent(it, onVoiceSearch) }
+        handleIntent(mainActivity?.intent, onVoiceSearch)
         onDispose { mainActivity?.intentHandler = null }
     }
 
