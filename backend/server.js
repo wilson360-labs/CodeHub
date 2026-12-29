@@ -3311,7 +3311,7 @@ app.post('/api/chat', requireAuth, async (req, res) => {
 // ni persiste el contenido en el historial general de JARVIS.
 app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
   const task = typeof req.body?.task === 'string' ? req.body.task : '';
-  const allowedTasks = new Set(['summary', 'experience', 'guided_draft', 'job_match', 'review']);
+  const allowedTasks = new Set(['summary', 'experience', 'guided_draft', 'job_match', 'review', 'education', 'project', 'certification', 'skills', 'cover_letter', 'interview_prep', 'translate']);
   if (!allowedTasks.has(task)) return res.status(400).json({ error: 'Tarea de CV no válida.' });
   if (!hasAnyChatKey()) return res.status(503).json({ error: 'La ayuda de IA no está disponible ahora.' });
 
@@ -3324,6 +3324,8 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
   // are deliberately omitted from all provider requests.
   const profile = {
     targetRole: cleanText(raw.targetRole, 180),
+    targetRegion: ['ats', 'europass', 'north_america', 'latin_america'].includes(raw.targetRegion) ? raw.targetRegion : 'ats',
+    outputLanguage: ['es', 'en', 'pt', 'fr'].includes(raw.outputLanguage) ? raw.outputLanguage : 'es',
     summary: cleanText(raw.summary, 1200),
     skills: cleanList(raw.skills),
     experience: Array.isArray(raw.experience) ? raw.experience.slice(0, 12).map(item => ({
@@ -3348,7 +3350,7 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
       url: cleanText(item?.url, 300),
     })) : [],
     certifications: Array.isArray(raw.certifications) ? raw.certifications.slice(0, 12).map(item => ({
-      name: cleanText(item?.name, 180), issuer: cleanText(item?.issuer, 180), period: cleanText(item?.period, 80),
+      name: cleanText(item?.name, 180), issuer: cleanText(item?.issuer, 180), period: cleanText(item?.period, 80), details: cleanText(item?.details, 800),
     })) : [],
     languages: Array.isArray(raw.languages) ? raw.languages.slice(0, 10).map(item => ({
       name: cleanText(item?.name, 80), level: cleanText(item?.level, 80),
@@ -3374,8 +3376,15 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
     summary: 'Redacta el perfil profesional en español claro, con datos que estén respaldados por el perfil. Si falta información, no inventes: entrega una propuesta prudente y preguntas concretas.',
     experience: 'Convierte los hechos de una experiencia en una descripción breve, clara y orientada a resultados. No inventes cifras, responsabilidades, fechas, herramientas ni logros. Si faltan hechos, solicita detalles en preguntas y ofrece solo una redacción fiel.',
     guided_draft: 'Ayuda a una persona sin experiencia laboral formal. Aprovecha únicamente actividades, aprendizaje, proyectos, responsabilidades cotidianas y resultados que la persona haya escrito. No conviertas tareas hipotéticas en hechos. Devuelve un perfil inicial y, si hay material suficiente, un proyecto/actividad que la persona pueda revisar.',
-    job_match: 'Compara el perfil con la vacante. Distingue evidencia presente de requisitos ausentes. No afirmes que la persona posee una habilidad solo porque la vacante la pide. Sugiere palabras clave pertinentes sin relleno ni manipulación ATS.',
+    job_match: 'Compara el perfil con la vacante. Distingue evidencia presente de requisitos ausentes. No afirmes que la persona posee una habilidad solo porque la vacante la pide. Devuelve en keywords solo términos que ya aparezcan en el perfil o estén claramente respaldados por sus hechos; nunca conviertas un requisito sin evidencia en una habilidad. Sugiere palabras clave pertinentes sin relleno ni manipulación ATS.',
     review: 'Revisa integridad, claridad, consistencia y pertinencia del CV. No califiques con una puntuación arbitraria. Prioriza correcciones concretas y marca cualquier dato que deba confirmar la persona.',
+    education: 'Mejora únicamente los detalles de educación existentes: presenta enfoque, materias o conocimientos con claridad y sin inventar títulos, instituciones, fechas ni habilidades.',
+    project: 'Mejora la descripción del proyecto, voluntariado o actividad con verbos claros y resultados respaldados por los hechos. No lo presentes como empleo formal si no se indicó.',
+    certification: 'Mejora la descripción del curso o certificación usando solo el título, institución, fecha y detalles proporcionados. No inventes credenciales ni competencias.',
+    skills: 'Ordena y normaliza las habilidades ya enumeradas, sin agregar ninguna que no aparezca en el perfil. Devuelve una lista breve, sin duplicados y con nombres profesionales.',
+    cover_letter: 'Escribe una carta de presentación breve y específica con evidencia del CV y la vacante. No inventes nombre, empleador, logros ni requisitos. Deja saludo genérico si faltan datos.',
+    interview_prep: 'Prepara una guía breve de entrevista basada en los datos del CV y vacante: fortalezas con evidencia, preguntas probables, ideas para responder con hechos y preguntas que puede hacer la persona. No garantices resultados.',
+    translate: 'Traduce al idioma solicitado todas las secciones de contenido del perfil. Conserva el significado, tono nativo y nombres de herramientas; no añadas hechos. Devuelve exactamente la misma estructura traducida. El objeto de salida no debe contener nombre, correo, teléfono, ubicación, enlaces personales ni identificadores.',
   }[task];
   const responseShape = {
     summary: '{"suggestion":"texto","questions":["..."],"warnings":["..."]}',
@@ -3383,10 +3392,18 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
     guided_draft: '{"summary":"texto","activity":{"title":"...","kind":"proyecto|voluntariado|actividad académica|otro","description":"...","skills":["..."]},"questions":["..."],"warnings":["..."]}',
     job_match: '{"summary":"...","strengths":["..."],"gaps":["..."],"keywords":["..."],"actions":["..."],"warnings":["..."]}',
     review: '{"summary":"...","checks":[{"area":"...","status":"bien|mejorar|falta","advice":"..."}],"warnings":["..."]}',
+    education: '{"suggestion":"...","questions":["..."],"warnings":["..."]}',
+    project: '{"suggestion":"...","questions":["..."],"warnings":["..."]}',
+    certification: '{"suggestion":"...","questions":["..."],"warnings":["..."]}',
+    skills: '{"skills":["habilidad ya mencionada"],"warnings":["..."]}',
+    cover_letter: '{"suggestion":"carta de presentación completa","warnings":["..."]}',
+    interview_prep: '{"summary":"...","strengths":["..."],"questions":["pregunta probable · enfoque honesto para responder"],"actions":["pregunta que puede hacer la persona"],"warnings":["..."]}',
+    translate: '{"translated":{"rol":"...","sobre":"...","skills":["..."],"exp":[{"rol":"...","emp":"...","periodo":"...","desc":"..."}],"projects":[{"name":"...","role":"...","period":"...","desc":"...","skills":"..."}],"edu":[{"titulo":"...","inst":"...","periodo":"...","details":"..."}],"certifications":[{"name":"...","issuer":"...","period":"...","details":"..."}],"lang":[{"nombre":"...","nivel":"..."}]},"warnings":["..."]}',
   }[task];
   const system = [
     'Eres una orientadora profesional de currículum para personas de cualquier nivel y trayectoria.',
-    'Escribe en español neutro y amable. Sé directa, respetuosa y accesible. No des consejos legales ni prometas empleo.',
+    'Escribe en el idioma indicado en outputLanguage, con tono nativo, profesional, claro y amable. Sé directa, respetuosa y accesible. No des consejos legales ni prometas empleo.',
+    'Adapta el orden y las recomendaciones a targetRegion: ats prioriza estructura simple y títulos reconocibles; europass prioriza secciones claras y periodos; north_america evita foto, edad y datos personales innecesarios y prioriza logros medibles; latin_america adapta con flexibilidad sin pedir identificadores sensibles.',
     'Regla de veracidad: no inventes empleadores, títulos, fechas, métricas, habilidades, certificaciones ni resultados. No conviertas preguntas o ejemplos en hechos.',
     'Si no hay datos suficientes, pregunta qué hizo la persona, cómo lo hizo y qué resultado observó. No rellenes huecos con logros falsos.',
     taskInstructions,
@@ -3396,7 +3413,7 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
     const completion = await callAI([
       { role: 'system', content: system },
       { role: 'user', content: JSON.stringify(profile) },
-    ], 1200);
+    ], task === 'translate' ? 3000 : task === 'cover_letter' || task === 'interview_prep' ? 1800 : 1200);
     const candidate = String(completion.reply || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
     const result = JSON.parse(candidate);
     if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Formato de respuesta inválido');
@@ -3408,6 +3425,14 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
     console.warn('CV assistant provider failure:', error?.status || error?.message || 'unknown');
     res.status(502).json({ error: 'No se pudo completar la sugerencia. Tu borrador local sigue guardado.' });
   }
+});
+
+app.get('/api/cv/usage', requireAuth, async (req, res) => {
+  if (!req.authUser?.id) return res.status(401).json({ error: 'Inicia sesión para consultar el uso diario.' });
+  const key = 'u:' + req.authUser.id;
+  const [used, limit] = await Promise.all([getJarvisUsage(key), getJarvisLimit(true)]);
+  res.set('Cache-Control', 'no-store');
+  res.json({ used, limit, remaining: Math.max(0, limit - used) });
 });
 
 // Contacto (notifica vía WS)
