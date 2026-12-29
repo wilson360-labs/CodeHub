@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v8.19';
+const VERSION = 'codehub-v8.20';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -110,7 +110,7 @@ const PRECACHE = [
   '/widgets/weather/weather-widget.js',
   // dist/ (esbuild Fase 0.1 - bundles hasheados que index.html carga)
   '/dist/assets/js/apk-arch.9d3c873741.min.js',
-  '/dist/assets/js/apk-download.ec055d8d70.min.js',
+  '/dist/assets/js/apk-download.4a992631a3.min.js',
   '/dist/assets/js/auth.235962e2a0.min.js',
   '/dist/assets/js/bug-reporter.b22e5105cb.min.js',
   '/dist/assets/js/codehub-product.b928f86a86.min.js',
@@ -308,6 +308,14 @@ const MAP_TILE_HOSTS = [
 self.addEventListener('fetch', e => {
   const { request } = e;
   const url = new URL(request.url);
+
+  // Navegación cross-origin (descarga directa del APK desde GitHub Releases):
+  // fetch() dentro del SW no admite mode 'navigate' y responder 503 aquí
+  // mataría la descarga. Se deja resolver al navegador.
+  if (url.origin !== self.location.origin &&
+      (request.mode === 'navigate' || url.pathname.endsWith('.apk'))) {
+    return;
+  }
 
   // Teselas de mapa: no interceptar, dejar pasar tal cual (ver nota arriba).
   if (MAP_TILE_HOSTS.some(h => url.hostname === h || url.hostname.endsWith('.' + h))) {

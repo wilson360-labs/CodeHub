@@ -148,7 +148,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       "applicationSubCategory": "Herramientas todo en uno",
       "operatingSystem": "Android 7.0 o superior",
       "url": "https://wilson360-labs.vercel.app/",
-      "downloadUrl": "https://codehub-backend.tail3316ae.ts.net/api/download/app-release-signed.apk",
+      "downloadUrl": "https://github.com/wilson360-labs/CodeHub/releases/latest/download/app-release-signed.apk",
       "inLanguage": "es-GT",
       "description": "App Android creada en Guatemala que reúne herramientas, clima, música, alertas y un asistente propio en un solo lugar.",
       "featureList": [
@@ -3217,7 +3217,7 @@ async function chNotifWeatherCheck(lat, lon) {
 <script src="/dist/assets/js/codehub-product.b928f86a86.min.js" defer></script>
 <script src="/dist/assets/js/product-motion.fb499c6a5d.min.js" defer></script>
 <script src="/dist/assets/js/apk-arch.9d3c873741.min.js" defer></script>
-<script src="/dist/assets/js/apk-download.ec055d8d70.min.js" defer></script>
+<script src="/dist/assets/js/apk-download.4a992631a3.min.js" defer></script>
 
 <!-- EmailJS SDK — self-host local (sin depender del CDN en el APK/WebView) -->
 <script src="js/emailjs.min.js?v=20260831"></script>
@@ -4576,8 +4576,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // El APK se resuelve en js/apk-download.js: se detecta la arquitectura
   // del dispositivo (js/apk-arch.js) y se descarga el asset correspondiente
-  // desde el backend (codehub-backend.tail3316ae.ts.net/api/download/<asset>.apk).
-  // El repo de GitHub es privado: el cliente nunca lo consulta ni lo muestra.
+  // directo desde GitHub Releases (/releases/latest/download/<asset>.apk),
+  // sin pasar por el backend: funciona aunque el PC esté apagado.
 
 
   function isPublicInstallPage() {
@@ -4766,7 +4766,7 @@ document.addEventListener('DOMContentLoaded', () => {
       var major = parts[0] || 0, minor = parts[1] || 0;
       var isOld = !v || major < 7 || (major === 7 && minor < 50);
       if (!isOld) return;
-      var link = BACKEND_URL + '/api/download/app-release-signed.apk';
+      var link = 'https://github.com/wilson360-labs/CodeHub/releases/latest/download/app-release-signed.apk';
       setTimeout(function () {
         var overlay = document.createElement('div');
         overlay.id = 'ch-rescue-overlay';

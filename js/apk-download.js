@@ -1,13 +1,13 @@
 /* apk-download.js — descarga del APK de CodeHub.
  *
- * El frontend pide la última release al backend (codehub-backend.tail3316ae.ts.net),
- * que:
- *   - resuelve la última release por su cuenta (con token del servidor),
- *   - responde GET /api/apk/latest con los assets disponibles,
- *   - responde GET /api/download/<archivo>.apk con un redirect 302 al asset
- *     público de GitHub Releases (los ~40 MB NO pasan por el egress de Render).
- * La descarga usa navegación (window.location.href), por lo que el 302 no
- * está sujeto a CORS y funciona también dentro del WebView de la app.
+ * El frontend pide la última release al backend (codehub-backend.tail3316ae.ts.net)
+ * solo para mostrar versión/tag; si no responde, igual descarga.
+ * El archivo se baja DIRECTO de GitHub Releases:
+ *   https://github.com/wilson360-labs/CodeHub/releases/latest/download/<asset>
+ * así la descarga funciona aunque el PC que sirve el backend esté apagado
+ * (el backend /api/download/ sigue existiendo para la app y API, pero la web
+ * no depende de él). La navegación (window.location.href) no está sujeta a CORS
+ * y funciona también dentro del WebView de la app.
  *
  * La arquitectura se detecta con js/apk-arch.js y el usuario puede
  * corregirla a mano (select) si el dispositivo se reporta mal.
@@ -27,6 +27,7 @@
   var BACKEND = String(override.backend || CONFIG.backend).replace(/\/+$/, '');
   var META_URL = BACKEND + '/api/apk/latest';
   var DOWNLOAD_BASE = BACKEND + '/api/download/';
+  var GITHUB_RELEASE_BASE = 'https://github.com/wilson360-labs/CodeHub/releases/latest/download/';
 
   var ASSETS = {
     'arm64-v8a': 'app-release-arm64-v8a.apk',
@@ -112,7 +113,7 @@
   }
 
   function downloadUrlForAbi(abi) {
-    return DOWNLOAD_BASE + assetNameForAbi(abi);
+    return GITHUB_RELEASE_BASE + assetNameForAbi(abi);
   }
 
   function readOverride() {
@@ -262,8 +263,9 @@
     } catch (e) {}
   }
 
-  /* Metadatos públicos del backend. Si falla, el APK igual se puede
-     descargar por nombre de asset (el backend resuelve la última release). */
+  /* Metadatos públicos del backend (solo para mostrar versión/tag).
+     Si falla o el PC está apagado, la descarga igual arranca: GitHub
+     resuelve la última release por /releases/latest/download/<asset>. */
   function loadMeta() {
     var cached = readCache();
     if (cached && (Date.now() - cached.ts) < CONFIG.cacheTtl) {

@@ -4,8 +4,9 @@ const { isolatePage } = require('./isolate');
 /* Matriz móvil: detección de arquitectura + descarga del APK correcto.
  *
  * Reglas que fija:
- *   - El navegador NUNCA pide nada a github.com (repo privado).
- *   - La descarga sale del backend por el asset de la ABI detectada.
+ *   - La descarga va directo a GitHub Releases (/releases/latest/download/<asset>),
+ *     sin pasar por el backend: funciona aunque el PC esté apagado.
+ *   - El navegador NUNCA llama a api.github.com.
  *   - El usuario puede corregir la ABI a mano (select).
  */
 
@@ -30,7 +31,7 @@ const META = {
 };
 
 async function prepare(page) {
-  const hits = { download: [], github: [] };
+  const hits = { download: [], asset: [], github: [] };
 
   await isolatePage(page);
 
@@ -58,14 +59,23 @@ async function prepare(page) {
     }).catch(() => {});
   });
 
-  // Si el cliente intenta hablar con GitHub, queda registrado y se corta.
-  await page.route('**://api.github.com/**', route => {
+  // Descarga directa al asset de GitHub Releases (sin backend).
+  await page.route('https://github.com/**', route => {
+    hits.asset.push(route.request().url());
+    return route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="app.apk"'
+      },
+      body: 'PKfake-apk'
+    }).catch(() => {});
+  });
+
+  // Si el cliente intenta hablar con la API de GitHub, queda registrado y se corta.
+  await page.route('https://api.github.com/**', route => {
     hits.github.push(route.request().url());
     return route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"forbidden"}' }).catch(() => {});
-  });
-  await page.route('**://github.com/**', route => {
-    hits.github.push(route.request().url());
-    return route.abort().catch(() => {});
   });
 
   return hits;
@@ -97,9 +107,10 @@ test.describe('APK — matriz móvil', () => {
     await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
 
     await expect.poll(
-      () => hits.download.some(url => url.endsWith('/api/download/app-release-arm64-v8a.apk')),
+      () => hits.asset.some(url => url.endsWith('/releases/latest/download/app-release-arm64-v8a.apk')),
       { timeout: 15000 }
     ).toBe(true);
+    expect(hits.download).toEqual([]);
     expect(hits.github).toEqual([]);
     await context.close();
   });
@@ -130,6 +141,7 @@ test.describe('APK — matriz móvil', () => {
     expect(device.isIOS).toBe(true);
     expect(await statusText(page)).toMatch(/iOS/i);
     expect(hits.download).toEqual([]);
+    expect(hits.asset).toEqual([]);
     await context.close();
   });
 
@@ -149,9 +161,10 @@ test.describe('APK — matriz móvil', () => {
     await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
 
     await expect.poll(
-      () => hits.download.some(url => url.endsWith('/api/download/app-release-armeabi-v7a.apk')),
+      () => hits.asset.some(url => url.endsWith('/releases/latest/download/app-release-armeabi-v7a.apk')),
       { timeout: 15000 }
     ).toBe(true);
+    expect(hits.download).toEqual([]);
     expect(hits.github).toEqual([]);
     await context.close();
   });
@@ -171,19 +184,19 @@ test.describe('APK — matriz móvil', () => {
     await page.waitForFunction(() => document.querySelector('[data-apk-status]').textContent.includes('listo'), null, { timeout: 15000 });
 
     await expect.poll(
-      () => hits.download.some(url => url.endsWith('/api/download/app-release-signed.apk')),
+      () => hits.asset.some(url => url.endsWith('/releases/latest/download/app-release-signed.apk')),
       { timeout: 15000 }
     ).toBe(true);
+    expect(hits.download).toEqual([]);
     expect(hits.github).toEqual([]);
     await context.close();
   });
 
-  test('la página no menciona GitHub ni repite enlaces de descarga', async ({ page }) => {
+  test('la página no repite enlaces de descarga ni depende del backend', async ({ page }) => {
     await isolatePage(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const html = await page.content();
-    expect(html).not.toContain('github.com/wilson360-labs');
-    expect(html).not.toContain('releases/latest');
+    expect(html).not.toContain('/api/download/');
     expect(await page.locator('[data-apk-manual]').count()).toBe(0);
     const hero = await page.locator('.product-hero').innerText();
     expect(hero).not.toContain('Descarga directa del APK');
