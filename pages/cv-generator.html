@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
 <title>Generador de CV con IA — Wilson.E</title>
 <meta name="description" content="Crea tu currículum en minutos con plantillas profesionales y sugerencias con IA.">
 <link rel="canonical" href="https://wilson360-labs.vercel.app/cv-generador">
@@ -12,6 +13,7 @@
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   :root {
+    color-scheme:dark;
     --bg:#07070f; --surface:#0d0d1f; --panel:#111126;
     --text:#eef; --muted:#a8a49a; --border:rgba(240,185,90,.14);
     --primary:#d98a1f; --accent:#f0b95a; --cyan:#f7d08a; --green:#00e676; --red:#ff5a7a;
@@ -25,8 +27,8 @@
   .head .nav { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin-left:auto; }
   .btn { display:inline-flex; align-items:center; gap:.4rem; padding:.42rem .8rem; border-radius:10px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:.78rem; cursor:pointer; transition:all .15s; text-decoration:none; }
   .btn:hover { border-color:var(--primary); }
-  .btn.primary { background:linear-gradient(135deg,var(--primary),#d98a1f); border:none; font-weight:700; }
-  .btn.ai { background:linear-gradient(135deg,#d98a1f,#f0b95a); border:none; font-weight:700; }
+  .btn.primary { background:linear-gradient(135deg,var(--primary),#d98a1f); border:none; color:#1b140a; font-weight:700; }
+  .btn.ai { background:linear-gradient(135deg,#d98a1f,#f0b95a); border:none; color:#1b140a; font-weight:700; }
   .btn.ghost { background:transparent; }
   .btn:disabled { opacity:.5; cursor:default; }
 
@@ -37,6 +39,11 @@
   .fld { margin-bottom:.7rem; }
   .fld label { display:block; font-size:.7rem; color:var(--muted); margin-bottom:.25rem; font-family:ui-monospace,Menlo,Consolas,monospace; }
   .fld input,.fld textarea,.fld select { width:100%; padding:.5rem .6rem; border-radius:9px; border:1px solid var(--border); background:rgba(120,120,170,.08); color:var(--text); font-size:.82rem; font-family:inherit; }
+  input:not([type="checkbox"]):not([type="range"]):not([type="file"]),textarea,select { width:100%; min-width:0; padding:.5rem .6rem; border:1px solid var(--border); border-radius:9px; color:var(--text); background-color:var(--panel); font:inherit; font-size:.82rem; }
+  select { color-scheme:dark; color:var(--text); background-color:var(--panel); }
+  select option { color:#eef0ff; background:#111126; }
+  input,textarea,select { accent-color:var(--primary); }
+  input::placeholder,textarea::placeholder { color:#aaa8b8; opacity:1; }
   .fld textarea { min-height:70px; resize:vertical; }
   .fld input:focus,.fld textarea:focus { outline:none; border-color:var(--primary); }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
@@ -160,7 +167,7 @@
   .checklist ul { margin:.55rem 0 0 1.2rem; color:var(--muted); font-size:.75rem; line-height:1.7; }
   .checklist li.done { color:#b8f5d0; }
   .checklist li::marker { color:var(--accent); }
-  dialog.ai-dialog { width:min(92vw,620px); max-height:85vh; overflow:auto; border:1px solid rgba(240,185,90,.3); border-radius:18px; padding:0; color:var(--text); background:#111126; box-shadow:0 24px 80px rgba(0,0,0,.65); }
+  dialog.ai-dialog { color-scheme:dark; width:min(92vw,620px); max-height:85vh; overflow:auto; border:1px solid rgba(240,185,90,.3); border-radius:18px; padding:0; color:#eef0ff; background-color:#111126; box-shadow:0 24px 80px rgba(0,0,0,.65); }
   dialog.ai-dialog::backdrop { background:rgba(2,3,12,.78); backdrop-filter:blur(4px); }
   .ai-dialog-head,.ai-dialog-body,.ai-dialog-actions { padding:1rem 1.1rem; }
   .ai-dialog-head { border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.7rem; }
@@ -187,7 +194,7 @@
     .grid { display:block; }
     .cv-stage { border:none; padding:0; background:#fff; }
     #cv-preview { max-width:100%; }
-    .cv-paper { width:100%; }
+    .cv-paper { width:100%; min-height:0; aspect-ratio:auto !important; }
   }
 </style>
 </head>
@@ -306,7 +313,7 @@
       <div class="cv-toolbar">
         <button class="btn primary" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> Exportar PDF</button>
         <button class="btn" onclick="exportDocx()"><i class="fas fa-file-word"></i> Exportar Word (.docx)</button>
-        <button class="btn" onclick="window.print()"><i class="fas fa-print"></i> Imprimir</button>
+        <button class="btn" onclick="printCv()"><i class="fas fa-print"></i> Imprimir</button>
         <span class="status-line" id="status"></span>
       </div>
       <div class="preview-sticky"><div class="cv-stage">
@@ -556,7 +563,7 @@ function setDesign(key,value){
 }
 function moveDesignSection(index,delta){var next=index+delta;if(index<0||next<0||next>=data.design.order.length)return;var order=data.design.order.slice(),item=order.splice(index,1)[0];order.splice(next,0,item);data.design.order=order;saveLS();renderDesignControls();render();}
 function setSectionVisible(key,visible){if(!DESIGN_SECTIONS.some(function(item){return item.key===key;}))return;data.design.visibility[key]=!!visible;saveLS();render();}
-function resetDesign(){if(!confirm('¿Restablecer solo el diseño? El contenido de tu CV se conservará.'))return;data.design=JSON.parse(JSON.stringify(def.design));saveLS();fillForm();status('Diseño restablecido. El contenido se conservó.',3000);}
+function resetDesign(){if(!confirm('¿Restablecer la plantilla, el color y las opciones de diseño? El contenido de tu CV se conservará.'))return;data.tpl=def.tpl;data.color=def.color;data.design=JSON.parse(JSON.stringify(def.design));saveLS();fillForm();status('Diseño restablecido. El contenido se conservó.',3000);}
 function setTpl(t) { if(!['clasico','minimal','modern','executive'].includes(t))return;data.tpl=t;data.design.font=(t==='clasico'||t==='executive')?'georgia':'aptos';data.design.align=(t==='minimal'||t==='executive')?'center':'left';$('design-font').value=data.design.font;$('design-align').value=data.design.align;saveLS();document.querySelectorAll('.tpl-card').forEach(function(card){card.classList.toggle('on',card.dataset.tpl===t);});render(); }
 function setColor(el) {
   data.color = el.getAttribute('data-c'); saveLS();
@@ -769,6 +776,15 @@ function exportPDF() {
     })
     .catch(function () { status('❌ Error — usa Imprimir → Guardar como PDF'); })
     .then(function () { busy(btn, false); });
+}
+
+function printCv() {
+  var design=data.design||{},page=design.page==='letter'?'Letter':'A4';
+  var margin={narrow:'12mm',normal:'17mm',wide:'23mm'}[design.margin]||'17mm';
+  var style=$('cv-print-page');
+  if(!style){style=document.createElement('style');style.id='cv-print-page';document.head.appendChild(style);}
+  style.textContent='@page { size: '+page+' portrait; margin: '+margin+'; }';
+  window.print();
 }
 
 function saveData() {
