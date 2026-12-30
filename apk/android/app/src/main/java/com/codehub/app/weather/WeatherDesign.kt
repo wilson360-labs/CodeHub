@@ -2,7 +2,6 @@ package com.codehub.app.weather
 
 import android.content.Context
 import android.graphics.*
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -73,13 +72,6 @@ object WeatherDesign {
             accent = 0xFF95562E.toInt(), ok = 0xFF426E51.toInt(), warn = 0xFF8E5C1D.toInt(), danger = 0xFF9D352F.toInt(),
             chip = 0xFFF0F2EE.toInt()
         )
-    }
-
-    fun glassBg(p: Palette, radiusDp: Int = 28, strong: Boolean = false): Drawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = radiusDp.coerceAtMost(20).toFloat()
-        setColor(if (strong) p.glassStrong else p.glass)
-        setStroke(1, p.glassBorder)
     }
 
     fun applyGlass(view: View, p: Palette, radiusDp: Int = 28, strong: Boolean = false) {

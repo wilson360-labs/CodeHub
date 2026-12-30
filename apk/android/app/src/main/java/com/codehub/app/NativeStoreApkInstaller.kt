@@ -55,18 +55,6 @@ sealed interface ApkTransferState {
         else -> false
     }
 
-    fun phaseLabel(): String = when (this) {
-        Idle -> "INACTIVO"
-        is Downloading -> "DESCARGANDO"
-        Verifying -> "VERIFICANDO"
-        is Installing -> "INSTALANDO"
-        ReadyToInstall -> "LISTO"
-        is AwaitingUserConfirmation -> "CONFIRMAR"
-        Restarting -> "REINICIANDO"
-        Installed -> "INSTALADO"
-        is Failed -> "ERROR"
-        Cancelled -> "CANCELADO"
-    }
 }
 
 /**
@@ -107,11 +95,6 @@ object NativeStoreApkInstaller {
 
     /** Observable UI state; cards can collect this flow without owning download implementation. */
     val transfers: StateFlow<Map<String, ApkTransferState>> = mutableTransfers.asStateFlow()
-
-    private fun isSafeHost(host: String): Boolean {
-        val normalized = host.lowercase(Locale.ROOT)
-        return trustedHosts.any { normalized == it || normalized.endsWith(".$it") }
-    }
 
     /**
      * Starts (or replaces) the APK transfer for [appId].

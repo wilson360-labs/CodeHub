@@ -252,7 +252,6 @@ internal object AssistantIntentFactory {
     fun locationSettings() = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
     fun hotspotSettings() = Intent("android.settings.TETHER_SETTINGS")
     fun airplaneSettings() = Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-    fun soundSettings() = Intent(Settings.ACTION_SOUND_SETTINGS)
     fun displaySettings() = Intent(Settings.ACTION_DISPLAY_SETTINGS)
     fun batterySaverSettings() = Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
     fun darkModeSettings() = Intent(Settings.ACTION_DISPLAY_SETTINGS)

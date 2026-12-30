@@ -1,7 +1,5 @@
 package com.codehub.app.weather
 
-import kotlin.math.roundToInt
-
 enum class WeatherCondition { CLEAR_DAY, CLEAR_NIGHT, RAIN, CLOUDY, SNOW, STORM, FOG }
 
 data class HourPoint(
@@ -76,46 +74,6 @@ object WeatherUiMapper {
         else -> "Condiciones variables"
     }
 
-    fun mock(location: String = "Ciudad de Guatemala"): WeatherUiState = WeatherUiState(
-        location = location,
-        temp = 24,
-        feelsLike = 26,
-        description = "Parcialmente nublado",
-        condition = WeatherCondition.CLEAR_DAY,
-        high = 27,
-        low = 18,
-        hourly = listOf(
-            HourPoint("Ahora", 24, 10, 2, true),
-            HourPoint("14:00", 25, 15, 2, true),
-            HourPoint("15:00", 26, 20, 1, true),
-            HourPoint("16:00", 25, 45, 80, true),
-            HourPoint("17:00", 23, 60, 61, true),
-            HourPoint("18:00", 22, 40, 80, false),
-            HourPoint("19:00", 21, 20, 3, false),
-            HourPoint("20:00", 20, 10, 2, false),
-        ),
-        days = listOf(
-            DayForecast("Hoy", 18, 27, 2, 45),
-            DayForecast("Mié", 17, 26, 80, 60),
-            DayForecast("Jue", 17, 25, 61, 70),
-            DayForecast("Vie", 16, 27, 1, 20),
-            DayForecast("Sáb", 18, 28, 0, 5),
-            DayForecast("Dom", 19, 29, 0, 0),
-        ),
-        metrics = listOf(
-            WeatherMetric("Humedad", "68%", "Punto de rocío 17°", WeatherMetric.Tone.OK),
-            WeatherMetric("Viento", "12 km/h", "Ráfagas 22 km/h NE", WeatherMetric.Tone.ACCENT),
-            WeatherMetric("Índice UV", "6 Alto", "Protección 11:00-15:00", WeatherMetric.Tone.WARN),
-            WeatherMetric("Calidad / Alérgenos", "Buena", "AQI 42 · polen bajo", WeatherMetric.Tone.OK),
-        ),
-        alert = WeatherAlert(
-            "Probabilidad de lluvia",
-            "Lluvia ligera cerca de 17:00. Lleva paraguas.",
-            WeatherMetric.Tone.ACCENT
-        ),
-        backgroundAnimationEnabled = true,
-    )
-
     fun uvTone(uv: Double): WeatherMetric.Tone = when {
         uv >= 8 -> WeatherMetric.Tone.DANGER
         uv >= 6 -> WeatherMetric.Tone.WARN
@@ -135,5 +93,4 @@ object WeatherUiMapper {
         else -> WeatherMetric.Tone.ACCENT
     }
 
-    fun fmtTemp(v: Double?): Int? = v?.roundToInt()
 }

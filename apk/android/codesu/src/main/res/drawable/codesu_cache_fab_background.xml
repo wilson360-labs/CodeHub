@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#66EAD7C8">
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="@color/codesu_accent" />
-        </shape>
-    </item>
-</ripple>

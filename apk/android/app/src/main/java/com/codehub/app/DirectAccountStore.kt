@@ -28,8 +28,6 @@ internal object DirectAccountStore {
 
     fun savedSecret(context: Context): String = prefs(context).getString("secret", "").orEmpty()
 
-    fun savedName(context: Context): String = prefs(context).getString("name", "").orEmpty()
-
     /** Guarda la sesión cifrada y las prefs del perfil directo. */
     fun save(context: Context, account: JSONObject, token: String, secret: String) {
         val id = account.optString("id")

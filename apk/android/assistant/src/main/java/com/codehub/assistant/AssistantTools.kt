@@ -75,7 +75,6 @@ object AssistantToolRegistry {
         AssistantTool("web_search", "Open a web search", objectSchema("query" to stringArg("Search terms", 240)), isEcosystem = true),
     )
     private val byName = tools.associateBy(AssistantTool::name)
-    fun schemaJson(): JSONArray = JSONArray(tools.map(AssistantTool::asJson))
     fun isEcosystemTool(name: String): Boolean = byName[name]?.isEcosystem == true
     fun validate(call: AssistantToolCall): AssistantTool? {
         val schema = byName[call.name] ?: return null

@@ -745,7 +745,6 @@ class MusicPlayerActivity : Activity() {
     }
 
     private fun chooseHome() = home()
-    private fun chooseLibrary() = library()
 
     private fun styleTab(tab: TextView, selected: Boolean) {
         tab.setTypeface(

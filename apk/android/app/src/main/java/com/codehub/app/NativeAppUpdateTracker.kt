@@ -30,26 +30,6 @@ object NativeAppUpdateTracker {
     private val ignoredCache = LinkedHashMap<String, IgnoredUpdate>()
     private val historyCache = mutableListOf<InstalledUpdate>()
 
-    /** Semantic comparator: numeric segments when both parse, else flat compare. */
-    fun isVersionNewer(candidate: String, reference: String): Boolean {
-        val candidate = candidate.trim(); val reference = reference.trim()
-        if (candidate.isBlank() || reference.isBlank()) return candidate.isNotBlank()
-        val parts = candidate.split('.'); val expected = reference.split('.')
-        val size = maxOf(parts.size, expected.size)
-        repeat(size) { index ->
-            val left = parts.getOrNull(index)?.trim()?.toLongOrNull()
-            val right = expected.getOrNull(index)?.trim()?.toLongOrNull()
-            if (left != null && right != null) {
-                if (left != right) return left > right
-            } else {
-                val leftText = parts.getOrNull(index).orEmpty()
-                val rightText = expected.getOrNull(index).orEmpty()
-                if (leftText != rightText) return leftText > rightText
-            }
-        }
-        return false
-    }
-
     /** Loads (once) and caches the ignored map. */
     fun ignored(context: Context): Map<String, IgnoredUpdate> {
         ensure(context)
