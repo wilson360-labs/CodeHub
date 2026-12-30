@@ -965,6 +965,11 @@ class NativeWeatherActivity : Activity() {
             drawSky(canvas, w, horizon, t)
             drawWater(canvas, w, horizon, h, t)
             drawState(canvas, w, horizon, h, t)
+            // La brisa se anima con el dato de viento actual, incluso con cielo despejado.
+            // En lluvia y nieve ya hay partículas direccionales, así que evitamos recargar la escena.
+            if (snapshot.windKmh >= 12f && snapshot.wcode !in 51..82 && snapshot.wcode !in 71..77 && snapshot.wcode !in 85..86 && snapshot.wcode < 95) {
+                drawWind(canvas, w, horizon, t, WeatherVisual.accent(snapshot.state))
+            }
             drawReeds(canvas, w, h)
         }
 
@@ -1038,7 +1043,6 @@ class NativeWeatherActivity : Activity() {
             val cx = w * .74f
             val cy = horizon - h * .14f
             val r = minOf(w, h) * .095f
-            val stateColor = WeatherVisual.accent(snapshot.state)
             when {
                 snapshot.wcode in 0..3 -> {
                     if (snapshot.wcode < 3) {
@@ -1108,7 +1112,6 @@ class NativeWeatherActivity : Activity() {
                 WeatherVisual.State.CONTINENTAL -> {
                     drawCloud(canvas, w * .66f, horizon * .38f, dp(15).toFloat(), 0x55323133.toInt(), t, 2.4f)
                     drawCloud(canvas, w * .48f, horizon * .50f, dp(10).toFloat(), 0x33323133.toInt(), t, 1.7f)
-                    drawWind(canvas, w, horizon, t, stateColor)
                     if (snapshot.wcode >= 51 || snapshot.wcode >= 95) drawRain(canvas, w, horizon, t, 10, 0x66C2B6A8.toInt(), 1.5f)
                 }
                 WeatherVisual.State.POLAR -> {
@@ -1160,12 +1163,18 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawCloud(canvas: Canvas, x: Float, y: Float, r: Float, color: Int, t: Float, speed: Float) {
-            val dx = sin(t * Math.PI * 2 * speed).toFloat() * dp(9).toFloat()
+            val wind = if (snapshot.windKmh.isNaN()) 0f else snapshot.windKmh.coerceIn(0f, 90f)
+            val drift = dp(Math.round(3f + wind * .11f)).toFloat()
+            val dx = sin(t * Math.PI * 2 * speed).toFloat() * drift
             fill.color = color
             canvas.drawCircle(x - r * .7f + dx, y, r * .7f, fill)
             canvas.drawCircle(x + dx, y - r * .2f, r, fill)
             canvas.drawCircle(x + r * .75f + dx, y, r * .72f, fill)
             canvas.drawRoundRect(x - r * 1.4f + dx, y, x + r * 1.45f + dx, y + r * .65f, r * .3f, r * .3f, fill)
+            // Reflejo superior tenue que conserva contraste en los temas de día y noche.
+            stroke.color = ColorUtils.setAlphaComponent(if (snapshot.night) 0xFFEAF2F6.toInt() else 0xFFFFFFFF.toInt(), 42)
+            stroke.strokeWidth = dp(1).toFloat()
+            canvas.drawArc(x - r * .62f + dx, y - r * .92f, x + r * .52f + dx, y + r * .14f, 205f, 105f, false, stroke)
         }
 
         private fun drawLightning(canvas: Canvas, x: Float, y: Float, size: Float) {
@@ -1214,13 +1223,20 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawWind(canvas: Canvas, w: Float, horizon: Float, t: Float, color: Int) {
-            stroke.color = (color and 0x00FFFFFF) or 0x55000000
-            stroke.strokeWidth = dp(2).toFloat()
-            for (i in 0 until 4) {
-                val p = (t * 1.3f + i / 4f) % 1f
-                val x = w * (-.1f + p * 1.2f)
-                val y = horizon * (.28f + i * .14f)
-                canvas.drawLine(x, y, x + w * .18f, y, stroke)
+            val strength = ((snapshot.windKmh - 12f) / 48f).coerceIn(.18f, 1f)
+            val lineCount = if (snapshot.windKmh >= 35f) 5 else 3
+            stroke.color = ColorUtils.setAlphaComponent(if (snapshot.night) 0xFFE6F2F0.toInt() else color, (48 + strength * 74).toInt())
+            stroke.strokeWidth = dp(if (strength >= .7f) 2 else 1).toFloat()
+            for (i in 0 until lineCount) {
+                val p = (t * (.42f + strength * .95f) + i / lineCount.toFloat()) % 1f
+                val x = w * (-.22f + p * 1.38f)
+                val y = horizon * (.24f + i * .105f)
+                val length = w * (.12f + strength * .12f)
+                val path = Path().apply {
+                    moveTo(x, y)
+                    quadTo(x + length * .42f, y - dp(Math.round(2f + strength * 4f)).toFloat(), x + length, y)
+                }
+                canvas.drawPath(path, stroke)
             }
         }
 
