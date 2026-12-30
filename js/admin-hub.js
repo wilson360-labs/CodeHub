@@ -319,7 +319,7 @@ function switchTab(id, btn) {
   if (id === 'stats')    { loadAdminRatings(); loadSupabaseStats(); }
   if (id === 'add')      renderAddForm();
   if (id === 'visitors') loadVisitors();
-  if (id === 'status')   checkStatus();
+  if (id === 'status')   { checkStatus(); checkKeys(); }
   if (id === 'push')     {
     const summary = document.getElementById('push-summary');
     if (summary) summary.textContent = 'Se enviará a todos los dispositivos suscritos y activos.';
@@ -3085,6 +3085,43 @@ async function checkStatus() {
     setCard('vercel', 'online', `${Date.now()-t0}ms`);
   } catch {
     setCard('vercel', 'warning', 'CORS (ok)');
+  }
+}
+
+// ── KEY PROBE (funcionamiento real + latencia) ────────────────
+async function checkKeys(force = false) {
+  const listEl = document.getElementById('key-check-list');
+  const sumEl  = document.getElementById('key-check-summary');
+  if (!listEl || !sumEl) return;
+  if (!force && listEl.dataset.loaded === '1') return;
+  listEl.dataset.loaded = '1';
+  const colors = { ok: '#4ade80', warning: '#facc15', error: '#fb7185', unverified: 'var(--muted)', missing: 'var(--muted)' };
+  const labels = { ok: 'OK', warning: 'Aviso', error: 'Fallo', unverified: 'Sin prueba', missing: 'No configurada' };
+  sumEl.innerHTML = '<span class="live-badge" style="color:var(--muted)">Comprobando keys…</span>';
+  listEl.innerHTML = '<div style="padding:.5rem;color:var(--muted)">Comprobando keys y latencia…</div>';
+  try {
+    const res = await fetch(`${BACKEND}/api/admin/keys/probe${force ? '?refresh=1' : ''}`, {
+      headers: adminHeaders(), cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const c = data.counts || {};
+    sumEl.innerHTML = [
+      `<span class="live-badge" style="color:${colors.ok}">${c.ok || 0} OK</span>`,
+      `<span class="live-badge" style="color:${colors.error}">${c.error || 0} fallos</span>`,
+      `<span class="live-badge" style="color:${colors.warning}">${c.warning || 0} avisos</span>`,
+      `<span class="live-badge" style="color:var(--muted)">${(c.unverified || 0) + (c.missing || 0)} sin prueba / ausentes</span>`,
+      `<span class="live-badge" style="color:var(--muted)">${data.total_ms ?? 0}ms total${data.cached ? ' · caché' : ''}</span>`,
+    ].join('');
+    listEl.innerHTML = (data.results || []).map(item => `
+      <div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(56px,auto);gap:.45rem;align-items:start;padding:.42rem .5rem;border-bottom:1px solid var(--border);min-width:0">
+        <code style="color:var(--text);overflow-wrap:anywhere;min-width:0">${escapeHtml(item.key)}</code>
+        <span style="color:${colors[item.status] || 'var(--muted)'};overflow-wrap:anywhere;min-width:0">${escapeHtml(labels[item.status] || item.status)} · ${escapeHtml(item.reason || '')}</span>
+        <span style="color:var(--muted);text-align:right;white-space:nowrap">${item.latency_ms == null ? '—' : item.latency_ms + 'ms'}</span>
+      </div>`).join('') || '<div style="padding:.5rem;color:var(--muted)">Sin resultados</div>';
+  } catch (e) {
+    sumEl.innerHTML = '';
+    listEl.innerHTML = `<div style="padding:.5rem;color:#fb7185">No se pudo comprobar: ${escapeHtml(e.message)}</div>`;
   }
 }
 

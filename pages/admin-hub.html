@@ -756,16 +756,18 @@
     <div class="tab-panel" id="tab-status">
       <div class="section-title"><i class="fas fa-signal"></i> Estado de Servicios</div>
       <div class="svc-grid" id="svc-grid"></div>
-      <div class="section-title" style="margin-top:1rem"><i class="fas fa-key"></i> Variables de Entorno (Render)</div>
-      <div class="env-grid">
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> GROQ_API_KEY</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> GEMINI_API_KEY</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> MONGODB_URI</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> SUPABASE_URL</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> SUPABASE_KEY</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> ADMIN_KEY</div>
-        <div class="env-pill"><i class="fas fa-circle-check" style="color:var(--g)"></i> FRONTEND_URL</div>
-        <div class="env-pill"><i class="fas fa-circle-question" style="color:var(--a)"></i> REDIS_URL</div>
+      <div class="section-title" style="margin-top:1rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+        <span><i class="fas fa-key"></i> Comprobación de Keys</span>
+        <button class="blog-btn-primary secondary" type="button" onclick="checkKeys(true)" style="padding:.35rem .65rem;font-size:.68rem">
+          <i class="fas fa-rotate"></i> Volver a comprobar
+        </button>
+      </div>
+      <div id="key-check-summary" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.6rem;font-size:.67rem"></div>
+      <div id="key-check-list" style="border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:.68rem">
+        <div style="padding:.5rem;color:var(--muted)">Comprobando keys y latencia…</div>
+      </div>
+      <div style="font-size:.64rem;color:var(--muted);margin-top:.45rem;line-height:1.5">
+        Pruebas de solo lectura sin gasto de tokens. Latencia medida servidor→proveedor. Nunca se muestran valores de claves.
       </div>
     </div>
 
@@ -1202,7 +1204,7 @@
 
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
-<script src="../js/admin-hub.js?v=20261222a"></script>
+<script src="../js/admin-hub.js?v=20261230a"></script>
 <script src="../js/remote-config.js?v=20260826b"></script>
 <script src="../js/consent-banner.js?v=20261204b" defer></script>
 <script src="../js/connection-alert.js?v=20260810a" defer></script>

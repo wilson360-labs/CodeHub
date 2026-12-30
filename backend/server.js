@@ -5954,6 +5954,317 @@ app.get('/api/admin/github/secrets/audit', requireAdmin, async (req, res) => {
   }
 });
 
+// ── COMPROBACIÓN REAL DE KEYS + LATENCIA (solo admin) ──────────
+// Usa endpoints de solo lectura o de validación sin gasto de tokens.
+// Mide latencia servidor→proveedor; nunca devuelve valores de claves
+// ni cuerpos crudos de error de proveedores.
+const KEY_PROBE_TIMEOUT_MS = 6500;
+const KEY_PROBE_CACHE_MS   = 30000;
+let _keyProbeCache = null;
+let _keyProbeInFlight = null;
+
+function _keyProbeVerdict(status, text, parser) {
+  if (parser) {
+    const custom = parser(status, text);
+    if (custom) return custom;
+  }
+  if (status >= 200 && status < 300) return { status: 'ok', reason: 'OK' };
+  if (status === 401) return { status: 'error', reason: 'Clave rechazada (401)' };
+  if (status === 403) return { status: 'error', reason: 'Acceso denegado (403)' };
+  if (status === 429) return { status: 'warning', reason: 'Límite de tasa (429)' };
+  if (status >= 500) return { status: 'error', reason: `Error del proveedor (${status})` };
+  return { status: 'warning', reason: `Respuesta inesperada (${status})` };
+}
+
+function _keyProbeWithTimeout(promise, ms = KEY_PROBE_TIMEOUT_MS) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function _probeHttp(key, label, url, options = {}, parser) {
+  const t0 = Date.now();
+  let httpStatus = null;
+  try {
+    const res = await fetch(url, { ...options, signal: AbortSignal.timeout(KEY_PROBE_TIMEOUT_MS) });
+    httpStatus = res.status;
+    const text = await res.text();
+    const verdict = _keyProbeVerdict(res.status, text, parser);
+    return { key, label, ...verdict, http_status: httpStatus, latency_ms: Date.now() - t0 };
+  } catch (e) {
+    const timeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    return { key, label, status: 'error',
+      reason: timeout ? `Sin respuesta (${KEY_PROBE_TIMEOUT_MS}ms)` : 'Error de red',
+      http_status: httpStatus, latency_ms: Date.now() - t0 };
+  }
+}
+
+async function runKeyProbes() {
+  const env = process.env;
+  const has = k => !!String(env[k] || '').trim();
+  const bearer = k => ({ headers: { Authorization: `Bearer ${env[k]}` } });
+  const missing = (key, label, reason = 'No configurada') =>
+    ({ key, label, status: 'missing', reason, http_status: null, latency_ms: null });
+
+  const parseGoogleMaps = (status, text) => {
+    let st;
+    try { st = JSON.parse(text).status; } catch { return null; }
+    if (st === 'OK' || st === 'ZERO_RESULTS') return { status: 'ok', reason: 'OK' };
+    if (st === 'REQUEST_DENIED') return { status: 'error', reason: 'API key denegada o restringida' };
+    if (st === 'OVER_QUERY_LIMIT' || st === 'OVER_DAILY_LIMIT') return { status: 'error', reason: 'Cuota agotada' };
+    return null;
+  };
+  const parseTurnstile = (status, text) => {
+    let codes = [];
+    try { codes = JSON.parse(text)['error-codes'] || []; } catch {}
+    if (codes.includes('invalid-input-secret') || codes.includes('missing-input-secret'))
+      return { status: 'error', reason: 'Secret inválido' };
+    if (status >= 200 && status < 300) return { status: 'ok', reason: 'Secreto aceptado (sin token de prueba)' };
+    return null;
+  };
+  const parseElevenLabs = (status, text) =>
+    status === 401 && /missing (the )?permission/i.test(text)
+      ? { status: 'warning', reason: 'Clave activa; sin permisos de lectura' } : null;
+  const parseMapTiler = (status, text) =>
+    status === 403 && /usage restricted/i.test(text)
+      ? { status: 'warning', reason: 'Clave restringida por dominio/IP' } : null;
+  const parseTelegram = (_status, text) => {
+    try { if (JSON.parse(text).ok === true) return { status: 'ok', reason: 'Bot activo' }; } catch {}
+    return null;
+  };
+
+  const probes = [];
+
+  // Infraestructura y credenciales propias
+  if (!has('MONGODB_URI')) {
+    probes.push(missing('MONGODB_URI', 'MongoDB Atlas'));
+  } else if (!dbConnected) {
+    probes.push({ key: 'MONGODB_URI', label: 'MongoDB Atlas', status: 'error',
+      reason: 'Sin conexión activa', http_status: null, latency_ms: null });
+  } else {
+    probes.push((async () => {
+      const t0 = Date.now();
+      try {
+        await _keyProbeWithTimeout(mongoose.connection.db.admin().ping());
+        return { key: 'MONGODB_URI', label: 'MongoDB Atlas', status: 'ok',
+          reason: 'Ping OK', http_status: null, latency_ms: Date.now() - t0 };
+      } catch {
+        return { key: 'MONGODB_URI', label: 'MongoDB Atlas', status: 'error',
+          reason: `Sin respuesta (${KEY_PROBE_TIMEOUT_MS}ms)`, http_status: null, latency_ms: Date.now() - t0 };
+      }
+    })());
+  }
+
+  if (has('SUPABASE_URL') && has('SUPABASE_KEY')) {
+    probes.push(_probeHttp('SUPABASE_URL + SUPABASE_KEY', 'Supabase · REST',
+      `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/daily_stats?select=date&limit=1`,
+      { headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}` } }));
+  } else {
+    probes.push(missing('SUPABASE_URL + SUPABASE_KEY', 'Supabase · REST'));
+  }
+
+  if (has('REDIS_URL') && redis) {
+    probes.push((async () => {
+      const t0 = Date.now();
+      try {
+        await _keyProbeWithTimeout(redis.ping());
+        return { key: 'REDIS_URL', label: 'Redis · caché', status: 'ok',
+          reason: 'PONG', http_status: null, latency_ms: Date.now() - t0 };
+      } catch {
+        return { key: 'REDIS_URL', label: 'Redis · caché', status: 'error',
+          reason: `Sin respuesta (${KEY_PROBE_TIMEOUT_MS}ms)`, http_status: null, latency_ms: Date.now() - t0 };
+      }
+    })());
+  } else {
+    probes.push(missing('REDIS_URL', 'Redis · caché', has('REDIS_URL') ? 'Cliente no conectado' : 'No configurada (usa memoria)'));
+  }
+
+  probes.push({ key: 'ADMIN_KEY', label: 'Admin Hub · autenticación', status: 'ok',
+    reason: 'Sesión admin válida', http_status: null, latency_ms: 0 });
+
+  if (has('GITHUB_TOKEN')) {
+    probes.push(_probeHttp('GITHUB_TOKEN', 'GitHub · API', 'https://api.github.com/user',
+      { headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, 'User-Agent': 'CodeHub-Admin' } }));
+  } else {
+    probes.push(missing('GITHUB_TOKEN', 'GitHub · API'));
+  }
+
+  if (has('FIREBASE_SERVICE_ACCOUNT')) {
+    probes.push((async () => {
+      const t0 = Date.now();
+      try {
+        const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+        if (!sa.client_email || !sa.private_key) throw new Error('service account incompleto');
+        const now = Math.floor(Date.now() / 1000);
+        const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+        const head = b64({ alg: 'RS256', typ: 'JWT' });
+        const claim = b64({
+          iss: sa.client_email,
+          scope: 'https://www.googleapis.com/auth/firebase.messaging',
+          aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 300,
+        });
+        const sig = crypto.createSign('RSA-SHA256').update(`${head}.${claim}`).sign(sa.private_key, 'base64url');
+        const res = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            assertion: `${head}.${claim}.${sig}` }).toString(),
+          signal: AbortSignal.timeout(KEY_PROBE_TIMEOUT_MS),
+        });
+        return { key: 'FIREBASE_SERVICE_ACCOUNT', label: 'Firebase · push Android',
+          ..._keyProbeVerdict(res.status, await res.text()),
+          http_status: res.status, latency_ms: Date.now() - t0 };
+      } catch {
+        return { key: 'FIREBASE_SERVICE_ACCOUNT', label: 'Firebase · push Android',
+          status: 'error', reason: 'Service account inválido o sin respuesta',
+          http_status: null, latency_ms: Date.now() - t0 };
+      }
+    })());
+  } else {
+    probes.push(missing('FIREBASE_SERVICE_ACCOUNT', 'Firebase · push Android'));
+  }
+
+  if (has('VAPID_PUBLIC_KEY') && has('VAPID_PRIVATE_KEY')) {
+    probes.push((async () => {
+      const t0 = Date.now();
+      try {
+        webpush.setVapidDetails('mailto:admin@codehub.local', env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+        return { key: 'VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY', label: 'Web Push · VAPID',
+          status: 'ok', reason: 'Formato válido (sin envío de prueba)',
+          http_status: null, latency_ms: Date.now() - t0 };
+      } catch {
+        return { key: 'VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY', label: 'Web Push · VAPID',
+          status: 'error', reason: 'Claves VAPID inválidas',
+          http_status: null, latency_ms: Date.now() - t0 };
+      }
+    })());
+  } else {
+    probes.push(missing('VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY', 'Web Push · VAPID'));
+  }
+
+  // Proveedores de IA (solo lectura de modelos / cuenta, sin generación)
+  const aiEndpoints = [
+    ['GROQ_API_KEY', 'Groq', 'https://api.groq.com/openai/v1/models', bearer('GROQ_API_KEY')],
+    ['CEREBRAS_API_KEY', 'Cerebras', 'https://api.cerebras.ai/v1/models', bearer('CEREBRAS_API_KEY')],
+    ['OPENROUTER_API_KEY', 'OpenRouter', 'https://openrouter.ai/api/v1/auth/key', bearer('OPENROUTER_API_KEY')],
+    ['ANTHROPIC_API_KEY', 'Anthropic Claude', 'https://api.anthropic.com/v1/models',
+      { headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } }],
+    ['GEMINI_API_KEY', 'Gemini', `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(env.GEMINI_API_KEY || '')}`, {}],
+    ['MISTRAL_API_KEY', 'Mistral', 'https://api.mistral.ai/v1/models', bearer('MISTRAL_API_KEY')],
+    ['COHERE_API_KEY', 'Cohere', 'https://api.cohere.com/v1/models', bearer('COHERE_API_KEY')],
+    ['KIMI_API_KEY', 'Kimi (Moonshot)', 'https://api.moonshot.ai/v1/models', bearer('KIMI_API_KEY')],
+    ['HUGGINGFACE_API_KEY', 'HuggingFace', 'https://huggingface.co/api/whoami-v2', bearer('HUGGINGFACE_API_KEY')],
+    ['TOGETHER_API_KEY', 'Together', 'https://api.together.xyz/v1/models', bearer('TOGETHER_API_KEY')],
+    ['MINIMAX_API_KEY', 'MiniMax', 'https://api.minimax.io/v1/models', bearer('MINIMAX_API_KEY')],
+  ];
+  for (const [key, label, url, options] of aiEndpoints) {
+    probes.push(has(key) ? _probeHttp(key, label, url, options) : missing(key, label));
+  }
+
+  // Servicios externos
+  if (has('VIRUSTOTAL_API_KEY')) {
+    probes.push(_probeHttp('VIRUSTOTAL_API_KEY', 'VirusTotal',
+      'https://www.virustotal.com/api/v3/users/me', { headers: { 'x-apikey': env.VIRUSTOTAL_API_KEY } }));
+  } else probes.push(missing('VIRUSTOTAL_API_KEY', 'VirusTotal'));
+
+  if (has('SERPAPI_KEY')) {
+    probes.push(_probeHttp('SERPAPI_KEY', 'SerpAPI',
+      `https://serpapi.com/account.json?api_key=${encodeURIComponent(env.SERPAPI_KEY)}`, {}));
+  } else probes.push(missing('SERPAPI_KEY', 'SerpAPI'));
+
+  if (has('TELEGRAM_BOT_TOKEN')) {
+    probes.push(_probeHttp('TELEGRAM_BOT_TOKEN', 'Telegram Bot',
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`, {}, parseTelegram));
+  } else probes.push(missing('TELEGRAM_BOT_TOKEN', 'Telegram Bot'));
+
+  if (has('TURNSTILE_SECRET')) {
+    probes.push(_probeHttp('TURNSTILE_SECRET', 'Cloudflare Turnstile',
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: 'probe-invalid' }).toString() },
+      parseTurnstile));
+  } else probes.push(missing('TURNSTILE_SECRET', 'Cloudflare Turnstile'));
+
+  if (has('B2_KEY_ID') && has('B2_APP_KEY')) {
+    probes.push(_probeHttp('B2_KEY_ID + B2_APP_KEY', 'Backblaze B2',
+      'https://api.backblazeb2.com/b2api/v2/b2_authorize_account',
+      { headers: { Authorization: 'Basic ' + Buffer.from(`${env.B2_KEY_ID}:${env.B2_APP_KEY}`).toString('base64') } }));
+  } else probes.push(missing('B2_KEY_ID + B2_APP_KEY', 'Backblaze B2'));
+
+  if (has('ELEVENLABS_API_KEY')) {
+    probes.push(_probeHttp('ELEVENLABS_API_KEY', 'ElevenLabs', 'https://api.elevenlabs.io/v1/user',
+      { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } }, parseElevenLabs));
+  } else probes.push(missing('ELEVENLABS_API_KEY', 'ElevenLabs'));
+
+  if (has('GOOGLE_MAPS')) {
+    probes.push(_probeHttp('GOOGLE_MAPS', 'Google Maps',
+      `https://maps.googleapis.com/maps/api/geocode/json?address=Guatemala&key=${encodeURIComponent(env.GOOGLE_MAPS)}`,
+      {}, parseGoogleMaps));
+  } else probes.push(missing('GOOGLE_MAPS', 'Google Maps'));
+
+  if (has('MAPTILER_KEY')) {
+    probes.push(_probeHttp('MAPTILER_KEY', 'MapTiler',
+      `https://api.maptiler.com/maps/streets/style.json?key=${encodeURIComponent(env.MAPTILER_KEY)}`,
+      {}, parseMapTiler));
+  } else probes.push(missing('MAPTILER_KEY', 'MapTiler'));
+
+  // Presentes pero sin validación segura sin gasto / token / firma adicional
+  const unverifiable = [
+    ['GITHUB_WEBHOOK_SECRET', 'Webhook GitHub'],
+    ['TELEGRAM_WEBHOOK_SECRET', 'Webhook Telegram'],
+    ['TAVILY_API_KEY', 'Tavily'],
+    ['AUTOENHANCE_API_KEY', 'Autoenhance'],
+    ['IA_ACCESS_KEY + IA_SECRET_KEY', 'Internet Archive S3'],
+    ['BLOGGER_CLIENT_ID + BLOGGER_CLIENT_SECRET', 'Blogger OAuth'],
+    ['CARTO_KEY', 'CARTO'],
+    ['TELEGRAM_API_ID + TELEGRAM_API_HASH', 'Telegram MTProto'],
+    ['RENDER_EXTERNAL_URL', 'Render keepalive (legado)'],
+  ];
+  for (const [key, label] of unverifiable) {
+    const parts = key.split(' + ');
+    probes.push(parts.every(has)
+      ? { key, label, status: 'unverified', reason: 'Presente; sin prueba sin gasto o token',
+          http_status: null, latency_ms: null }
+      : missing(key, label));
+  }
+
+  return Promise.all(probes);
+}
+
+// GET /api/admin/keys/probe — resultado real + latencia de cada key
+app.get('/api/admin/keys/probe', requireAdmin, async (req, res) => {
+  try {
+    const force = req.query.refresh === '1';
+    if (!force && _keyProbeCache && Date.now() - _keyProbeCache.at < KEY_PROBE_CACHE_MS)
+      return res.json({ ..._keyProbeCache.data, cached: true });
+    if (!force && _keyProbeInFlight)
+      return res.json({ ...(await _keyProbeInFlight), cached: true });
+
+    const job = (async () => {
+      const t0 = Date.now();
+      const results = await runKeyProbes();
+      const order = { error: 0, warning: 1, ok: 2, unverified: 3, missing: 4 };
+      results.sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5) || a.key.localeCompare(b.key));
+      const counts = { ok: 0, warning: 0, error: 0, unverified: 0, missing: 0 };
+      for (const item of results) counts[item.status] = (counts[item.status] || 0) + 1;
+      return { ok: true, checked_at: new Date().toISOString(), total_ms: Date.now() - t0, counts, results };
+    })();
+
+    _keyProbeInFlight = job;
+    try {
+      const data = await job;
+      _keyProbeCache = { at: Date.now(), data };
+      res.json(data);
+    } finally {
+      _keyProbeInFlight = null;
+    }
+  } catch (e) {
+    console.error('GET /api/admin/keys/probe error:', e.message);
+    res.status(500).json({ ok: false, error: 'No se pudo completar la comprobación de keys' });
+  }
+});
+
 // POST /api/admin/github/secrets — crear/actualizar un secret
 app.post('/api/admin/github/secrets', requireAdmin, async (req, res) => {
   try {
