@@ -3428,9 +3428,11 @@ app.post('/api/cv/assist', cvAssistLimiter, requireAuth, async (req, res) => {
 });
 
 app.get('/api/cv/usage', requireAuth, async (req, res) => {
-  if (!req.authUser?.id) return res.status(401).json({ error: 'Inicia sesión para consultar el uso diario.' });
-  const key = 'u:' + req.authUser.id;
-  const [used, limit] = await Promise.all([getJarvisUsage(key), getJarvisLimit(true)]);
+  // El generador también acepta invitados; usa el mismo identificador por IP
+  // que /api/cv/assist para que la cuota visible coincida con la cuota aplicada.
+  const registered = !!req.authUser?.id;
+  const key = registered ? 'u:' + req.authUser.id : 'd:' + clientIp(req);
+  const [used, limit] = await Promise.all([getJarvisUsage(key), getJarvisLimit(registered)]);
   res.set('Cache-Control', 'no-store');
   res.json({ used, limit, remaining: Math.max(0, limit - used) });
 });
@@ -8685,16 +8687,16 @@ app.use((req, res) => {
       cohere:      !!(process.env.COHERE_API_KEY),
     });
   }
-  // Un 404 en /api/* casi siempre es señal de un bug real (ruta mal
-  // ordenada, typo, endpoint borrado sin actualizar el frontend) — a
-  // diferencia de 404s fuera de /api/ que suelen ser bots escaneando
-  // rutas al azar. tgAlert ya deduplica por path dentro de una ventana
-  // de tiempo, así que un bot insistente no hace spam en Telegram.
-  if (req.path.startsWith('/api/')) {
+  // Ignorar los sondeos automatizados más comunes. Estos paths no pertenecen
+  // al API de CodeHub y no deben generar alertas de rutas rotas en Telegram.
+  const likelyProbe = /^\/api\/(?:$|v\d+(?:\.\d+)?(?:\/|$)|jolokia(?:\/|$)|server\/version(?:\/|$)|overview(?:\/|$))/i.test(req.path);
+  // Solo alertar por rutas API desconocidas que podrían venir de un cliente
+  // CodeHub; este handler está después de todas las rutas registradas.
+  if (req.path.startsWith('/api/') && !likelyProbe) {
     const ip = clientIp(req);
     tgAlert('404:' + req.path, n =>
-      `🕳️ <b>404 en ruta interna</b>\n<code>${req.method} ${escHtml(req.path)}</code>\nIP: <code>${ip}</code>\nOcurrencias: ${n}\n\n` +
-      `Si esta ruta la usa el frontend/app, revisa el orden de definición en server.js — una ruta declarada después de este catch-all queda inalcanzable.`,
+      `🕳️ <b>404 en ruta API</b>\n<code>${req.method} ${escHtml(req.path)}</code>\nIP: <code>${escHtml(ip)}</code>\nOcurrencias: ${n}\n\n` +
+      `Comprueba si un cliente está solicitando una ruta que no existe en la versión desplegada del backend.`,
       { windowMs: 30000 });
   }
   res.status(404).json({ ok: false, error: 'Ruta no encontrada', code: 'NOT_FOUND' });
