@@ -401,7 +401,8 @@ class NativeWeatherActivity : Activity() {
             background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(ColorUtils.setAlphaComponent(palette.bgTop, 30)) }
         }
         // Snapshot.night is true at night; Open-Meteo's is_day has the opposite polarity.
-        heroScene = WeatherLakeView(this, WeatherVisual.Snapshot(visualState, code, !isDay, tempC, humidity, windKmh, visibilityM))
+        heroScene = WeatherLakeView(this, WeatherVisual.Snapshot(visualState, code, !isDay, tempC, humidity, windKmh, visibilityM),
+            current.optInt("cloud_cover", -1), current.optDouble("wind_gusts_10m", Double.NaN).toFloat())
         hero.addView(heroScene, FrameLayout.LayoutParams(-1, dp(280)))
         val heroOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -916,9 +917,20 @@ class NativeWeatherActivity : Activity() {
     }
 
     /** Escena One UI 8.5 AMOLED animada por estado climático. */
-    private inner class WeatherLakeView(context: android.content.Context, private val snapshot: WeatherVisual.Snapshot) : View(context) {
+    private inner class WeatherLakeView(
+        context: android.content.Context,
+        private val snapshot: WeatherVisual.Snapshot,
+        private val cloudCover: Int,
+        gustKmh: Float,
+    ) : View(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private var skyShader: LinearGradient? = null
+        private var waterShader: LinearGradient? = null
+        private var orbShader: RadialGradient? = null
+        private var moonShader: RadialGradient? = null
+        private val windPath = Path()
+        private val reedPath = Path()
         private val frame = object : Runnable {
             override fun run() {
                 if (!running) return
@@ -928,6 +940,10 @@ class NativeWeatherActivity : Activity() {
             }
         }
         private var running = false
+        private val breezeKmh = maxOf(
+            if (snapshot.windKmh.isFinite()) snapshot.windKmh else 0f,
+            if (gustKmh.isFinite()) gustKmh * .7f else 0f,
+        )
 
         fun resumeAnim() {
             if (running || !animationsEnabled() || !isAttachedToWindow) return
@@ -951,6 +967,14 @@ class NativeWeatherActivity : Activity() {
             pause(); super.onDetachedFromWindow()
         }
 
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            skyShader = null
+            waterShader = null
+            orbShader = null
+            moonShader = null
+        }
+
         override fun onVisibilityChanged(changedView: View, visibility: Int) {
             super.onVisibilityChanged(changedView, visibility)
             if (visibility == VISIBLE) resumeAnim() else pause()
@@ -961,13 +985,13 @@ class NativeWeatherActivity : Activity() {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0f || h <= 0f) return
             val horizon = h * .54f
-            val t = ((SystemClock.elapsedRealtime() % 6000L) / 6000f)
+            val t = ((SystemClock.elapsedRealtime() % 3600000L) / 6000f)
             drawSky(canvas, w, horizon, t)
             drawWater(canvas, w, horizon, h, t)
             drawState(canvas, w, horizon, h, t)
             // La brisa se anima con el dato de viento actual, incluso con cielo despejado.
             // En lluvia y nieve ya hay partículas direccionales, así que evitamos recargar la escena.
-            if (snapshot.windKmh >= 12f && snapshot.wcode !in 51..82 && snapshot.wcode !in 71..77 && snapshot.wcode !in 85..86 && snapshot.wcode < 95) {
+            if (breezeKmh >= 12f && snapshot.wcode !in 51..82 && snapshot.wcode !in 85..86 && snapshot.wcode < 95) {
                 drawWind(canvas, w, horizon, t, WeatherVisual.accent(snapshot.state))
             }
             drawReeds(canvas, w, h)
@@ -994,7 +1018,9 @@ class NativeWeatherActivity : Activity() {
                     }
                 }
             }
-            fill.shader = LinearGradient(0f, 0f, 0f, horizon, top, bottom, Shader.TileMode.CLAMP)
+            if (skyShader == null) skyShader = LinearGradient(0f, 0f, 0f, horizon, top, bottom, Shader.TileMode.CLAMP)
+            fill.alpha = 255
+            fill.shader = skyShader
             canvas.drawRect(0f, 0f, w, horizon, fill)
             fill.shader = null
             if (snapshot.night && snapshot.wcode <= 2) {
@@ -1024,7 +1050,9 @@ class NativeWeatherActivity : Activity() {
                 }
             }
             val waterBottom = if (snapshot.night) 0xFF142235.toInt() else ColorUtils.blendARGB(skyBottom, 0xFF527F7A.toInt(), .32f)
-            fill.shader = LinearGradient(0f, horizon, 0f, h, skyBottom, waterBottom, Shader.TileMode.CLAMP)
+            if (waterShader == null) waterShader = LinearGradient(0f, horizon, 0f, h, skyBottom, waterBottom, Shader.TileMode.CLAMP)
+            fill.alpha = 255
+            fill.shader = waterShader
             canvas.drawRect(0f, horizon, w, h, fill)
             fill.shader = null
             stroke.color = 0x249DB99E
@@ -1058,10 +1086,16 @@ class NativeWeatherActivity : Activity() {
                         2 -> if (snapshot.night) 0xD8DDE6EE.toInt() else 0xF2FFFFFF.toInt()
                         else -> if (snapshot.night) 0xE4C8D5E0.toInt() else 0xF2E9F0F1.toInt()
                     }
-                    drawCloud(canvas, w * .68f, horizon * .44f, r * .78f, cloudColor, t, .20f)
+                    if (snapshot.wcode > 0 || cloudCover >= 15) {
+                        drawCloud(canvas, w * .68f, horizon * .44f, r * .78f, cloudColor, t, .20f)
+                    }
                     if (snapshot.wcode in 1..3) {
                         drawCloud(canvas, w * .37f, horizon * .57f, r * .46f,
                             if (snapshot.night) 0x7ADDE6EE else 0x82FFFFFF.toInt(), t, -.14f)
+                    }
+                    if (cloudCover >= 65 && snapshot.wcode in 1..3) {
+                        drawCloud(canvas, w * .88f, horizon * .66f, r * .44f,
+                            if (snapshot.night) 0x88C8D5E0.toInt() else 0xAAE9F0F1.toInt(), t, .24f)
                     }
                     return
                 }
@@ -1083,7 +1117,7 @@ class NativeWeatherActivity : Activity() {
                 snapshot.wcode >= 95 -> {
                     drawCloud(canvas, w * .64f, horizon * .40f, r * 1.32f, if (snapshot.night) 0xE0AEB9C8.toInt() else 0xF0D5DCDD.toInt(), t, .12f)
                     drawRain(canvas, w, horizon, t, 14, 0x997DB4C5.toInt(), 1.1f)
-                    if (t > .52f && t < .68f) drawLightning(canvas, w * .68f, horizon * .48f, r * .64f)
+                    if (t % 1f > .52f && t % 1f < .68f) drawLightning(canvas, w * .68f, horizon * .48f, r * .64f)
                     return
                 }
             }
@@ -1124,9 +1158,11 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawCrescent(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-            fill.shader = RadialGradient(cx, cy, r * 2.8f,
+            if (moonShader == null) moonShader = RadialGradient(cx, cy, r * 2.8f,
                 intArrayOf(0x38FFE6A3, 0x16FFE6A3, 0x00FFE6A3),
                 floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP)
+            fill.alpha = 255
+            fill.shader = moonShader
             canvas.drawCircle(cx, cy, r * 2.8f, fill)
             fill.shader = null
             val path = Path().apply {
@@ -1144,6 +1180,13 @@ class NativeWeatherActivity : Activity() {
 
         private fun drawOrb(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, t: Float) {
             val pulse = 1f + sin(t * Math.PI * 2).toFloat() * .03f
+            if (orbShader == null) orbShader = RadialGradient(cx, cy, r * 2.7f,
+                intArrayOf(ColorUtils.setAlphaComponent(color, 90), ColorUtils.setAlphaComponent(color, 32), ColorUtils.setAlphaComponent(color, 0)),
+                floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP)
+            fill.alpha = 255
+            fill.shader = orbShader
+            canvas.drawCircle(cx, cy, r * 2.7f, fill)
+            fill.shader = null
             fill.color = color
             fill.alpha = 45
             canvas.drawCircle(cx, cy, r * 1.9f * pulse, fill)
@@ -1163,7 +1206,7 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawCloud(canvas: Canvas, x: Float, y: Float, r: Float, color: Int, t: Float, speed: Float) {
-            val wind = if (snapshot.windKmh.isNaN()) 0f else snapshot.windKmh.coerceIn(0f, 90f)
+            val wind = breezeKmh.coerceIn(0f, 90f)
             val drift = dp(Math.round(3f + wind * .11f)).toFloat()
             val dx = sin(t * Math.PI * 2 * speed).toFloat() * drift
             fill.color = color
@@ -1223,8 +1266,8 @@ class NativeWeatherActivity : Activity() {
         }
 
         private fun drawWind(canvas: Canvas, w: Float, horizon: Float, t: Float, color: Int) {
-            val strength = ((snapshot.windKmh - 12f) / 48f).coerceIn(.18f, 1f)
-            val lineCount = if (snapshot.windKmh >= 35f) 5 else 3
+            val strength = ((breezeKmh - 12f) / 48f).coerceIn(.18f, 1f)
+            val lineCount = if (breezeKmh >= 35f) 5 else 3
             stroke.color = ColorUtils.setAlphaComponent(if (snapshot.night) 0xFFE6F2F0.toInt() else color, (48 + strength * 74).toInt())
             stroke.strokeWidth = dp(if (strength >= .7f) 2 else 1).toFloat()
             for (i in 0 until lineCount) {
@@ -1232,11 +1275,12 @@ class NativeWeatherActivity : Activity() {
                 val x = w * (-.22f + p * 1.38f)
                 val y = horizon * (.24f + i * .105f)
                 val length = w * (.12f + strength * .12f)
-                val path = Path().apply {
+                windPath.reset()
+                windPath.apply {
                     moveTo(x, y)
                     quadTo(x + length * .42f, y - dp(Math.round(2f + strength * 4f)).toFloat(), x + length, y)
                 }
-                canvas.drawPath(path, stroke)
+                canvas.drawPath(windPath, stroke)
             }
         }
 
@@ -1261,9 +1305,13 @@ class NativeWeatherActivity : Activity() {
             for (i in 0..4) {
                 val x = w * (.04f + i * .02f)
                 val top = h - h * (.14f + (i % 3) * .04f)
-                canvas.drawPath(Path().apply { moveTo(x, h); quadTo(x + dp(5), (top + h) / 2f, x + dp(2), top) }, stroke)
+                reedPath.reset()
+                reedPath.moveTo(x, h); reedPath.quadTo(x + dp(5), (top + h) / 2f, x + dp(2), top)
+                canvas.drawPath(reedPath, stroke)
                 val xr = w * (.96f - i * .02f)
-                canvas.drawPath(Path().apply { moveTo(xr, h); quadTo(xr - dp(5), (top + h) / 2f, xr - dp(2), top) }, stroke)
+                reedPath.reset()
+                reedPath.moveTo(xr, h); reedPath.quadTo(xr - dp(5), (top + h) / 2f, xr - dp(2), top)
+                canvas.drawPath(reedPath, stroke)
             }
         }
     }

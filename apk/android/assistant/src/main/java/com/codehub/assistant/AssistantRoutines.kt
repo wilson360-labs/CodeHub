@@ -21,6 +21,14 @@ data class AssistantRoutine(
 )
 
 internal data class AssistantRoutineStep(val index: Int, val source: String, val command: AssistantCommand)
+internal data class AssistantRoutineSuggestion(val title: String, val command: String)
+
+internal val routineSuggestions = listOf(
+    AssistantRoutineSuggestion("Hora y fecha", "dime la hora; dime la fecha"),
+    AssistantRoutineSuggestion("Estado del teléfono", "dime la fecha; estado de bateria"),
+    AssistantRoutineSuggestion("Abrir herramientas", "abre codehub store; abre clima"),
+)
+
 internal data class AssistantRoutinePlan(val name: String, val steps: List<AssistantRoutineStep>) {
     companion object {
         fun parse(name: String, source: String): AssistantRoutinePlan? {

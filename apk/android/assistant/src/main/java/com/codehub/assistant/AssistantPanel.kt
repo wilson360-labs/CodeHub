@@ -246,8 +246,19 @@ internal fun AssistantPanel(
             OutlinedButton(onClick = onConfigureAssistant, modifier = Modifier.fillMaxWidth()) {
                 Text("Configurar como asistente predeterminado")
             }
+            if (transcript.isBlank()) {
+                Text("Rutinas sugeridas", fontWeight = FontWeight.SemiBold, color = accent)
+                routineSuggestions.forEach { suggestion ->
+                    OutlinedButton(onClick = { onRunRoutine(suggestion.command) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(suggestion.title, fontWeight = FontWeight.SemiBold)
+                            Text(suggestion.command.replace("; ", " · "), fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
             if (transcript.isNotBlank()) {
-                Text("Para varios pasos, sepáralos con punto y coma o saltos de línea.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Para varios pasos usa punto y coma, saltos de línea o «y luego».", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { onSaveRoutine(transcript); editingRoutine = false }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (editingRoutine) "Guardar cambios de rutina" else "Guardar esta orden como rutina")
                 }

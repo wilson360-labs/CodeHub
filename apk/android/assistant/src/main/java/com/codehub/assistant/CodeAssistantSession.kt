@@ -343,6 +343,10 @@ internal class CodeAssistantSession(service: CodeAssistantSessionService) : Voic
             }
             return
         }
+        if (AssistantCommandParser.routineSteps(raw).size > 1) {
+            startRoutine(raw)
+            return
+        }
         val command = AssistantCommandParser.parse(raw)
         if (command == AssistantCommand.StopListening) {
             handsFreeActive = false

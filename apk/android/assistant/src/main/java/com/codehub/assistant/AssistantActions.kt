@@ -85,8 +85,8 @@ internal object AssistantCommandParser {
     private val clickPattern = Regex("^(?:toca|pulsa|presiona|haz clic en)\\s+(?:el\\s+)?(?:boton\\s+)?(.+)$", RegexOption.IGNORE_CASE)
     private val textEntryPattern = Regex("^(?:escribe|introduce|ingresa)\\s+(.+)$", RegexOption.IGNORE_CASE)
 
-    fun routineSteps(text: String): List<String> = text.split(Regex("[;\\n]+"))
-        .map { it.trim() }.filter { it.isNotBlank() }.take(12)
+    fun routineSteps(text: String): List<String> = text.split(Regex("[;\\n]+|\\s+y\\s+(?:luego|después|despues)\\s+", RegexOption.IGNORE_CASE))
+        .map { it.trim() }.filter { it.isNotBlank() }
 
     fun normalize(raw: String): String {
         val noAccents = Normalizer.normalize(raw, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")

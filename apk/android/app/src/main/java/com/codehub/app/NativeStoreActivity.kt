@@ -120,6 +120,19 @@ class NativeStoreActivity : Activity() {
     }
 
     private enum class StoreSort(val label: String) { HOME("Inicio"), NAME("A–Z"), RATING("Mejor valoradas"), UPDATED("Novedades") }
+    private enum class Collection(val label: String, val terms: List<String>) {
+        ALL("Todas", emptyList()),
+        PRODUCTIVITY("Productividad", listOf("productividad", "tareas", "notas", "office", "calendario")),
+        MEDIA("Multimedia", listOf("multimedia", "música", "musica", "video", "vídeo", "audio", "reproductor")),
+        READING("Lectura", listOf("lectura", "lector", "libros", "reader", "rss")),
+        FILES("Archivos", listOf("archivos", "file manager", "files", "gestor de archivos"));
+
+        fun matches(app: AppEntry): Boolean {
+            if (this == ALL) return true
+            val text = "${app.category} ${app.name} ${app.description}".lowercase(Locale.ROOT)
+            return terms.any { text.contains(it) }
+        }
+    }
 
     private val executor = Executors.newSingleThreadExecutor()
     private val apps = mutableListOf<AppEntry>()
@@ -128,6 +141,7 @@ class NativeStoreActivity : Activity() {
     private val heroHandler = Handler(Looper.getMainLooper())
     private lateinit var appList: LinearLayout
     private lateinit var chips: LinearLayout
+    private lateinit var collectionChips: LinearLayout
     private lateinit var search: EditText
     private lateinit var status: TextView
     private lateinit var platformDock: LinearLayout
@@ -135,6 +149,7 @@ class NativeStoreActivity : Activity() {
     private lateinit var favoritesButton: Button
     private lateinit var sortButton: Button
     private var category = "Todas"
+    private var collection = Collection.ALL
     private var selectedPlatform = "Android"
     private var sort = StoreSort.HOME
     private var favoritesOnly = false
@@ -151,6 +166,8 @@ class NativeStoreActivity : Activity() {
     private var heroFrame: FrameLayout? = null
     private var heroApps: List<AppEntry> = emptyList()
     private var heroIndex = 0
+    private var storeVisible = false
+    private val searchRender = Runnable { if (!isFinishing && !isDestroyed) render() }
 
     private val heroRotator = object : Runnable {
         override fun run() {
@@ -160,7 +177,7 @@ class NativeStoreActivity : Activity() {
             val next = featuredCard(heroApps[heroIndex]).apply { alpha = 0f; translationY = dp(6).toFloat() }
             frame.removeAllViews()
             frame.addView(next, FrameLayout.LayoutParams(-1, -2))
-            next.animate().alpha(1f).translationY(0f).setDuration(320).start()
+            NativeMotion.enter(next)
             heroHandler.postDelayed(this, 6_000)
         }
     }
@@ -178,11 +195,16 @@ class NativeStoreActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        storeVisible = true
         NativeStorePresence.visible = true
+        heroHandler.removeCallbacks(heroRotator)
+        if (heroApps.size > 1 && heroFrame != null) heroHandler.postDelayed(heroRotator, 6_000)
         consumePendingInstallTap()
     }
 
     override fun onPause() {
+        storeVisible = false
+        heroHandler.removeCallbacks(heroRotator)
         super.onPause()
         NativeStorePresence.visible = false
     }
@@ -288,7 +310,10 @@ class NativeStoreActivity : Activity() {
         root.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                heroHandler.removeCallbacks(searchRender)
+                heroHandler.postDelayed(searchRender, 180L)
+            }
             override fun afterTextChanged(editable: Editable?) = Unit
         })
 
@@ -310,6 +335,10 @@ class NativeStoreActivity : Activity() {
         root.addView(browseControls, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         renderControls()
 
+        val collectionScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        collectionChips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        collectionScroll.addView(collectionChips)
+        root.addView(collectionScroll, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
         val chipScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         chipScroll.addView(chips)
@@ -386,6 +415,7 @@ class NativeStoreActivity : Activity() {
         if (selectedPlatform == platform) return
         selectedPlatform = platform
         category = "Todas"
+        collection = Collection.ALL
         if (::search.isInitialized) search.setText("")
         subtitle.text = if (platform == "Android") "Apps Open Source para Android" else "Aplicaciones para Windows · requieren una PC"
         renderPlatformDock()
@@ -690,11 +720,25 @@ class NativeStoreActivity : Activity() {
     }.getOrDefault(emptyMap())
 
     private fun renderChips() {
+        if (::collectionChips.isInitialized) {
+            collectionChips.removeAllViews()
+            Collection.values().forEach { item ->
+                val selected = collection == item
+                val chip = label(item.label, 12f, if (selected) 0xFF0A1015.toInt() else 0xFFA1E8DC.toInt(), true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), 0, dp(12), 0)
+                    background = roundRect(if (selected) 0xFF8AE4D5.toInt() else 0xFF16262B.toInt(), 0xFF365258.toInt(), dp(20))
+                    setOnClickListener { collection = item; category = "Todas"; renderChips(); render() }
+                }
+                collectionChips.addView(chip, LinearLayout.LayoutParams(-2, dp(34)).apply { marginEnd = dp(7); topMargin = dp(4) })
+            }
+        }
         chips.removeAllViews()
         val categories = linkedSetOf("Todas")
-        apps.filter { it.platform == selectedPlatform }.forEach { categories.add(it.category) }
+        val collectionApps = apps.filter { it.platform == selectedPlatform && collection.matches(it) }
+        collectionApps.forEach { categories.add(it.category) }
         categories.forEach { value ->
-            val count = apps.count { it.platform == selectedPlatform && (value == "Todas" || it.category == value) }
+            val count = collectionApps.count { value == "Todas" || it.category == value }
             val chip = label("$value · $count", 13f, if (category == value) 0xFF0A1015.toInt() else 0xFFDCE3DF.toInt(), true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(15), 0, dp(15), 0)
@@ -748,7 +792,7 @@ class NativeStoreActivity : Activity() {
         appList.removeAllViews()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
         val matches = apps.filter { app ->
-            app.id != "os-kernelsu" && app.platform == selectedPlatform && (category == "Todas" || app.category == category) &&
+            app.id != "os-kernelsu" && app.platform == selectedPlatform && collection.matches(app) && (category == "Todas" || app.category == category) &&
                 (!favoritesOnly || app.id in favoriteIds) &&
                 ("${app.name} ${app.description} ${app.category} ${app.repo}".lowercase(Locale.ROOT).contains(query))
         }
@@ -766,7 +810,7 @@ class NativeStoreActivity : Activity() {
             else -> "${filtered.size} aplicaciones disponibles"
         }
         val updatedApps = filtered.filter { it.platform == "Android" && it.tag.contains("Actualizada", ignoreCase = true) }
-        val home = selectedPlatform == "Android" && category == "Todas" && query.isBlank() && !favoritesOnly && sort == StoreSort.HOME
+        val home = selectedPlatform == "Android" && collection == Collection.ALL && category == "Todas" && query.isBlank() && !favoritesOnly && sort == StoreSort.HOME
         val topRated = filtered.filter { it.ratingCount > 0 }
             .sortedWith(compareByDescending<AppEntry> { it.ratingAverage }.thenByDescending { it.ratingCount }).take(8)
         val showcasedIds = mutableSetOf<String>()
@@ -778,7 +822,24 @@ class NativeStoreActivity : Activity() {
             heroFrame = frame
             frame.addView(featuredCard(heroApps[heroIndex]), FrameLayout.LayoutParams(-1, -2))
             appList.addView(frame, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
-            heroHandler.postDelayed(heroRotator, 6_000)
+            if (storeVisible) heroHandler.postDelayed(heroRotator, 6_000)
+        }
+        val favoriteCategories = if (home) apps.filter { it.id in favoriteIds && it.platform == selectedPlatform }
+            .groupingBy { it.category }.eachCount() else emptyMap()
+        val recommended = if (favoriteCategories.isNotEmpty()) filtered.filter {
+            it.id !in favoriteIds && it.id !in showcasedIds && it.category in favoriteCategories
+        }.sortedWith(compareByDescending<AppEntry> { favoriteCategories[it.category] ?: 0 }
+            .thenByDescending { it.ratingAverage }.thenBy { it.name }).take(6) else emptyList()
+        if (recommended.isNotEmpty()) {
+            appList.addView(label("Para ti · según tus favoritos", 18f, 0xFFF2F5F1.toInt(), true).apply {
+                setPadding(0, dp(8), 0, dp(10))
+            })
+            val rail = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            recommended.forEach { row.addView(updateCard(it, it.ratingCount > 0), LinearLayout.LayoutParams(dp(230), -2).apply { rightMargin = dp(10) }) }
+            rail.addView(row)
+            appList.addView(rail, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+            showcasedIds.addAll(recommended.map { it.id })
         }
         val ratedToShow = if (home) topRated.filterNot { it.id in showcasedIds } else emptyList()
         if (home && ratedToShow.isNotEmpty()) {
@@ -881,6 +942,7 @@ class NativeStoreActivity : Activity() {
 
     private fun clearFilters() {
         category = "Todas"
+        collection = Collection.ALL
         favoritesOnly = false
         sort = StoreSort.HOME
         if (::search.isInitialized) search.setText("")
@@ -956,8 +1018,8 @@ class NativeStoreActivity : Activity() {
                         val next = featuredCard(heroApps[index]).apply { alpha = 0f; translationY = dp(6).toFloat() }
                         frame.removeAllViews()
                         frame.addView(next, FrameLayout.LayoutParams(-1, -2))
-                        next.animate().alpha(1f).translationY(0f).setDuration(280).start()
-                        heroHandler.postDelayed(heroRotator, 6_000)
+                        NativeMotion.enter(next)
+                        if (storeVisible) heroHandler.postDelayed(heroRotator, 6_000)
                     }
                 }
                 dots.addView(dot, LinearLayout.LayoutParams(if (index == heroIndex) dp(18) else dp(6), dp(6)).apply { marginEnd = dp(5) })
@@ -1052,6 +1114,12 @@ class NativeStoreActivity : Activity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
+        if (app.ratingCount > 0) {
+            info.addView(label("★ ${"%.1f".format(Locale.ROOT, app.ratingAverage)} · ${app.ratingCount} valoraciones", 11f, 0xFFFFD580.toInt(), true).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
         info.addView(label("Open Source · ${app.repo.substringBefore('/').ifBlank { "CodeHub" }}", 10f, 0xFFAAB8B8.toInt()).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1107,11 +1175,7 @@ class NativeStoreActivity : Activity() {
             container.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(5) })
             transferViews[app.id] = progress to progressText
         }
-        return container.apply {
-            alpha = 0f
-            translationY = dp(12).toFloat()
-            animate().alpha(1f).translationY(0f).setDuration(260).setStartDelay(40).start()
-        }
+        return container
     }
 
     private fun favoriteControl(app: AppEntry): TextView = label(if (app.id in favoriteIds) "♥" else "♡", 23f, 0xFFF08783.toInt(), true).apply {
