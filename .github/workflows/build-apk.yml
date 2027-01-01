@@ -13,7 +13,6 @@ on:
       - 'backend/server.js'
       - 'scripts/build-changelog-entry.js'
       - 'scripts/update-apk-config.js'
-      - 'scripts/build-cache.sh'
       - 'scripts/package-source-zips.py'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
@@ -127,21 +126,6 @@ jobs:
         id: setup-android
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         continue-on-error: true
-
-      # ── Caché de compilación en Supabase Storage (privado) ──
-      # Misma filosofía que el keystore: mejor esfuerzo. restore nunca
-      # falla el job; si el manifest no existe o el key cambió, se
-      # compila desde cero igual que siempre. Las particiones se validan
-      # al descomprimir y se descartan si vienen corruptas.
-      - name: Restaurar particiones de build desde Supabase
-        continue-on-error: true
-        shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BUILD_CACHE_SUPABASE_PATH: ${{ vars.BUILD_CACHE_SUPABASE_PATH || 'codehub/build' }}
-          BUILD_CACHE_MAX_MB_PER_PART: ${{ vars.BUILD_CACHE_MAX_MB_PER_PART || '280' }}
-        run: bash scripts/build-cache.sh restore
 
       - name: Accept SDK licenses
         run: |
@@ -501,19 +485,6 @@ jobs:
         env:
           RELEASE_TAG: apk-codehub-v${{ steps.version.outputs.version }}-build${{ steps.version.outputs.build_seq }}-${{ steps.version.outputs.sha }}
         run: python3 scripts/package-source-zips.py
-
-      # Se guarda solo tras un build válido. `continue-on-error` garantiza
-      # que un problema de Storage no convierta un build correcto en fallo.
-      - name: Guardar particiones de build en Supabase
-        if: success() && hashFiles('apk/android/**/*.apk') != ''
-        continue-on-error: true
-        shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BUILD_CACHE_SUPABASE_PATH: ${{ vars.BUILD_CACHE_SUPABASE_PATH || 'codehub/build' }}
-          BUILD_CACHE_MAX_MB_PER_PART: ${{ vars.BUILD_CACHE_MAX_MB_PER_PART || '280' }}
-        run: bash scripts/build-cache.sh save
 
       - name: Upload APK artifact
         if: always() && hashFiles('apk/android/**/*.apk') != ''
