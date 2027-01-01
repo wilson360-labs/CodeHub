@@ -17,7 +17,7 @@
 //        las resuelve y cachea de forma nativa.
 // ═══════════════════════════════════════════════════════
 
-const VERSION = 'codehub-v8.20';
+const VERSION = 'codehub-v8.21';
 const OFFLINE   = '/offline.html';
 // Historial de notificaciones push para el Centro de Notificaciones
 const NOTIF_CACHE = 'codehub-notifs-v1';
@@ -113,7 +113,7 @@ const PRECACHE = [
   '/dist/assets/js/apk-download.4a992631a3.min.js',
   '/dist/assets/js/auth.235962e2a0.min.js',
   '/dist/assets/js/bug-reporter.b22e5105cb.min.js',
-  '/dist/assets/js/codehub-product.b928f86a86.min.js',
+  '/dist/assets/js/codehub-product.1b72254917.min.js',
   '/dist/assets/js/connection-alert.93f5557731.min.js',
   '/dist/assets/js/consent-banner.20bb2aedd1.min.js',
   '/dist/assets/js/device-detect.4bdd073619.min.js',

@@ -15,7 +15,7 @@
         ['Inicio', 'Todo en un solo lugar', 'Pantalla de inicio de CodeHub', 'Todas las áreas de CodeHub, descargas en curso, apps instaladas y tu perfil'],
         ['CodeSu', 'Motor Android con permisos reales', 'Herramientas CodeSu en CodeHub', 'CodeService, apps en segundo plano, turbo de caché, debloater y modo juegos'],
         ['CodeHub Store', 'Apps open source verificadas', 'CodeHub Store con apps open source', 'Apps open source verificadas para Android y Windows, descarga directa sin anuncios'],
-        ['Code Assistant móvil', 'Asistente de voz y texto', 'Code Assistant dentro de la app CodeHub', 'Voz y texto en cinco modos: Auto, Código, Imagen, Documentos y Traductor'],
+        ['Code Assistant móvil', 'Asistente de voz y texto', 'Code Assistant dentro de la app CodeHub', 'Órdenes por voz y texto, acciones locales y rutinas'],
         ['Clima y alertas', 'Pronóstico y alertas en la app', 'Pronóstico y alertas de sismos en CodeHub', 'La ciudad que busques, alertas meteorológicas y sísmicas con heads-up'],
         ['CodeBeat', 'Música, biblioteca y extensiones', 'Reproductor CodeBeat en CodeHub', 'Inicio y biblioteca, descargas offline, listas y extensiones importables'],
         ['CodeStream', 'Videos, música y Shorts', 'CodeStream con videos y Shorts', 'Videos, música y Shorts con pestañas Home, Music, Shorts, Library y Saved'],
@@ -31,7 +31,7 @@
         ['Home', 'Everything in one place', 'CodeHub home screen', 'Every area of CodeHub, active downloads, installed apps and your profile'],
         ['CodeSu', 'Android engine with real permissions', 'CodeSu tools in CodeHub', 'CodeService, background apps, cache turbo, debloater and game mode'],
         ['CodeHub Store', 'Verified open-source apps', 'CodeHub Store with open-source apps', 'Verified open-source apps for Android and Windows, direct download without ads'],
-        ['Code Assistant mobile', 'Voice and text assistant', 'Code Assistant inside the CodeHub app', 'Voice and text in five modes: Auto, Code, Image, Documents and Translator'],
+        ['Code Assistant mobile', 'Voice and text assistant', 'Code Assistant inside the CodeHub app', 'Voice and text commands, local actions and routines'],
         ['Weather and alerts', 'Forecasts and alerts in the app', 'Weather and earthquake alerts in CodeHub', 'Any city you search, weather alerts and earthquake alerts with a heads-up'],
         ['CodeBeat', 'Music, library and extensions', 'CodeBeat player in CodeHub', 'Home and library, offline downloads, playlists and importable extensions'],
         ['CodeStream', 'Videos, music and Shorts', 'CodeStream with videos and Shorts', 'Videos, music and Shorts with Home, Music, Shorts, Library and Saved tabs'],
@@ -63,14 +63,10 @@
       var image = slide.querySelector('img');
       var url = (slide.getAttribute('data-image-url') || '').trim();
       if (url && image) {
-        image.referrerPolicy = 'no-referrer';
         image.decoding = 'async';
-        // La imagen está oculta (display:none) hasta que carga; con lazy el
-        // navegador nunca la solicita y el carrusel se queda en el placeholder.
-        image.loading = 'eager';
-        image.src = url;
         image.addEventListener('load', function () { slide.classList.add('has-image'); });
         image.addEventListener('error', function () { slide.classList.remove('has-image'); });
+        if (image.complete && image.naturalWidth > 0) slide.classList.add('has-image');
       }
       var dot = document.createElement('button');
       dot.type = 'button';
@@ -78,8 +74,23 @@
       dots.appendChild(dot);
     });
 
+    function loadSlide(i) {
+      var image = slides[i].querySelector('img');
+      if (image) image.loading = 'eager';
+    }
+    if ('IntersectionObserver' in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        if (entries.some(function (entry) { return entry.isIntersecting; })) {
+          loadSlide(index);
+          observer.disconnect();
+        }
+      }, { rootMargin: '250px' });
+      observer.observe(carousel);
+    } else loadSlide(index);
+
     function show(next) {
       index = (next + slides.length) % slides.length;
+      if (index !== 0) loadSlide(index);
       track.style.transform = 'translateX(-' + (index * 100) + '%)';
       slides.forEach(function (slide, i) {
         slide.classList.toggle('is-active', i === index);
