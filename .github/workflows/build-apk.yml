@@ -455,6 +455,21 @@ jobs:
           echo "x86_64_path=apk/android/app-release-x86_64.apk" >> $GITHUB_OUTPUT
           echo "x86_path=apk/android/app-release-x86.apk" >> $GITHUB_OUTPUT
 
+      - name: Resumen de tamaño por arquitectura
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${PREV_TAG:-}" ] && gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${PREV_TAG}" > "$RUNNER_TEMP/apk-size-baseline.json" 2>/dev/null; then
+            export APK_SIZE_BASELINE="$RUNNER_TEMP/apk-size-baseline.json"
+          fi
+          python3 apk/android/scripts/apk-size-report.py \
+            apk/android/app-release-signed.apk \
+            apk/android/app-release-arm64-v8a.apk \
+            apk/android/app-release-armeabi-v7a.apk \
+            apk/android/app-release-x86_64.apk \
+            apk/android/app-release-x86.apk | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Verificar pin de firma (keystore original)
         if: env.HAS_RELEASE_SECRETS == 'true'
         shell: bash
