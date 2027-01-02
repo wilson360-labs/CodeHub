@@ -44,6 +44,12 @@ class AssistantCommandParserTest {
         assertEquals(AssistantCommand.Repeat, AssistantCommandParser.parse("repite"))
     }
 
+    @Test fun removesPolitenessWithoutRemovingWordsInsideCommands() {
+        assertEquals(AssistantCommand.Help, AssistantCommandParser.parse("¿Qué puedes hacer?"))
+        assertEquals(AssistantCommand.Help, AssistantCommandParser.parse("por favor, qué sabes hacer"))
+        assertEquals(AssistantCommand.CurrentTime, AssistantCommandParser.parse("oye, dime la hora"))
+    }
+
     @Test fun preservesDictatedMessageCaseAndAccents() {
         assertEquals(
             AssistantCommand.PrepareMessage("María", "Llegaré a las 8:30."),
