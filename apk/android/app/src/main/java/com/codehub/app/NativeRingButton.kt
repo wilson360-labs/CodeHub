@@ -136,11 +136,11 @@ class NativeRingButton(context: Context) : View(context) {
             State.PROGRESS -> {
                 // Use elapsed time rather than a queued timer, so the motion
                 // stays smooth when download callbacks or the device are busy.
-                flowAngle = (SystemClock.uptimeMillis() % 1_200L) * .3f
                 progressPaint.shader = sweep
                 canvas.save()
-                canvas.rotate(flowAngle, cx, cy)
                 if (progress < 0) {
+                    flowAngle = (SystemClock.uptimeMillis() % 1_200L) * .3f
+                    canvas.rotate(flowAngle, cx, cy)
                     canvas.drawArc(arcRect, 0f, 200f, false, progressPaint)
                 } else {
                     canvas.drawArc(arcRect, -90f, 360f * progress, false, progressPaint)
@@ -151,7 +151,7 @@ class NativeRingButton(context: Context) : View(context) {
                     if (progress < 0) "·" else "${(progress * 100).toInt()}" + "%",
                     cx, cy + textSizePx * 0.36f, iconPaint,
                 )
-                if (isAttachedToWindow) postInvalidateOnAnimation()
+                if (progress < 0 && isAttachedToWindow) postInvalidateOnAnimation()
             }
             State.DONE -> {
                 progressPaint.color = doneColor

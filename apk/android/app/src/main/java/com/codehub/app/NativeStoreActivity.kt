@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -163,6 +162,7 @@ class NativeStoreActivity : Activity() {
     private var detailActionIcon: ImageView? = null
     private var detailAppId: String? = null
     private var detailCta: TextView? = null
+    private var detailButtonTitle: TextView? = null
     private var heroFrame: FrameLayout? = null
     private var heroApps: List<AppEntry> = emptyList()
     private var heroIndex = 0
@@ -290,7 +290,7 @@ class NativeStoreActivity : Activity() {
         top.addView(refresh, LinearLayout.LayoutParams(dp(42), dp(42)))
         refresh.contentDescription = "Actualizar catálogo"
         root.addView(top)
-        subtitle = label("Open Source · descarga, versión y origen visibles", 13f, 0xFFB3C2C0.toInt()).apply {
+        subtitle = label("Catálogo · descargas y versiones", 13f, 0xFFB3C2C0.toInt()).apply {
             setPadding(0, dp(3), 0, 0)
         }
         root.addView(subtitle)
@@ -1074,12 +1074,6 @@ class NativeStoreActivity : Activity() {
         }
     }
 
-    private fun appRepoUrl(app: AppEntry): String = when {
-        app.id == "tool-kowsu" -> "https://t.me/kowsu_build"
-        app.repo.matches(Regex("^[\\w.-]+/[\\w.-]+$")) -> "https://github.com/${app.repo}"
-        else -> ""
-    }
-
     private fun appCard(app: AppEntry): View {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1120,7 +1114,7 @@ class NativeStoreActivity : Activity() {
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
         }
-        info.addView(label("Open Source · ${app.repo.substringBefore('/').ifBlank { "CodeHub" }}", 10f, 0xFFAAB8B8.toInt()).apply {
+        info.addView(label(if (app.verified) "Ficha revisada por CodeHub" else "CodeHub Store", 10f, 0xFFAAB8B8.toInt()).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -1139,13 +1133,6 @@ class NativeStoreActivity : Activity() {
             setPadding(0, dp(9), 0, 0)
         }
         actions.addView(appBadge(app), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        val repoLink = appRepoUrl(app)
-        if (repoLink.isNotBlank()) {
-            actions.addView(label("↗ Repo", 11f, 0xFFA1E8DC.toInt(), true).apply {
-                setPadding(dp(6), dp(6), dp(6), dp(6))
-                setOnClickListener { openExternal(repoLink) }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        }
         actions.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val transfer = activeTransfers[app.id]
         val busy = transfer != null
@@ -1193,6 +1180,7 @@ class NativeStoreActivity : Activity() {
         detailRing = null
         detailActionIcon = null
         detailCta = null
+        detailButtonTitle = null
 
         val sheetContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1228,7 +1216,7 @@ class NativeStoreActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
-            setOnClickListener { startInstall(app) }
+            setOnClickListener { if (app.id !in activeTransfers) startInstall(app) }
             setPadding(dp(16), dp(11), dp(10), dp(11))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -1236,14 +1224,20 @@ class NativeStoreActivity : Activity() {
             ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF8AE4D5.toInt()) }
             elevation = dp(3).toFloat()
         }
-        val transferActive = app.id in activeTransfers
+        val currentTransfer = activeTransfers[app.id]
+        val transferActive = currentTransfer != null
         val ring = NativeRingButton(this).apply {
             ringColor = 0xFFF2F5F1.toInt()
             doneColor = 0xFFF2F5F1.toInt()
             idleColor = 0xFFF2F5F1.toInt()
             sizeDp { value -> dp(value) }
-            clickAction = { startInstall(app) }
-            if (transferActive) setProgress(-1f) else setIdle()
+            setOnClickListener(null)
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if (currentTransfer != null) {
+                setProgress(if (currentTransfer.total > 0) currentTransfer.downloaded.toFloat() / currentTransfer.total else -1f)
+            } else setIdle()
         }
         detailRing = ring
         val actionIcon = ImageView(this).apply {
@@ -1255,14 +1249,19 @@ class NativeStoreActivity : Activity() {
         detailActionIcon = actionIcon
         ctaButton.addView(actionIcon, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(11) })
         val title = label(if (transferActive) "Descargando…" else "Descargar", 19f, 0xFFF2F5F1.toInt(), true)
-        detailCta = title
+        detailButtonTitle = title
         ctaButton.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         ctaButton.addView(ring, LinearLayout.LayoutParams(dp(52), dp(52)))
         sheetContent.addView(ctaButton, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(4) })
-        sheetContent.addView(label(installPhaseText(app), 12f, 0xFFAAB8B8.toInt()).apply {
+        val initialPhase = if (currentTransfer != null && currentTransfer.total > 0) {
+            "Descargando · ${(currentTransfer.downloaded * 100 / currentTransfer.total).toInt().coerceIn(0, 100)}%"
+        } else installPhaseText(app)
+        val phaseText = label(initialPhase, 12f, 0xFFAAB8B8.toInt()).apply {
             setPadding(0, dp(4), 0, 0)
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, -2))
+        }
+        detailCta = phaseText
+        sheetContent.addView(phaseText, LinearLayout.LayoutParams(-1, -2))
         val directBtn = Button(this).apply {
             text = "⬇  Descargar directo · sin anuncio"
             isAllCaps = false
@@ -1285,6 +1284,7 @@ class NativeStoreActivity : Activity() {
         // Tab strip.
         val panels = LinkedHashMap<String, LinearLayout>()
         val tabButtons = LinkedHashMap<String, TextView>()
+        val deferredTabs = mutableMapOf<String, () -> Unit>()
         val tabStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val tabLabels = listOf("Descripción", "Versiones", "Seguridad", "Reseñas")
         fun selectTab(key: String) {
@@ -1293,6 +1293,7 @@ class NativeStoreActivity : Activity() {
                 b.setTextColor(if (k == key) 0xFF0A1015.toInt() else 0xFFDCE3DF.toInt())
                 b.background = roundRect(if (k == key) 0xFF69D9C8.toInt() else 0xFF0A1015.toInt(), 0, dp(16))
             }
+            deferredTabs.remove(key)?.invoke()
         }
         tabLabels.forEach { key ->
             val btn = label(key, 12f, 0xFFDCE3DF.toInt(), true).apply {
@@ -1324,12 +1325,6 @@ class NativeStoreActivity : Activity() {
         val chipsRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         chipsRow.addView(pill("★ Reseñas", 0xFF121A20.toInt(), 0xFFA1E8DC.toInt()) { showReviews(app) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        val repoUrl = appRepoUrl(app)
-        if (repoUrl.isNotBlank()) {
-            chipsRow.addView(pill(if (app.id == "tool-kowsu") "↗ Canal oficial" else "↗ Repo", 0xFF121A20.toInt(), 0xFF80DBCB.toInt()) {
-                openExternal(repoUrl)
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
         chipsRow.addView(pill(if (app.id in favoriteIds) "♥" else "♡", 0xFF121A20.toInt(), 0xFFF08783.toInt()) {
             toggleFavorite(app); detailDialog?.dismiss()
         }, LinearLayout.LayoutParams(-2, -2))
@@ -1368,9 +1363,8 @@ class NativeStoreActivity : Activity() {
         panels["Reseñas"] = reviewsPanel
         reviewsPanel.visibility = android.view.View.GONE
         sheetContent.addView(reviewsPanel, LinearLayout.LayoutParams(-1, -2))
-        loadReviewsInto(app, reviewsPanel)
-
-        loadReleaseSection(app, releaseStatus, releaseImages, releaseActions)
+        deferredTabs["Reseñas"] = { loadReviewsInto(app, reviewsPanel) }
+        deferredTabs["Versiones"] = { loadReleaseSection(app, releaseStatus, releaseImages, releaseActions) }
 
         selectTab("Descripción")
 
@@ -1393,8 +1387,12 @@ class NativeStoreActivity : Activity() {
         detailDialog = dialog
         dialog.setContentView(scroll)
         dialog.setCanceledOnTouchOutside(true)
-        dialog.setOnCancelListener { detailDialog = null }
-        dialog.setOnDismissListener { detailDialog = null; detailRing = null; detailActionIcon = null; detailCta = null }
+        dialog.setOnDismissListener {
+            if (detailDialog === dialog) {
+                detailDialog = null; detailAppId = null; detailRing = null
+                detailActionIcon = null; detailCta = null; detailButtonTitle = null
+            }
+        }
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
@@ -1568,7 +1566,10 @@ class NativeStoreActivity : Activity() {
 
     /** Carga async de releases de GitHub (compartida por las dos fichas). */
     private fun loadReleaseSection(app: AppEntry, releaseStatus: TextView, releaseImages: LinearLayout, releaseActions: LinearLayout) {
-        if (app.platform != "Android" || !app.repo.matches(Regex("^[\\w.-]+/[\\w.-]+$"))) return
+        if (app.platform != "Android" || !app.repo.matches(Regex("^[\\w.-]+/[\\w.-]+$"))) {
+            releaseStatus.text = "Versión del catálogo · ${app.version.ifBlank { "sin versión indicada" }}"
+            return
+        }
         executor.execute {
             val releases = fetchReleases(app.repo)
             runOnUiThread {
@@ -1671,9 +1672,12 @@ class NativeStoreActivity : Activity() {
                     return@request
                 }
                 activeTransfers[app.id] = TransferProgress(0, -1)
-                detailRing?.setProgress(-1f)
-                NativeMotion.morphText(detailCta, "Descargando… puedes cerrar la app, sigue en segundo plano.")
-                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_refresh)
+                if (detailAppId == app.id) {
+                    detailRing?.setProgress(-1f)
+                    detailButtonTitle?.text = "Descargando…"
+                    NativeMotion.morphText(detailCta, "La descarga puede continuar en segundo plano.")
+                    NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_refresh)
+                }
                 render()
                 val listener = object : NativeStoreApkInstaller.Listener {
                     override fun onProgress(downloadedBytes: Long, totalBytes: Long) {
@@ -1687,6 +1691,8 @@ class NativeStoreActivity : Activity() {
                         if (detailAppId == app.id) {
                             val ratio = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else -1f
                             detailRing?.setProgress(ratio)
+                            val phase = if (totalBytes > 0) "Descargando · ${(ratio * 100).toInt().coerceIn(0, 100)}%" else "Descargando · tamaño pendiente"
+                            if (detailCta?.text != phase) detailCta?.text = phase
                         }
                     }
 
@@ -1700,6 +1706,7 @@ class NativeStoreActivity : Activity() {
                         if (detailAppId == app.id) {
                             detailRing?.setProgress(-1f)
                             detailRing?.setPhaseLabel("Instalando aplicación")
+                            detailButtonTitle?.text = "Instalando…"
                             NativeMotion.morphText(detailCta, msg)
                         }
                     }
@@ -1708,11 +1715,22 @@ class NativeStoreActivity : Activity() {
                         activeTransfers.remove(app.id)
                         if (isFinishing || isDestroyed) return
                         render()
+                        if (detailAppId == app.id) {
+                            detailButtonTitle?.text = when (status) {
+                                NativeStoreApkInstaller.Status.INSTALLED -> "Instalada"
+                                NativeStoreApkInstaller.Status.INSTALLER_OPENED,
+                                NativeStoreApkInstaller.Status.READY_BACKGROUND -> "Lista para instalar"
+                                else -> "Descargar"
+                            }
+                        }
+                        val visibleRing = detailRing.takeIf { detailAppId == app.id }
+                        val visibleCta = detailCta.takeIf { detailAppId == app.id }
+                        val visibleIcon = detailActionIcon.takeIf { detailAppId == app.id }
                         when (status) {
                             NativeStoreApkInstaller.Status.INSTALLED -> {
-                                detailRing?.setDone()
-                                NativeMotion.morphText(detailCta, "${app.name} instalada.")
-                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
+                                visibleRing?.setDone()
+                                NativeMotion.morphText(visibleCta, "${app.name} instalada.")
+                                NativeMotion.morphIcon(visibleIcon, R.drawable.ic_music_download_done)
                                 // ADS-COMPLIANCE: interstitial solo en pausa natural con
                                 // el usuario dentro de la app (no tras salir de ella).
                                 if (NativeStorePresence.visible) {
@@ -1721,11 +1739,11 @@ class NativeStoreActivity : Activity() {
                                 Toast.makeText(this@NativeStoreActivity, "${app.name} se instaló correctamente.", Toast.LENGTH_LONG).show()
                             }
                             NativeStoreApkInstaller.Status.INSTALLER_OPENED -> {
-                                detailRing?.setDone()
-                                NativeMotion.morphText(detailCta, if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
+                                visibleRing?.setDone()
+                                NativeMotion.morphText(visibleCta, if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
                                     else "Instalador Android abierto · revisa el motivo de fallback."
                                 )
-                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
+                                NativeMotion.morphIcon(visibleIcon, R.drawable.ic_music_download_done)
                                 val text = if (message.isBlank()) "Descarga lista · confirma la instalación de ${app.name}."
                                     else "$message. Confirma la instalación de ${app.name} en Android."
                                 Toast.makeText(this@NativeStoreActivity, text, Toast.LENGTH_LONG).show()
@@ -1751,19 +1769,19 @@ class NativeStoreActivity : Activity() {
                                     .show()
                             }
                             NativeStoreApkInstaller.Status.READY_BACKGROUND -> {
-                                detailRing?.setDone()
-                                NativeMotion.morphText(detailCta, "Descarga lista en segundo plano · toca la notificación para instalar.")
-                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_music_download_done)
+                                visibleRing?.setDone()
+                                NativeMotion.morphText(visibleCta, "Descarga lista en segundo plano · toca la notificación para instalar.")
+                                NativeMotion.morphIcon(visibleIcon, R.drawable.ic_music_download_done)
                             }
                             NativeStoreApkInstaller.Status.CANCELLED -> {
-                                detailRing?.setIdle()
-                                NativeMotion.morphText(detailCta, "Descarga cancelada · toca para reintentar.")
-                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_download)
+                                visibleRing?.setIdle()
+                                NativeMotion.morphText(visibleCta, "Descarga cancelada · toca para reintentar.")
+                                NativeMotion.morphIcon(visibleIcon, R.drawable.ic_store_download)
                             }
                             NativeStoreApkInstaller.Status.FAILED -> {
-                                detailRing?.setIdle()
-                                NativeMotion.morphText(detailCta, "No se pudo completar · cierra este aviso y reintentar.")
-                                NativeMotion.morphIcon(detailActionIcon, R.drawable.ic_store_download)
+                                visibleRing?.setIdle()
+                                NativeMotion.morphText(visibleCta, "No se pudo completar · cierra este aviso y reintentar.")
+                                NativeMotion.morphIcon(visibleIcon, R.drawable.ic_store_download)
                                 AlertDialog.Builder(this@NativeStoreActivity)
                                     .setTitle("No se pudo instalar ${app.name}")
                                     .setMessage(message)
@@ -1912,19 +1930,6 @@ class NativeStoreActivity : Activity() {
                     Toast.makeText(this, body.optString("error", "No se pudo guardar la valoración"), Toast.LENGTH_LONG).show()
                 }
             }
-        }
-    }
-
-    private fun openExternal(rawUrl: String) {
-        val target = rawUrl.trim()
-        if (!target.startsWith("https://", ignoreCase = true)) {
-            Toast.makeText(this, "Esta app no tiene un enlace disponible", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-        } catch (_: Exception) {
-            Toast.makeText(this, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
         }
     }
 
