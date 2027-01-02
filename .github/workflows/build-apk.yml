@@ -5,16 +5,8 @@ on:
     branches: [main]
     paths:
       - 'apk/android/**'
-      - 'manifest.json'
-      - 'sw.js'
-      - 'index.html'
-      - 'css/**'
-      - 'js/**'
-      - 'backend/server.js'
       - 'scripts/build-changelog-entry.js'
       - 'scripts/update-apk-config.js'
-      - 'scripts/package-source-zips.py'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -44,37 +36,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # sw.js inicia la serie. Después, el tag de la última release APK
-          # conserva version y secuencia. Solo una release publicada cuenta;
-          # builds fallidos no avanzan el contador.
-          SW_VERSION=$(grep "const VERSION" sw.js | sed -E "s/.*codehub-v([0-9]+\.[0-9]+).*/\1/")
+          # La serie Android es independiente de la versión de la PWA.
+          BASE_VERSION=$(sed -nE 's/^[[:space:]]*versionName "([0-9]+\.[0-9]+)".*/\1/p' apk/android/app/build.gradle | head -n 1)
+          if [[ ! "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then echo "versionName Android inválido"; exit 1; fi
           RELEASE=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq '[.[] | select(.draft == false and (.tag_name | startswith("apk-codehub-v")))] | sort_by(.published_at) | last // {}')
           PREV_TAG=$(printf '%s' "$RELEASE" | jq -r '.tag_name // empty')
           PREV_VERSION=$(printf '%s' "$PREV_TAG" | sed -nE 's/^apk-codehub-v([0-9]+\.[0-9]+).*/\1/p')
-          PREV_BUILD=$(printf '%s' "$PREV_TAG" | sed -nE 's/^apk-codehub-v[0-9]+\.[0-9]+-build([0-9]+)-.*/\1/p')
-          if [ -z "$PREV_VERSION" ]; then
-            PREV_VERSION="$SW_VERSION"
-            PREV_BUILD=0
-          elif [ -z "$PREV_BUILD" ]; then
-            # La release legacy que ya publica 7.59 corresponde al build
-            # 1/5 (commit 06b6818); la siguiente release será 2/5.
-            PREV_BUILD=1
-          fi
-
-          # Una actualización manual de sw.js puede adelantar la serie, pero
-          # nunca rebaja una versión que ya fue publicada.
-          SW_PARTS=(${SW_VERSION//./ })
-          PREV_PARTS=(${PREV_VERSION//./ })
-          SW_NUMBER=$((10#${SW_PARTS[0]} * 100 + 10#${SW_PARTS[1]}))
-          PREV_NUMBER=$((10#${PREV_PARTS[0]} * 100 + 10#${PREV_PARTS[1]}))
-          if (( SW_NUMBER > PREV_NUMBER )); then
-            APPVER="$SW_VERSION"
-            PREV_BUILD=0
-          else
+          PREV_BUILD=0
+          APPVER="$BASE_VERSION"
+          if [[ -n "$PREV_VERSION" ]]; then
             APPVER="$PREV_VERSION"
+            PREV_BUILD=$(printf '%s' "$PREV_TAG" | sed -nE 's/^apk-codehub-v[0-9]+\.[0-9]+-build([0-9]+).*/\1/p')
+            if [[ -z "$PREV_BUILD" ]]; then PREV_BUILD=1; fi
           fi
-
           BUILD_SEQ=$((PREV_BUILD + 1))
           if (( BUILD_SEQ > 5 )); then
             VERSION_PARTS=(${APPVER//./ })
@@ -478,13 +453,13 @@ jobs:
             echo "Firma verificada: $(basename "$APK") · $DIGEST"
           done
 
-      - name: Create Android and web source ZIPs
+      - name: Create Android source ZIP
         id: source-zips
         if: env.HAS_RELEASE_SECRETS == 'true' && steps.release-build.outcome == 'success'
         shell: bash
         env:
           RELEASE_TAG: apk-codehub-v${{ steps.version.outputs.version }}-build${{ steps.version.outputs.build_seq }}-${{ steps.version.outputs.sha }}
-        run: python3 scripts/package-source-zips.py
+        run: python3 scripts/package-source-zips.py --android-only
 
       - name: Upload APK artifact
         if: always() && hashFiles('apk/android/**/*.apk') != ''
@@ -541,7 +516,6 @@ jobs:
             echo
             echo "### Código fuente"
             echo "- CodeHub-Android-source-${BUILD_SHA}.zip: proyecto Android nativo."
-            echo "- CodeHub-Web-source-${BUILD_SHA}.zip: frontend y backend web."
           } > "$RUNNER_TEMP/codehub-release-body.md"
           echo "✔ Changelog del build $BUILD_NUMBER generado desde commits." >> "$GITHUB_STEP_SUMMARY"
 
@@ -561,7 +535,6 @@ jobs:
             ${{ steps.find-apk.outputs.x86_64_path }}
             ${{ steps.find-apk.outputs.x86_path }}
             ${{ steps.source-zips.outputs.android_zip }}
-            ${{ steps.source-zips.outputs.web_zip }}
           make_latest: true
           generate_release_notes: false
         env:

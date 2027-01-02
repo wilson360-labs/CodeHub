@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -67,18 +68,20 @@ def main() -> None:
         android_files,
         base_info + "Contents: native Android project and included Android modules under apk/android.\n",
     )
-    write_archive(
-        web_zip,
-        f"CodeHub-Web-{short_sha}",
-        web_files,
-        base_info + "Contents: CodeHub web frontend and backend; Android project and CI metadata are excluded.\n",
-    )
+    if "--android-only" not in sys.argv:
+        write_archive(
+            web_zip,
+            f"CodeHub-Web-{short_sha}",
+            web_files,
+            base_info + "Contents: CodeHub web frontend and backend; Android project and CI metadata are excluded.\n",
+        )
 
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
             output.write(f"android_zip={android_zip.as_posix()}\n")
-            output.write(f"web_zip={web_zip.as_posix()}\n")
+            if "--android-only" not in sys.argv:
+                output.write(f"web_zip={web_zip.as_posix()}\n")
 
 
 if __name__ == "__main__":
