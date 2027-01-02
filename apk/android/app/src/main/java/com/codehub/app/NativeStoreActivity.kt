@@ -1568,7 +1568,15 @@ class NativeStoreActivity : Activity() {
         detailDialog = dialog
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = directApk != null
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { directApk?.let(::openExternal) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                directApk?.let { url ->
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        Toast.makeText(this, "No hay una aplicación para abrir la descarga.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
         dialog.show()
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
