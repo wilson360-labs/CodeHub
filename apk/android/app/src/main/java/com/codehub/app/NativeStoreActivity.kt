@@ -39,6 +39,7 @@ class NativeStoreActivity : Activity() {
     companion object {
         const val EXTRA_APK_URL = "native_store_apk_url"
         const val EXTRA_APP_ID = "native_store_app_id"
+        const val EXTRA_SEARCH_QUERY = "native_store_search_query"
         const val EXTRA_PACKAGE_NAME = "native_store_package_name"
         private const val API = "https://codehub-backend.tail3316ae.ts.net/api/apps"
         private const val RATINGS_API = "https://codehub-backend.tail3316ae.ts.net/api/ratings"
@@ -189,6 +190,7 @@ class NativeStoreActivity : Activity() {
         SystemBars.fit(this)
         favoriteIds.addAll(getSharedPreferences("codehub_store", MODE_PRIVATE).getStringSet("favorites", emptySet()).orEmpty())
         buildScreen()
+        consumeSearchQuery()
         loadCatalog()
         NativeStoreAdGateway.preload()
     }
@@ -212,7 +214,16 @@ class NativeStoreActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        consumeSearchQuery()
         consumePendingInstallTap()
+    }
+
+    private fun consumeSearchQuery() {
+        val query = intent?.getStringExtra(EXTRA_SEARCH_QUERY).orEmpty()
+        if (query.isBlank() || !::search.isInitialized) return
+        intent.removeExtra(EXTRA_SEARCH_QUERY)
+        search.setText(query)
+        search.setSelection(search.text.length)
     }
 
     /** Notification "Listo para instalar": completes the APK user-confirmation flow. */

@@ -61,7 +61,8 @@ fun androidx.compose.ui.Modifier.fixedContentSize(): androidx.compose.ui.Modifie
     layout { m, c ->
         val p = m.measure(c)
         target.floatValue = p.height.toFloat()
-        val h = if (anim.value < 0f) p.height else anim.value.toInt()
+        val h = (if (anim.value < 0f) p.height else anim.value.toInt())
+            .coerceIn(c.minHeight, c.maxHeight)
         layout(p.width, h) { p.place(0, 0) }
     }
 }

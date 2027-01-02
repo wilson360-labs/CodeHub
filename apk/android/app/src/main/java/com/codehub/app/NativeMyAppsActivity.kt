@@ -194,7 +194,7 @@ class NativeMyAppsActivity : Activity() {
     }
 
     private fun refreshApps() {
-        if (refreshing) return
+        if (refreshing || isFinishing || isDestroyed || executor.isShutdown) return
         refreshing = true
         status.text = "Buscando actualizaciones…"
         executor.execute {
@@ -220,6 +220,7 @@ class NativeMyAppsActivity : Activity() {
                     app.downloadUrl = update?.second.orEmpty()
                 }
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     installed.clear(); installed.addAll(local)
                     downloads.clear(); downloads.addAll(recentDownloads)
                     updateCheckFailed = failedUpdates
@@ -229,6 +230,7 @@ class NativeMyAppsActivity : Activity() {
                 }
             } catch (_: Exception) {
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     status.text = if (installed.isEmpty()) "No se pudo cargar. Toca Actualizar para reintentar."
                     else "Sin conexión · mostrando los datos anteriores"
                     refreshing = false
@@ -671,7 +673,8 @@ class NativeMyAppsActivity : Activity() {
     }
 
     private fun openRelease(app: AppEntry) {
-        Toast.makeText(this, "No hay un APK directo publicado para esta actualización.", Toast.LENGTH_LONG).show()
+        startActivity(Intent(this, NativeStoreActivity::class.java)
+            .putExtra(NativeStoreActivity.EXTRA_SEARCH_QUERY, app.name))
     }
 
     private fun showAppActions(app: AppEntry) {

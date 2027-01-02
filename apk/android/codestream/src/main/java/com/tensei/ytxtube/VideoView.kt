@@ -177,9 +177,9 @@ fun VideoContent(
     var touchedAt by remember { mutableLongStateOf(0L) }
     fun touched() { touchedAt = System.nanoTime() }
     SideEffect { state.videoControlsVisible = controlsVisible }
-    LaunchedEffect(controlsVisible, state.isPlaying, touchedAt) {
+    LaunchedEffect(controlsVisible, state.isPlaying, touchedAt, interactive, state.current?.id) {
         // A TV remote has no way to bring hidden controls back on its own, so they stay up.
-        if (controlsVisible && state.isPlaying && !TvMode.isTv) {
+        if (interactive && controlsVisible && state.isPlaying && !TvMode.isTv) {
             delay(Motion.ControlsHideMs)
             controlsVisible = false
         }

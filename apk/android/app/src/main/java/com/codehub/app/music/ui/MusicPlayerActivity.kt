@@ -128,6 +128,8 @@ class MusicPlayerActivity : Activity() {
     private var currentLocalId: String? = null
     private var lastRows: List<Row> = emptyList()
     private var quickSearchJob: Runnable? = null
+    private var quickSearchRequest = 0
+    private var screenStarted = false
 
     /** Envía filas al adaptador y recuerda el último feed (para la cola
      *  contextual al tocar una canción). */
@@ -162,6 +164,21 @@ class MusicPlayerActivity : Activity() {
                 requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 5200)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        screenStarted = true
+        if (::player.isInitialized && player.exo.isPlaying) startTicker()
+    }
+
+    override fun onStop() {
+        screenStarted = false
+        quickSearchRequest++
+        quickSearchJob?.let { mainHandler.removeCallbacks(it) }
+        quickSearchJob = null
+        mainHandler.removeCallbacks(ticker)
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -470,7 +487,11 @@ class MusicPlayerActivity : Activity() {
     // Búsqueda
     // ------------------------------------------------------------------
 
-    private fun performSearch(query: String) = go { showSearch(query) }
+    private fun performSearch(query: String) {
+        quickSearchRequest++
+        quickSearchJob?.let { mainHandler.removeCallbacks(it) }
+        go { showSearch(query) }
+    }
 
     private fun showSearch(query: String) {
         val ext = activeExtension ?: return
@@ -490,19 +511,21 @@ class MusicPlayerActivity : Activity() {
     /** Sugerencias inmediatas mientras se escribe (con retardo para no
      *  golpear la extensión en cada tecla). */
     private fun scheduleQuickSearch(query: String) {
+        val request = ++quickSearchRequest
         quickSearchJob?.let { mainHandler.removeCallbacks(it) }
         if (query.trim().length < 3) return
-        val job = Runnable { quickSearch(query) }
+        val job = Runnable { quickSearch(query, request) }
         quickSearchJob = job
         mainHandler.postDelayed(job, 300)
     }
 
-    private fun quickSearch(query: String) {
+    private fun quickSearch(query: String, request: Int) {
         val ext = activeExtension ?: return
         if (query.trim().length < 3) return
         scope.launch {
             val items = ext.getAs<QuickSearchClient, List<QuickSearchItem>> { quickSearch(query) }.getOrNull()
                 ?: return@launch
+            if (!screenStarted || request != quickSearchRequest || activeExtension !== ext) return@launch
             val rows = items.map { item ->
                 when (item) {
                     is QuickSearchItem.Query -> Row.Header("Buscar: ${item.query}", null) {
@@ -574,7 +597,7 @@ class MusicPlayerActivity : Activity() {
 
     private fun startTicker() {
         mainHandler.removeCallbacks(ticker)
-        mainHandler.post(ticker)
+        if (screenStarted) mainHandler.post(ticker)
     }
 
     private fun stopTicker() {

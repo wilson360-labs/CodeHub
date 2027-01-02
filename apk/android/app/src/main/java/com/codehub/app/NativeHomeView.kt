@@ -83,6 +83,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
     private lateinit var profilePill: View
     private lateinit var guideButton: View
     private var tourStepIndex = 0
+    private var tourActive = false
     private val tourSteps = mutableListOf<Triple<View, String, String>>()
     private var entrancePlayed = false
     private lateinit var installedMetric: TextView
@@ -196,13 +197,15 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
     }
 
     private fun maybeStartTour() {
+        if (!isAttachedToWindow || !isShown) return
         if (tourPrefs.getBoolean("tour_done", false)) return
         startTour()
     }
 
     /** The help control can replay this native tour at any time. */
     private fun startTour() {
-        if (tourWindow != null) return
+        if (!isAttachedToWindow || tourActive || tourWindow != null) return
+        tourActive = true
         tourSteps.clear()
         tourSteps += Triple(storeCard, "CodeHub Store", "Apps open source verificadas: descarga APKs, gestiona actualizaciones y favoritos.")
         tourSteps += Triple(appsCard, "Mis aplicaciones", "Ve lo instalado, actualizaciones pendientes e historial de descargas.")
@@ -223,20 +226,36 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
         showTourStep()
     }
 
-    private fun showTourStep() {
+    private fun showTourStep(retries: Int = 0) {
+        if (!tourActive || !isAttachedToWindow) return
         if (tourStepIndex >= tourSteps.size) {
             tourPrefs.edit().putBoolean("tour_done", true).apply()
+            tourActive = false
             dismissTour()
             return
         }
+        val step = tourStepIndex
         val (target, title, desc) = tourSteps[tourStepIndex]
         target.post {
+            if (!tourActive || !isAttachedToWindow || step != tourStepIndex) return@post
             val visible = Rect()
             if (!target.getGlobalVisibleRect(visible) || visible.width() < target.width || visible.height() < target.height) {
+                if (retries >= 6) {
+                    tourStepIndex++
+                    showTourStep()
+                    return@post
+                }
+                var ancestor: View? = target
+                while (ancestor != null && ancestor !== homeScroll) ancestor = ancestor.parent as? View
+                if (ancestor !== homeScroll) {
+                    tourStepIndex++
+                    showTourStep()
+                    return@post
+                }
                 val descendant = Rect(0, 0, target.width, target.height)
                 homeScroll.offsetDescendantRectToMyCoords(target, descendant)
                 homeScroll.smoothScrollTo(0, (descendant.top - dp(80)).coerceAtLeast(0))
-                target.postDelayed({ showTourStep() }, 260)
+                target.postDelayed({ if (tourActive && step == tourStepIndex) showTourStep(retries + 1) }, 260)
                 return@post
             }
             // Realce sutil del paso actual: solo un descenso breve de alpha.
@@ -277,7 +296,7 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
                 isAllCaps = false
                 setTextColor(muted)
                 background = null
-                setOnClickListener { tourPrefs.edit().putBoolean("tour_done", true).apply(); dismissTour() }
+                setOnClickListener { tourPrefs.edit().putBoolean("tour_done", true).apply(); tourActive = false; dismissTour() }
             }
             val next = Button(context).apply {
                 text = if (tourStepIndex == tourSteps.lastIndex) "Listo" else "Siguiente"
@@ -347,14 +366,24 @@ class NativeHomeView(context: Context, private val listener: Listener) : LinearL
             val pw = PopupWindow(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, true)
             pw.isOutsideTouchable = false
             pw.isFocusable = true
+            pw.setOnDismissListener {
+                if (tourWindow === pw) { tourWindow = null; tourActive = false }
+            }
             pw.showAtLocation(this@NativeHomeView, Gravity.TOP or Gravity.START, 0, 0)
             tourWindow = pw
         }
     }
 
     private fun dismissTour() {
-        tourWindow?.dismiss()
+        val window = tourWindow
         tourWindow = null
+        window?.dismiss()
+    }
+
+    override fun onDetachedFromWindow() {
+        tourActive = false
+        dismissTour()
+        super.onDetachedFromWindow()
     }
 
     private inner class SpotlightScrim(context: Context, private val hole: RectF) : View(context) {
