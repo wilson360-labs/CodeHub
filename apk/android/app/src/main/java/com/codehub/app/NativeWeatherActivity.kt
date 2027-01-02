@@ -64,6 +64,7 @@ class NativeWeatherActivity : Activity() {
     private lateinit var searchDock: LinearLayout
     private var palette: WeatherDesign.Palette = WeatherDesign.palette(WeatherCondition.CLEAR_DAY)
     private var request: Call? = null
+    private var temperatureAnimator: ValueAnimator? = null
     private var lat = 0.0
     private var lon = 0.0
     private var city = ""
@@ -111,6 +112,8 @@ class NativeWeatherActivity : Activity() {
 
     override fun onPause() {
         if (::bgView.isInitialized) bgView.stop()
+        temperatureAnimator?.end()
+        temperatureAnimator = null
         super.onPause()
     }
 
@@ -363,8 +366,13 @@ class NativeWeatherActivity : Activity() {
     private fun loadWeather() {
         if (!validLocation()) { renderNoLocation(); return }
         val attempt = ++weatherRequestId
+        val locationKey = "$lat,$lon"
+        val cached = cachedForecast(locationKey)
         request?.cancel()
-        renderLoading()
+        if (cached == null) renderLoading() else {
+            renderForecast(cached)
+            showForecastNotice("Pronóstico guardado · actualizando…")
+        }
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,pressure_msl,cloud_cover,visibility,is_day" +
             "&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,uv_index,visibility,is_day" +
@@ -372,17 +380,47 @@ class NativeWeatherActivity : Activity() {
         request = http.newCall(Request.Builder().url(url).header("User-Agent", "CodeHub-Android").build())
         request?.enqueue(object : okhttp3.Callback {
             override fun onFailure(call: Call, e: java.io.IOException) = runOnUiThread {
-                if (attempt == weatherRequestId && !call.isCanceled() && !isFinishing && !isDestroyed) renderNoLocation("No se pudo conectar para actualizar el pronóstico. Comprueba internet e inténtalo de nuevo.")
+                if (attempt == weatherRequestId && !call.isCanceled() && !isFinishing && !isDestroyed) {
+                    showForecastFailure(cached, "No se pudo conectar para actualizar el pronóstico. Comprueba internet e inténtalo de nuevo.")
+                }
             }
             override fun onResponse(call: Call, response: okhttp3.Response) {
                 val parsed = response.use { if (it.isSuccessful) runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull() else null }
                 runOnUiThread {
                     if (attempt != weatherRequestId || isFinishing || isDestroyed) return@runOnUiThread
-                    if (parsed == null || parsed.optJSONObject("current") == null) renderNoLocation("El servicio de clima no devolvió datos. Inténtalo de nuevo más tarde.")
-                    else renderForecast(parsed)
+                    if (parsed == null || parsed.optJSONObject("current") == null) {
+                        showForecastFailure(cached, "El servicio de clima no devolvió datos. Inténtalo de nuevo más tarde.")
+                    } else {
+                        prefs.edit().putString("weather_cache_location", locationKey)
+                            .putLong("weather_cache_time", System.currentTimeMillis())
+                            .putString("weather_cache_json", parsed.toString()).apply()
+                        renderForecast(parsed)
+                    }
                 }
             }
         })
+    }
+
+    private fun cachedForecast(locationKey: String): JSONObject? {
+        if (prefs.getString("weather_cache_location", null) != locationKey) return null
+        val age = System.currentTimeMillis() - prefs.getLong("weather_cache_time", 0L)
+        if (age !in 0L..(6 * 60 * 60 * 1000L)) return null
+        return runCatching { JSONObject(prefs.getString("weather_cache_json", null) ?: return null) }
+            .getOrNull()?.takeIf { it.optJSONObject("current") != null }
+    }
+
+    private fun showForecastFailure(cached: JSONObject?, message: String) {
+        if (cached == null) renderNoLocation(message) else {
+            renderForecast(cached)
+            showForecastNotice("No se pudo actualizar · mostrando datos guardados")
+        }
+    }
+
+    private fun showForecastNotice(message: String) {
+        content.addView(WeatherComponents.text(this, palette, message, 13f, palette.text2).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            WeatherDesign.applyChip(this, palette, 16)
+        }, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun renderForecast(data: JSONObject) {
@@ -926,9 +964,11 @@ class NativeWeatherActivity : Activity() {
     }
 
     private fun countUp(view: TextView, target: Int) {
+        temperatureAnimator?.cancel()
+        temperatureAnimator = null
         view.text = "$target°"
         if (!animationsEnabled()) return
-        ValueAnimator.ofInt(target - 12, target).apply {
+        temperatureAnimator = ValueAnimator.ofInt(target - 12, target).apply {
             duration = 900L
             interpolator = DecelerateInterpolator()
             addUpdateListener { view.text = "${it.animatedValue}°" }

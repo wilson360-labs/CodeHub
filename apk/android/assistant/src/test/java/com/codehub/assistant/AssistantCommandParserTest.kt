@@ -43,4 +43,29 @@ class AssistantCommandParserTest {
         assertEquals(AssistantCommand.Help, AssistantCommandParser.parse("qué puedes hacer"))
         assertEquals(AssistantCommand.Repeat, AssistantCommandParser.parse("repite"))
     }
+
+    @Test fun preservesDictatedMessageCaseAndAccents() {
+        assertEquals(
+            AssistantCommand.PrepareMessage("María", "Llegaré a las 8:30."),
+            AssistantCommandParser.parse("prepara mensaje a María diciendo Llegaré a las 8:30."),
+        )
+    }
+
+    @Test fun rejectsIncompleteOrOversizedRoutine() {
+        assertEquals(null, AssistantRoutinePlan.parse("Vacía", " ; \n "))
+        assertEquals(null, AssistantRoutinePlan.parse("Larga", List(13) { "dime la hora" }.joinToString(";")))
+        assertEquals(null, AssistantRoutinePlan.parse("Inválida", "dime la hora; borra todos mis archivos"))
+    }
+
+    @Test fun acceptsTwelveRoutineSteps() {
+        val plan = AssistantRoutinePlan.parse("Hora", List(12) { "dime la hora" }.joinToString(";"))
+        assertEquals(12, plan?.steps?.size)
+    }
+
+    @Test fun distinguishesTurningOnAndOff() {
+        assertEquals(AssistantCommand.SetTorch(true), AssistantCommandParser.parse("activa linterna"))
+        assertEquals(AssistantCommand.SetTorch(false), AssistantCommandParser.parse("desactiva linterna"))
+        assertEquals(AssistantCommand.SetDarkMode(false), AssistantCommandParser.parse("desactiva modo oscuro"))
+        assertEquals(AssistantCommand.SetBatterySaver(false), AssistantCommandParser.parse("desactiva ahorro de batería"))
+    }
 }

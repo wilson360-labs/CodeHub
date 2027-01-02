@@ -121,6 +121,10 @@ jobs:
             echo "sdkmanager no encontrado, Gradle se encargará de las licenses"
           fi
 
+      - name: Test Code Assistant
+        working-directory: apk/android
+        run: gradle :assistant:testDebugUnitTest --build-cache --stacktrace
+
       - name: Prepare Release Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}

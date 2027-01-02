@@ -113,7 +113,7 @@ internal object AssistantCommandParser {
     }
 
     private fun hasAny(t: String, vararg keys: String): Boolean = keys.any { t.contains(it) }
-    private fun isOn(t: String): Boolean = hasAny(t, "enciende", "encender", "prende", "prender", "activa", "activar", "habilita", "habilitar", "pon ", "poner ", "conecta", "conectar")
+    private fun isOn(t: String): Boolean = !isOff(t) && hasAny(t, "enciende", "encender", "prende", "prender", "activa", "activar", "habilita", "habilitar", "pon ", "poner ", "conecta", "conectar")
     private fun isOff(t: String): Boolean = hasAny(t, "apaga", "apagar", "desactiva", "desactivar", "deshabilita", "deshabilitar", "quita", "quitar", "desconecta", "desconectar")
     private fun toggle(t: String): Boolean = hasAny(t, "alterna", "alternar", "cambia", "cambiar", "toggle")
 
@@ -125,11 +125,15 @@ internal object AssistantCommandParser {
         if (clean in setOf("repite", "repitelo", "di eso otra vez")) return AssistantCommand.Repeat
 
         ecosystemPattern.matchEntire(clean)?.let { return AssistantCommand.OpenEcosystem(ecosystemTool(it.groupValues[1])) }
-        waPattern.matchEntire(clean)?.let { return AssistantCommand.SendWhatsApp(it.groupValues[1].trim(), it.groupValues[2].trim()) }
-        smsPattern.matchEntire(clean)?.let { return AssistantCommand.PrepareMessage(it.groupValues[1].trim(), it.groupValues[2].trim()) }
-        sendSmsPattern.matchEntire(clean)?.let { return AssistantCommand.SendSms(it.groupValues[1].trim(), it.groupValues[2].trim()) }
-        dialPattern.matchEntire(clean)?.let { val t = it.groupValues[1].trim(); if (t.isNotBlank()) return AssistantCommand.Dial(t) }
-        openAppPattern.matchEntire(clean)?.let { return AssistantCommand.OpenApp(it.groupValues[1].trim()) }
+        // Conserva mayúsculas, tildes y puntuación en los datos dictados.
+        val original = text.trim()
+        fun matchPayload(pattern: Regex): MatchResult? =
+            if (pattern.matches(clean)) pattern.matchEntire(original) ?: pattern.matchEntire(clean) else null
+        matchPayload(waPattern)?.let { return AssistantCommand.SendWhatsApp(it.groupValues[1].trim(), it.groupValues[2].trim()) }
+        matchPayload(smsPattern)?.let { return AssistantCommand.PrepareMessage(it.groupValues[1].trim(), it.groupValues[2].trim()) }
+        matchPayload(sendSmsPattern)?.let { return AssistantCommand.SendSms(it.groupValues[1].trim(), it.groupValues[2].trim()) }
+        matchPayload(dialPattern)?.let { val t = it.groupValues[1].trim(); if (t.isNotBlank()) return AssistantCommand.Dial(t) }
+        matchPayload(openAppPattern)?.let { return AssistantCommand.OpenApp(it.groupValues[1].trim()) }
         timerPattern.matchEntire(clean)?.let {
             val value = it.groupValues[1].toLongOrNull()?.coerceAtMost(86400L) ?: 0L
             val unit = it.groupValues[2].lowercase(Locale.ROOT)
@@ -150,7 +154,7 @@ internal object AssistantCommandParser {
         webSearchPattern.matchEntire(clean)?.let { return AssistantCommand.WebSearch(it.groupValues[1].trim()) }
         webSearchPrefixPattern.matchEntire(clean)?.let { return AssistantCommand.WebSearch(it.groupValues[1].trim()) }
         clickPattern.matchEntire(clean)?.let { return AssistantCommand.UiClick(it.groupValues[1].trim()) }
-        textEntryPattern.matchEntire(clean)?.let {
+        matchPayload(textEntryPattern)?.let {
             val payload = it.groupValues[1].trim()
             if (payload.isNotBlank()) return AssistantCommand.UiSetText(payload)
         }
@@ -159,12 +163,12 @@ internal object AssistantCommandParser {
         return when {
             hasAny(t, "que hora es", "hora actual", "dime la hora") -> AssistantCommand.CurrentTime
             hasAny(t, "que dia es", "fecha actual", "que fecha es", "dime la fecha") -> AssistantCommand.CurrentDate
-            hasAny(t, "bateria", "porcentaje de bateria", "temperatura de bateria") -> AssistantCommand.BatteryStatus
             hasAny(t, "limpia ram", "limpiar ram", "libera ram", "liberar memoria", "cerrar apps", "cierra apps") -> AssistantCommand.CleanRam
             hasAny(t, "captura de pantalla", "screenshot", "tomar captura", "haz una captura") -> AssistantCommand.Screenshot
             hasAny(t, "bloquea pantalla", "bloquear pantalla", "bloquea el telefono", "bloquear telefono") -> AssistantCommand.LockScreen
             hasAny(t, "ahorro de bateria") && isOn(t) -> AssistantCommand.SetBatterySaver(true)
             hasAny(t, "ahorro de bateria") && isOff(t) -> AssistantCommand.SetBatterySaver(false)
+            hasAny(t, "bateria", "porcentaje de bateria", "temperatura de bateria") -> AssistantCommand.BatteryStatus
             hasAny(t, "modo oscuro", "tema oscuro") && isOn(t) -> AssistantCommand.SetDarkMode(true)
             hasAny(t, "modo oscuro", "tema oscuro") && isOff(t) -> AssistantCommand.SetDarkMode(false)
             hasAny(t, "brillo automatico") -> AssistantCommand.AutoBrightness
