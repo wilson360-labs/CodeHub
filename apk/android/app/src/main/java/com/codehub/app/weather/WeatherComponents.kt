@@ -52,7 +52,7 @@ object WeatherComponents {
             setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
             background = GradientDrawable().apply {
                 cornerRadius = dpF(ctx, 20)
-                setColor(ColorUtils.setAlphaComponent(tone, 28))
+                setColor(ColorUtils.compositeColors(ColorUtils.setAlphaComponent(tone, 40), p.glassStrong))
                 setStroke(dp(ctx, 1), ColorUtils.setAlphaComponent(tone, 70))
             }
         }
@@ -76,11 +76,15 @@ class HourlyChartView(context: Context, private val hours: List<HourPoint>, priv
     private val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.muted; textSize = WeatherDesign.dpF(context, 10); textAlign = Paint.Align.CENTER }
     private val tempP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.text; textSize = WeatherDesign.dpF(context, 11); textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
 
+    /** 0..1: cuánto de la gráfica se ha revelado. */
+    var reveal = 1f
+        set(value) { field = value; invalidate() }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (hours.isEmpty()) return
         val w = width.toFloat(); val h = height.toFloat()
-        val padX = WeatherDesign.dpF(context, 14)
+        val cell = w / hours.size
         val top = WeatherDesign.dpF(context, 18)
         val bottom = h - WeatherDesign.dpF(context, 18)
         val chartH = (bottom - top).coerceAtLeast(1f)
@@ -88,8 +92,11 @@ class HourlyChartView(context: Context, private val hours: List<HourPoint>, priv
         val minT = (temps.minOrNull() ?: 0) - 1
         val maxT = (temps.maxOrNull() ?: 1) + 1
         val span = (maxT - minT).coerceAtLeast(1)
-        fun x(i: Int) = padX + (w - padX * 2) * i / (hours.size - 1).coerceAtLeast(1)
+        fun x(i: Int) = cell * (i + .5f)
         fun y(t: Int) = bottom - (t - minT).toFloat() / span * chartH
+
+        canvas.save()
+        canvas.clipRect(0f, 0f, w * reveal, h)
 
         // precip bars
         hours.forEachIndexed { i, pt ->
@@ -120,6 +127,7 @@ class HourlyChartView(context: Context, private val hours: List<HourPoint>, priv
             canvas.drawText("${pt.temp}°", px, py - WeatherDesign.dpF(context, 8), tempP)
             canvas.drawText(pt.label, px, h - WeatherDesign.dpF(context, 3), textP)
         }
+        canvas.restore()
     }
 }
 

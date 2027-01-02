@@ -32,45 +32,27 @@ object WeatherDesign {
         val chip: Int,
     )
 
-    fun palette(condition: WeatherCondition, dark: Boolean, isNight: Boolean? = null): Palette {
-        val night = isNight ?: (condition == WeatherCondition.CLEAR_NIGHT || dark)
-        if (night) {
-            val rain = condition == WeatherCondition.RAIN || condition == WeatherCondition.STORM
-            val top = when {
-                condition == WeatherCondition.STORM -> 0xFF191D24.toInt()
-                rain -> 0xFF172128.toInt()
-                condition == WeatherCondition.SNOW || condition == WeatherCondition.FOG -> 0xFF20262B.toInt()
-                condition == WeatherCondition.CLOUDY -> 0xFF1C232A.toInt()
-                else -> 0xFF171E27.toInt()
-            }
-            return Palette(
-                bgTop = top, bgBottom = top,
-                edgeA = Color.TRANSPARENT, edgeB = Color.TRANSPARENT, edgeC = Color.TRANSPARENT,
-                glass = 0xFF222A32.toInt(), glassStrong = 0xFF29323B.toInt(),
-                glassBorder = 0xFF3A454F.toInt(), glassHighlight = 0xFF3A454F.toInt(),
-                text = 0xFFF2F3F2.toInt(), text2 = 0xFFD0D6D8.toInt(), muted = 0xFFADB7BB.toInt(),
-                accent = if (rain) 0xFF9BCBD3.toInt() else 0xFFE0AD72.toInt(),
-                ok = 0xFF9DB99E.toInt(), warn = 0xFFE2B48F.toInt(), danger = 0xFFFF9385.toInt(),
-                chip = 0xFF303943.toInt()
-            )
-        }
-
-        val surface = when (condition) {
-            WeatherCondition.CLEAR_DAY -> 0xFFF3F2EC.toInt()
-            WeatherCondition.CLOUDY -> 0xFFF0F2F0.toInt()
-            WeatherCondition.RAIN -> 0xFFEDF2F3.toInt()
-            WeatherCondition.STORM -> 0xFFEEF0EF.toInt()
-            WeatherCondition.SNOW, WeatherCondition.FOG -> 0xFFF4F5F2.toInt()
-            WeatherCondition.CLEAR_NIGHT -> 0xFFF3F2EC.toInt()
+    /** Cielos saturados y oscuros para que el texto blanco y las tarjetas translúcidas se lean siempre. */
+    fun palette(condition: WeatherCondition, isNight: Boolean? = null): Palette {
+        val night = isNight ?: (condition == WeatherCondition.CLEAR_NIGHT)
+        val (top, bottom) = when (condition) {
+            WeatherCondition.CLEAR_DAY, WeatherCondition.CLEAR_NIGHT ->
+                if (night) 0xFF090F2B to 0xFF2A2458 else 0xFF1565B0 to 0xFF0E3A6B
+            WeatherCondition.CLOUDY -> if (night) 0xFF121A2C to 0xFF2A3447 else 0xFF40688F to 0xFF223A56
+            WeatherCondition.RAIN -> if (night) 0xFF0C1622 to 0xFF1E3142 else 0xFF2F4B63 to 0xFF172A3A
+            WeatherCondition.STORM -> 0xFF17142B to 0xFF2D2745
+            WeatherCondition.SNOW -> if (night) 0xFF1B2740 to 0xFF34486A else 0xFF48668A to 0xFF2A405E
+            WeatherCondition.FOG -> if (night) 0xFF1D242C to 0xFF343F49 else 0xFF566775 to 0xFF313E49
         }
         return Palette(
-            bgTop = surface, bgBottom = surface,
+            bgTop = top.toInt(), bgBottom = bottom.toInt(),
             edgeA = Color.TRANSPARENT, edgeB = Color.TRANSPARENT, edgeC = Color.TRANSPARENT,
-            glass = 0xFFFFFFFF.toInt(), glassStrong = 0xFFFFFEFB.toInt(),
-            glassBorder = 0xFFD9E0DC.toInt(), glassHighlight = 0xFFD9E0DC.toInt(),
-            text = 0xFF1C292D.toInt(), text2 = 0xFF405156.toInt(), muted = 0xFF58696B.toInt(),
-            accent = 0xFF95562E.toInt(), ok = 0xFF426E51.toInt(), warn = 0xFF8E5C1D.toInt(), danger = 0xFF9D352F.toInt(),
-            chip = 0xFFF0F2EE.toInt()
+            glass = 0x38000814, glassStrong = 0x52000814,
+            glassBorder = 0x2EFFFFFF, glassHighlight = 0x2EFFFFFF,
+            text = 0xFFFFFFFF.toInt(), text2 = 0xFFE4ECF5.toInt(), muted = 0xFFC8D5E4.toInt(),
+            accent = if (night) 0xFF9FC4FF.toInt() else 0xFFFFD27A.toInt(),
+            ok = 0xFFA6E3B8.toInt(), warn = 0xFFFFCC80.toInt(), danger = 0xFFFFA69B.toInt(),
+            chip = 0x42000814
         )
     }
 
@@ -83,7 +65,7 @@ object WeatherDesign {
             setStroke(max(1, dp(view.context, 1)), p.glassBorder)
         }
         view.background = bg
-        view.elevation = dpF(view.context, 1)
+        view.elevation = 0f
         view.clipToOutline = true
         view.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, outline: Outline) {
